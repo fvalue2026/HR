@@ -707,14 +707,14 @@ function updateOverlay(){
 
 function prDetail(){
   const p = S.prs.find(x=>x.id===S.ov.id); if(!p) return '';
-  const po = S.pos.find(o=>o.prId===p.id);
+  const pos = S.pos.filter(o=>o.prId===p.id).sort((x,y)=>String(x.no).localeCompare(String(y.no)));
   const mine = p.requesterId && p.requesterId===S.uid;
   return `<div class="stool w760"><div class="toolbar-brand">طلب شراء ${esc(p.no)}</div><div class="toolbar-actions">
     ${S.admin&&p.status==='new'?`<button class="sbtn sbtn-ok" id="a-ok">اعتماد</button><button class="sbtn sbtn-bad" id="a-no">رفض</button>`:''}
     ${S.admin&&p.status==='approved'?`<button class="sbtn sbtn-purple" id="a-po">إصدار أمر شراء</button>`:''}
     ${S.admin&&(p.status==='approved'||p.status==='rejected')?`<button class="sbtn sbtn-outline" id="a-re">إعادته إلى «جديد»</button>`:''}
     ${(mine&&p.status==='new'&&!S.admin)?`<button class="sbtn sbtn-outline" id="a-del">سحب الطلب</button>`:''}
-    ${po?`<button class="sbtn sbtn-outline" data-gopo="${esc(po.id)}">أمر الشراء ${esc(po.no)}</button>`:''}
+    ${pos.map(po=>`<button class="sbtn sbtn-outline" data-gopo="${esc(po.id)}">أمر الشراء ${esc(po.no)} · ${esc(po.vendorName)}</button>`).join('')}
     <button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>
   ${prSheetRO(p)}
   ${p.status==='rejected'&&p.reason?`<div class="rejnote nopr"><b>سبب الرفض:</b> ${esc(p.reason)}</div>`:''}
