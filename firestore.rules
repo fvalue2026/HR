@@ -2,33 +2,65 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // بدّلي البريد بإيميل المسؤول (يمكن إضافة أكثر من بريد داخل القوسين)
-    function isAdmin() {
+    // صاحبة النظام: لها كل شي، ومنه حذف حركات العهدة وإقفال العهدة
+    function isOwner() {
       return request.auth != null
         && request.auth.token.email in ['procurement@valuecapital.sa'];
     }
+    // فريق القسم: يضيفون ويعدلون ويعتمدون. اكتبي إيميل مرح وعفراء مكان الإيميلين الثاني والثالث
+    function isTeam() {
+      return request.auth != null
+        && request.auth.token.email in ['procurement@valuecapital.sa', 'MARAH_EMAIL', 'AFRA_EMAIL'];
+    }
     function signedIn() { return request.auth != null; }
 
+    // طلبات الشراء: أي موظف يقدّم طلبه، والفريق يعتمد ويدير
     match /pr/{id} {
-      allow read:   if isAdmin() || (signedIn() && resource.data.requesterId == request.auth.uid);
-      allow create: if isAdmin() || (signedIn()
+      allow read:   if isTeam() || (signedIn() && resource.data.requesterId == request.auth.uid);
+      allow create: if isTeam() || (signedIn()
                         && request.resource.data.requesterId == request.auth.uid
                         && request.resource.data.status == 'new');
-      allow update: if isAdmin();
-      allow delete: if isAdmin() || (signedIn()
+      allow update: if isTeam();
+      allow delete: if isTeam() || (signedIn()
                         && resource.data.requesterId == request.auth.uid
                         && resource.data.status == 'new');
     }
 
+    // أوامر الشراء: بعد التوقيع لا تتغير الأصناف والإجمالي والتوقيع، ويبقى تغيير الحالة والتصنيف
     match /po/{id} {
-      allow read, create: if isAdmin();
-      // بعد التوقيع الإلكتروني: لا يُعدَّل الأمر (الأصناف والإجمالي والتوقيع) ولا يُحذف، ويبقى تغيير الحالة فقط
-      allow update: if isAdmin() && (!('signedAt' in resource.data)
+      allow read, create: if isTeam();
+      allow update: if isTeam() && (!('signedAt' in resource.data)
                         || (request.resource.data.items == resource.data.items
                             && request.resource.data.total == resource.data.total
                             && request.resource.data.sigs == resource.data.sigs
                             && request.resource.data.signedAt == resource.data.signedAt));
-      allow delete: if isAdmin() && !('signedAt' in resource.data);
+      allow delete: if isTeam() && !('signedAt' in resource.data);
+    }
+
+    // العهد: الفريق يضيف ويعدل، والإقفال والحذف لصاحبة النظام فقط
+    match /custody/{id} {
+      allow read, create: if isTeam();
+      allow update: if isOwner()
+                    || (isTeam() && request.resource.data.status == resource.data.status
+                                 && resource.data.status == 'open');
+      allow delete: if isOwner();
+    }
+
+    // حركات العهدة: الفريق يضيف ويعدل ما دامت العهدة مفتوحة، والحذف لصاحبة النظام فقط
+    match /custodyTx/{id} {
+      allow read: if isTeam();
+      allow create: if isOwner() || (isTeam()
+                    && get(/databases/$(database)/documents/custody/$(request.resource.data.custodyId)).data.status == 'open');
+      allow update: if isOwner() || (isTeam()
+                    && get(/databases/$(database)/documents/custody/$(resource.data.custodyId)).data.status == 'open'
+                    && request.resource.data.custodyId == resource.data.custodyId);
+      allow delete: if isOwner();
+    }
+
+    // الإعدادات (ميزانية 2027): الفريق يقرأ، وصاحبة النظام تحدّث
+    match /config/{id} {
+      allow read: if isTeam();
+      allow write: if isOwner();
     }
   }
 }

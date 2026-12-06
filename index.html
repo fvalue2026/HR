@@ -391,7 +391,7 @@ body.capturing .ov{position:static!important;overflow:visible!important;padding:
 <header>
   <div class="top">
     <div class="brand"><span class="brand-logo"><img src="logo-po.png" alt="قيمة المالية"></span><div><h1>مكتب المشتريات</h1><p id="today"></p></div></div>
-    <button class="who" id="who" type="button">جارٍ التحميل…</button>
+    <div style="display:flex;gap:8px;align-items:center"><a class="who" href="dashboard.html" style="text-decoration:none">لوحة القسم</a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
   </div>
   <nav id="nav"></nav>
 </header>
@@ -405,6 +405,7 @@ const UNITS_PR = ['حبة','جهاز','علبة','وحدة','خدمة','أخرى
 const DEPTS_PO = ['الإدارة التنفيذية','رأس المال البشري','المالية','المشتريات','تقنية المعلومات','العمليات','الالتزام والمخاطر','التسويق','خدمة العملاء','الشؤون القانونية'];
 const PAY_TERMS = ['فوري عند الاستلام','30 يوم','45 يوم','60 يوم','دفعة مقدمة 50%'];
 const DELIV_METHODS = ['توصيل للمقر','استلام من المورد','شحن دولي'];
+const PO_CATS = ['التشغيل اليومي','المرافق والاتصالات','التقنية والاشتراكات','بدلات وخدمات الموظفين','الرسوم الحكومية والمهنية','الضيافة الرسمية','الهوية والمطبوعات','الأصول والأجهزة (غير متكرر)','أخرى / خارج الميزانية'];
 const PR_ST = {new:'جديد',approved:'معتمد',rejected:'مرفوض',ordered:'صدر أمر شراء'};
 const PO_ST = {issued:'قيد الانتظار',received:'تم الاستلام',closed:'مغلق',cancelled:'ملغى'};
 const PROFILE_KEY = 'vc_pr_profile';
@@ -791,7 +792,7 @@ function closeSign(){ const w=document.getElementById('signov'); if(w) w.remove(
 const blankPOItem = () => ({desc:'',qty:1,unit:'',price:''});
 function startPO(p){
   if (!S.admin) return;
-  S.poDraft = { prId:p?p.id:'', prNo:p?p.no:'', no:genPON(), date:today(), buyer:'', delivery:'', dept:p?p.dept:'', terms:'', method:'',
+  S.poDraft = { prId:p?p.id:'', prNo:p?p.no:'', no:genPON(), date:today(), buyer:'', delivery:'', dept:p?p.dept:'', cat:'', terms:'', method:'',
     vendorName:'', vendorVAT:'', vendorContact:'', vendorPhone:'', vendorEmail:'', quote:'', address:'', notes:'', discountPct:0,
     items:p&&p.items&&p.items.length ? p.items.map(i=>({desc:i.name+(i.note?' — '+i.note:''),qty:i.qty||1,unit:i.unit||'',price:''})) : [blankPOItem()],
     sigs:[{name:'',date:'',img:''},{name:'',date:'',img:''}] };
@@ -839,7 +840,8 @@ function poForm(){
       <div class="field"><label>اسم الشركة</label><input class="readonly" readonly value="شركة قيمة المالية"></div>
       ${inp('buyer','اسم مسؤول المشتريات','الاسم الكامل')}
       ${inp('delivery','تاريخ الاستلام المطلوب','','date')}
-      <div class="field"><label>القسم / الإدارة الطالبة</label><select data-k="dept">${opts(deptOpts,d.dept)}</select></div></div>
+      <div class="field"><label>القسم / الإدارة الطالبة</label><select data-k="dept">${opts(deptOpts,d.dept)}</select></div>
+      <div class="field"><label>تصنيف المصروف (للميزانية)</label><select data-k="cat">${opts(PO_CATS,d.cat||'')}</select></div></div>
      <div class="g2 mt8"><div class="field"><label>شروط الدفع</label><select data-k="terms">${opts(PAY_TERMS,d.terms)}</select></div>
       <div class="field"><label>طريقة التسليم</label><select data-k="method">${opts(DELIV_METHODS,d.method)}</select></div></div></div></div>
     <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>بيانات المورد</h2></div><div class="section-body">
@@ -899,7 +901,7 @@ async function submitPO(){
   if (!items.length) { setMsg('❌ يرجى إضافة صنف واحد على الأقل','error'); return; }
   setMsg('⏳ جاري إصدار أمر الشراء...','loading');
   const t = calcPO(items,d.discountPct);
-  const doc = { no:d.no, prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer, delivery:d.delivery, dept:d.dept, terms:d.terms, method:d.method,
+  const doc = { no:d.no, prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer, delivery:d.delivery, dept:d.dept, cat:d.cat||'', terms:d.terms, method:d.method,
     vendorName:d.vendorName.trim(), vendorVAT:d.vendorVAT, vendorContact:d.vendorContact, vendorPhone:d.vendorPhone, vendorEmail:d.vendorEmail, quote:d.quote, address:d.address,
     items, discountPct:Number(d.discountPct)||0, sub:t.sub, discAmt:t.discAmt, afterDisc:t.afterDisc, vat:t.vat, total:t.total, notes:d.notes, sigs:d.sigs,
     status:'issued', createdAt:Date.now(), log:[{t:Date.now(),by:actor(),a:'أصدر أمر الشراء'}] };
