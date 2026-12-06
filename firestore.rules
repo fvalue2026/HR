@@ -57,6 +57,12 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
+    // اتفاقيات التوريد (لمؤشر الأداء الرابع): الفريق يضيف ويعدل، والحذف لصاحبة النظام فقط
+    match /agreements/{id} {
+      allow read, create, update: if isTeam();
+      allow delete: if isOwner();
+    }
+
     // الإعدادات (ميزانية 2027): الفريق يقرأ، وصاحبة النظام تحدّث
     match /config/{id} {
       allow read: if isTeam();

@@ -111,6 +111,16 @@ td.n,th.n{text-align:left;white-space:nowrap}
 .dlg h3{margin:0;font-size:17px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--p);color:#fff;padding:11px 20px;border-radius:12px;z-index:60;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.4)}
 .hidden{display:none!important}
+.gauge{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.gauge svg{width:100%;max-width:230px;height:auto}
+.gauge .pil{color:var(--p3);font-size:12px;font-weight:700}
+.gauge h3{margin:0;font-size:15px;font-weight:800;line-height:1.5}
+.gauge .gv{font-size:30px;font-weight:800;margin-top:-6px}
+.gauge .gt{color:var(--mut);font-size:12px}
+.gauge .gd{color:var(--mut);font-size:12px;line-height:1.7;min-height:40px}
+.kst{display:inline-block;padding:3px 11px;border-radius:99px;font-size:11.5px;font-weight:800}
+.kst.ok{background:rgba(67,201,141,.18);color:#7fe0b4}.kst.bad{background:rgba(239,107,107,.18);color:#f4a3a3}.kst.na{background:rgba(255,255,255,.08);color:var(--mut)}
+td.kc{text-align:center;font-weight:800}td.kc.ok{color:#7fe0b4}td.kc.bad{color:#f4a3a3}td.kc.na{color:var(--mut);font-weight:400}
 .gap{height:14px}
 .right{margin-inline-start:auto}
 </style>
@@ -151,11 +161,11 @@ const pctCls = p => p>=100?'bad':p>=80?'warn':'ok';
 
 /* ===== الحالة ===== */
 const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:new Date().getFullYear(), prs:[], pos:[], cus:[], ctx:[], budget:null,
-  loaded:{}, err:'', sel:null, edit:null, unsub:[] };
+  loaded:{}, err:'', sel:null, edit:null, unsub:[], ags:[], agErr:'', agEdit:null, km:new Date().toISOString().slice(0,7) };
 
 (function init(){
-  window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(['home','proc','cust','bud'].includes(h)){ D.tab=h; render(); } });
-  const h=location.hash.slice(1); if(['home','proc','cust','bud'].includes(h)) D.tab=h;
+  window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi'].includes(h)){ D.tab=h; render(); } });
+  const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi'].includes(h)) D.tab=h;
   try { firebase.initializeApp(FIREBASE_CONFIG); D.db=firebase.firestore(); D.auth=firebase.auth(); }
   catch(e){ $('#app').innerHTML='<div class="login"><b>تعذّر الاتصال بقاعدة البيانات</b></div>'; return; }
   D.auth.onAuthStateChanged(u => {
@@ -184,6 +194,8 @@ function subscribe(){
   sub('أوامر الشراء', D.db.collection('po'), 'pos');
   sub('العهد', D.db.collection('custody'), 'cus');
   sub('حركات العهدة', D.db.collection('custodyTx'), 'ctx');
+  D.unsub.push(D.db.collection('agreements').onSnapshot(s => { D.ags=s.docs.map(d=>({id:d.id,...d.data()})); D.agErr=''; D.loaded.ags=true; softRender(); },
+    e => { D.agErr='سجل الاتفاقيات يحتاج تحديث قواعد Firebase ('+(e&&e.code||'خطأ')+')'; D.loaded.ags=true; softRender(); }));
   D.unsub.push(D.db.doc('config/budget2027').onSnapshot(s => { D.budget = s.exists ? s.data() : null; D.loaded.budget=true; softRender(); }, onErr('الميزانية')));
 }
 
@@ -225,13 +237,13 @@ function budgetTotals(){
 /* ===== الرسم ===== */
 function softRender(){
   const ae = document.activeElement;
-  if (ae && ae.closest && (ae.closest('#txf') || ae.closest('#layer')) && ae.tagName!=='BUTTON') { D.pending = true; return; }
+  if (ae && ae.closest && (ae.closest('#txf') || ae.closest('#agf') || ae.closest('#layer')) && ae.tagName!=='BUTTON') { D.pending = true; return; }
   render();
 }
-document.addEventListener('focusout', () => setTimeout(()=>{ if (D.pending) { const ae=document.activeElement; if(!(ae&&ae.closest&&(ae.closest('#txf')||ae.closest('#layer')))) { D.pending=false; render(); } } }, 0));
+document.addEventListener('focusout', () => setTimeout(()=>{ if (D.pending) { const ae=document.activeElement; if(!(ae&&ae.closest&&(ae.closest('#txf')||ae.closest('#agf')||ae.closest('#layer')))) { D.pending=false; render(); } } }, 0));
 function render(){
   if (!D.user) return;
-  const tabs = [['home','نظرة عامة'],['proc','المشتريات'],['cust','العهدة'],['bud','ميزانية 2027']];
+  const tabs = [['home','نظرة عامة'],['proc','المشتريات'],['kpi','مؤشرات الأداء'],['cust','العهدة'],['bud','ميزانية 2027']];
   let html = `<div class="wrap"><header class="top"><div class="brand"><img src="logo.png" alt="قيمة المالية"><div><h1>لوحة القسم</h1>
     <p>قيمة المالية · المشتريات والعهدة والميزانية</p></div></div>
     <div class="user"><span class="chip">${esc(D.user.email)}${D.owner?' · صاحبة النظام':''}</span><a class="btn" href="index.html">مكتب المشتريات</a><button class="btn" id="out">خروج</button></div></header>
@@ -241,6 +253,7 @@ function render(){
   if (!ready && !D.err) html += `<div class="empty">جارٍ تحميل البيانات…</div>`;
   else if (D.tab==='home') html += vHome();
   else if (D.tab==='proc') html += vProc();
+  else if (D.tab==='kpi') html += vKpi();
   else if (D.tab==='cust') html += vCust();
   else html += vBud();
   html += `</div>`;
@@ -383,6 +396,104 @@ function vBud(){
   </div>`;
 }
 
+/* ===== مؤشرات الأداء الرئيسية ===== */
+const mk = d => ymd(d).slice(0,7);
+const monthLabel = m => MONTHS[+m.slice(5,7)-1]+' '+m.slice(0,4);
+const pctOf = (a,b) => b ? a/b*100 : null;
+function kpiCalc(m){
+  // 1) الامتثال لدورة الاعتماد: أوامر الشهر (بدون الملغاة)، والعهدة خارج الحساب
+  const pos = D.pos.filter(o=>o.status!=='cancelled' && mk(o.date)===m);
+  const chk = o => ({pr:!!o.prId, sig:!!o.signedAt, quote:!!String(o.quote||'').trim()});
+  const bad1 = pos.map(o=>({o,c:chk(o)})).filter(x=>!(x.c.pr&&x.c.sig&&x.c.quote));
+  // 2 و3) من بيانات الاستلام المسجلة في الشهر
+  const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && mk(o.receipt.date)===m);
+  const def = rec.filter(o=>!o.receipt.qtyOk || !o.receipt.specOk);
+  const rec3 = rec.filter(o=>o.delivery);
+  const acc = rec3.filter(o=>o.receipt.qtyOk && o.receipt.date<=ymd(o.delivery));
+  // 4) اتفاقيات التوريد الموقعة: تراكمي من بداية السنة لنهاية الشهر
+  const y = m.slice(0,4), agY = D.ags.filter(a=>ymd(a.signDate).slice(0,4)===y && mk(a.signDate)<=m), agM = D.ags.filter(a=>mk(a.signDate)===m);
+  return { pos, bad1, k1:pctOf(pos.length-bad1.length,pos.length),
+    rec, def, k2:pctOf(def.length,rec.length),
+    rec3, acc, k3:pctOf(acc.length,rec3.length),
+    agY, agM, k4:agY.length };
+}
+const K_DEF = [
+  {pil:'بناء هوية المشتريات',name:'نسبة الامتثال لدورة الاعتماد',target:100,dir:'up',unit:'%',tgt:'المستهدف 100%'},
+  {pil:'بناء قاعدة الموردين',name:'معدل عيوب الموردين',target:5,dir:'down',unit:'%',tgt:'المستهدف 5% كحد أقصى'},
+  {pil:'أتمتة عمليات المشتريات',name:'معدل دقة التسليم',target:85,dir:'up',unit:'%',tgt:'المستهدف 85% أو أكثر'},
+  {pil:'تعزيز السمعة',name:'اتفاقيات توريد موقعة',target:5,dir:'up',unit:'',tgt:'المستهدف 5 اتفاقيات كحد أدنى خلال السنة'}];
+const kState = (i,v) => v==null ? 'na' : (K_DEF[i].dir==='up' ? v>=K_DEF[i].target : v<=K_DEF[i].target) ? 'ok' : 'bad';
+const kFmt = (i,v) => v==null ? '—' : K_DEF[i].unit ? (Math.round(v*10)/10)+'%' : String(v);
+function gaugeSvg(i,v){
+  const max = K_DEF[i].unit ? 100 : Math.max(K_DEF[i].target, v||0);
+  const f = v==null ? 0 : Math.max(0,Math.min(1,v/max)), tf = Math.min(1,K_DEF[i].target/max);
+  const cx=120, cy=118, r=92, P=a=>[cx-r*Math.cos(a), cy-r*Math.sin(a)];
+  const arc = (a0,a1,col,w) => { const [x0,y0]=P(a0),[x1,y1]=P(a1); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`; };
+  const st = kState(i,v), col = st==='ok'?'#43c98d':st==='bad'?'#f06aa8':'#6b5f8f';
+  const na = Math.PI*f, [nx,ny] = [cx-78*Math.cos(na), cy-78*Math.sin(na)], [tx,ty]=P(Math.PI*tf), [tx2,ty2]=[cx-(r+14)*Math.cos(Math.PI*tf), cy-(r+14)*Math.sin(Math.PI*tf)];
+  return `<svg viewBox="0 0 240 140" role="img" aria-label="${esc(K_DEF[i].name)}: ${kFmt(i,v)}">
+    ${arc(0.0001,Math.PI,'rgba(255,255,255,.09)',18)}${v==null?'':arc(0.0001,Math.max(0.02,Math.PI*f),col,18)}
+    <line x1="${tx.toFixed(1)}" y1="${ty.toFixed(1)}" x2="${tx2.toFixed(1)}" y2="${ty2.toFixed(1)}" stroke="#fff" stroke-width="2.5" opacity=".8"/>
+    ${v==null?'':`<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#c9b3f5" stroke-width="6" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="9" fill="#c9b3f5"/>`}
+  </svg>`;
+}
+function vKpi(){
+  const m = D.km, k = kpiCalc(m), vals = [k.k1,k.k2,k.k3,k.k4];
+  const det = [
+    k.pos.length ? `${N(k.pos.length-k.bad1.length)} من ${N(k.pos.length)} أمر شراء مرّت بالدورة كاملة` : 'ما فيه أوامر شراء في هالشهر',
+    k.rec.length ? `${N(k.def.length)} طلب فيه عيب من ${N(k.rec.length)} طلب مستلم` : 'ما انسجل استلام في هالشهر',
+    k.rec3.length ? `${N(k.acc.length)} من ${N(k.rec3.length)} طلب وصل كامل وفي موعده` : 'ما انسجل استلام في هالشهر',
+    `${N(k.agM.length)} في ${MONTHS[+m.slice(5,7)-1]} · ${N(k.agY.length)} من بداية ${m.slice(0,4)}`];
+  const cards = K_DEF.map((d,i)=>{ const st=kState(i,vals[i]); return `<div class="card gauge"><span class="pil">${esc(d.pil)} · ${N('0'+(i+1))}</span>${gaugeSvg(i,vals[i])}
+    <span class="gv">${N(kFmt(i,vals[i]))}</span><h3>${esc(d.name)}</h3><span class="gt">${esc(d.tgt)}</span>
+    <span class="kst ${st}">${st==='ok'?'محقق':st==='bad'?'غير محقق':'ما فيه بيانات'}</span><span class="gd">${det[i]}</span></div>`; }).join('');
+  // اتجاه 12 شهر حتى الشهر المختار
+  const months = []; { let [yy,mm] = m.split('-').map(Number); for(let j=0;j<12;j++){ months.unshift(`${yy}-${String(mm).padStart(2,'0')}`); mm--; if(!mm){mm=12;yy--;} } }
+  const trend = months.map(x=>{ const c=kpiCalc(x); return {x,v:[c.k1,c.k2,c.k3,c.k4]}; }).filter(r=>r.x>='2026-01');
+  const missDel = D.pos.filter(o=>o.status!=='cancelled' && o.receipt && !o.delivery).length;
+  const noRec = D.pos.filter(o=>(o.status==='received'||o.status==='closed') && !o.receipt).length;
+  const why = c => [!c.pr&&'بدون طلب شراء معتمد', !c.sig&&'بدون توقيع المعتمد', !c.quote&&'بدون رقم عرض سعر'].filter(Boolean).join('، ');
+  const e = D.agEdit && D.agEdit.id ? D.ags.find(a=>a.id===D.agEdit.id) : null, fv = e || {vendor:'',subject:'',signDate:today(),endDate:'',link:'',note:''};
+  const ags = D.ags.slice().sort((a,b)=>ymd(b.signDate).localeCompare(ymd(a.signDate)));
+  return `<div class="tools" style="margin-bottom:14px"><div class="f" style="flex-direction:row;align-items:center;gap:10px"><label style="font-size:13px;color:var(--fg);font-weight:700">الشهر</label>
+     <input type="month" id="k-month" value="${esc(m)}" style="background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:8px 11px;color-scheme:dark"></div>
+     <p class="note right" style="margin:0">تُقاس شهريًا · مشتريات العهدة خارج المؤشرات</p></div>
+  <div class="grid k4">${cards}</div><div class="gap"></div>
+  ${(missDel||noRec)?`<div class="warnbox" style="margin-bottom:14px">${noRec?`${N(noRec)} أمر مستلم بدون بيانات استلام، ما يدخل في المؤشر 2 و3. تقدرين تسجلينها من «تسجيل بيانات الاستلام» داخل الأمر في مكتب المشتريات. `:''}${missDel?`${N(missDel)} أمر بدون تاريخ استلام مطلوب، ما يدخل في مؤشر دقة التسليم.`:''}</div>`:''}
+  <div class="card"><h2>المؤشرات شهرًا بشهر</h2><p class="sub">آخر 12 شهر حتى ${monthLabel(m)}. الأخضر محقق والوردي غير محقق</p>
+   <div class="tw"><table><tr><th>الشهر</th>${K_DEF.map(d=>`<th style="text-align:center">${esc(d.name)}</th>`).join('')}</tr>
+   ${trend.slice().reverse().map(r=>`<tr><td><b>${monthLabel(r.x)}</b></td>${r.v.map((v,i)=>`<td class="kc ${kState(i,v)}">${N(kFmt(i,v))}</td>`).join('')}</tr>`).join('')}</table></div></div><div class="gap"></div>
+  <div class="card"><h2>أوامر ما مرّت بالدورة كاملة · ${monthLabel(m)}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء بعرض سعر ← توقيع المعتمد</p>
+   ${k.bad1.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b>${esc(x.o.no)}</b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:#f4a3a3">${why(x.c)}</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.pos.length?'كل أوامر الشهر مرّت بالدورة كاملة ✓':'ما فيه أوامر في هالشهر'}</div>`}</div><div class="gap"></div>
+  <div class="card"><h2>سجل اتفاقيات التوريد</h2><p class="sub">أي اتفاقية توريد موقعة تنحسب في المؤشر الرابع حسب تاريخ توقيعها</p>
+   ${D.agErr?`<div class="warnbox">${esc(D.agErr)}. انسخي محتوى ملف firestore.rules الجديد إلى Firebase ثم Publish.</div>`:`
+   <div class="form" id="agf">
+     <div class="f span2"><label>المورد</label><input id="a-vendor" value="${esc(fv.vendor)}"></div>
+     <div class="f span2"><label>موضوع الاتفاقية</label><input id="a-subject" value="${esc(fv.subject)}" placeholder="مثال: توريد مستلزمات البوفيه"></div>
+     <div class="f"><label>تاريخ التوقيع</label><input type="date" id="a-sign" value="${esc(ymd(fv.signDate))}"></div>
+     <div class="f"><label>تاريخ الانتهاء</label><input type="date" id="a-end" value="${esc(ymd(fv.endDate))}"></div>
+     <div class="f span3"><label>رابط ملف الاتفاقية (اختياري)</label><input id="a-link" value="${esc(fv.link)}" placeholder="رابط OneDrive أو Google Drive"></div>
+     <div class="f span2"><label>ملاحظات</label><input id="a-note" value="${esc(fv.note)}"></div>
+     <div class="f" style="flex-direction:row;gap:8px"><button class="btn pri" id="a-save">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn" id="a-cancel">إلغاء</button>':''}</div>
+   </div><div class="gap"></div>
+   ${ags.length?`<div class="tw"><table><tr><th>المورد</th><th>الموضوع</th><th>تاريخ التوقيع</th><th>تاريخ الانتهاء</th><th>الملف</th><th></th></tr>
+   ${ags.map(a=>`<tr><td><b>${esc(a.vendor)}</b></td><td>${esc(a.subject||'')}</td><td>${N(ymd(a.signDate))}</td><td>${a.endDate?N(ymd(a.endDate)):'—'}</td>
+     <td>${/^https?:\/\//.test(a.link||'')?`<a href="${esc(a.link)}" target="_blank" rel="noopener">فتح</a>`:'—'}</td>
+     <td class="n"><button class="btn sm" data-agedit="${esc(a.id)}">تعديل</button> ${D.owner?`<button class="btn sm bad" data-agdel="${esc(a.id)}">حذف</button>`:''}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه اتفاقيات مسجلة بعد</div>'}`}
+  </div>`;
+}
+async function saveAg(){
+  const vendor=$('#a-vendor').value.trim(), signDate=$('#a-sign').value;
+  if(!vendor){ toast('اكتبي اسم المورد'); return; }
+  if(!signDate){ toast('حددي تاريخ التوقيع'); return; }
+  const doc={vendor,subject:$('#a-subject').value.trim(),signDate,endDate:$('#a-end').value,link:$('#a-link').value.trim(),note:$('#a-note').value.trim()};
+  try{
+    if(D.agEdit&&D.agEdit.id){ await D.db.doc('agreements/'+D.agEdit.id).update({...doc,editedAt:Date.now(),editedBy:actor()}); toast('انحفظ التعديل'); }
+    else { await D.db.collection('agreements').add({...doc,createdAt:Date.now(),createdBy:actor()}); toast('انضافت الاتفاقية'); }
+    D.agEdit=null; render();
+  }catch(e){ toast('تعذّر الحفظ ('+(e.code||'')+')'); }
+}
+
 /* ===== الأحداث ===== */
 function bind(){
   const on = (sel,ev,fn) => { const el=$(sel); if(el) el[ev]=fn; };
@@ -409,6 +520,12 @@ function bind(){
     try{ await D.db.doc('custodyTx/'+b.dataset.del).delete(); toast('انحذفت الحركة'); }catch(e){ toast('تعذّر الحذف ('+(e.code||'')+')'); } });
   on('#t-cancel','onclick',()=>{ D.edit=null; render(); });
   on('#t-save','onclick',saveTx);
+  on('#k-month','onchange',e=>{ if(e.target.value){ D.km=e.target.value; render(); } });
+  on('#a-save','onclick',saveAg);
+  on('#a-cancel','onclick',()=>{ D.agEdit=null; render(); });
+  document.querySelectorAll('[data-agedit]').forEach(b=>b.onclick=()=>{ D.agEdit={id:b.dataset.agedit}; render(); $('#agf').scrollIntoView({behavior:'smooth',block:'center'}); });
+  document.querySelectorAll('[data-agdel]').forEach(b=>b.onclick=async()=>{ if(!confirm('حذف الاتفاقية من السجل؟')) return;
+    try{ await D.db.doc('agreements/'+b.dataset.agdel).delete(); toast('انحذفت الاتفاقية'); }catch(e){ toast('تعذّر الحذف ('+(e.code||'')+')'); } });
 }
 
 async function saveTx(){
