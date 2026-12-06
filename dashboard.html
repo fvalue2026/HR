@@ -413,7 +413,8 @@ function kpiCalc(m){
   const h3 = H.filter(r=>r.onTime!=null && inP(r.act||r.date,m)), h3ok = h3.filter(r=>r.onTime);
   // 1) الامتثال لدورة الاعتماد: أوامر الشهر (بدون الملغاة)، والعهدة خارج الحساب
   const pos = D.pos.filter(o=>o.status!=='cancelled' && live(o) && inP(o.date,m));
-  const chk = o => ({pr:!!o.prId, sig:!!o.signedAt, quote:!!String(o.quote||'').trim()});
+  // الأوامر المنقولة من Google Sheets فيها رقم الطلب (prNo) بدون prId، وتوقيعها صورة بدون signedAt
+  const chk = o => ({pr:!!(o.prId||String(o.prNo||'').trim()), sig:!!(o.signedAt || ((o.sigs||[])[1]||{}).img), quote:!!String(o.quote||'').trim()});
   const bad1 = pos.map(o=>({o,c:chk(o)})).filter(x=>!(x.c.pr&&x.c.sig&&x.c.quote));
   // 2 و3) من بيانات الاستلام المسجلة في الشهر
   const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && live(o) && inP(o.receipt.date,m));
