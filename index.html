@@ -470,17 +470,18 @@ function subscribe(){
   unsubs.forEach(f=>f()); unsubs=[]; S.loaded={pr:false,po:false}; S.seenNew=null;
   const onErr = e => { S.err = 'تعذّر قراءة البيانات (' + (e && e.code || 'خطأ') + ').'; render(); };
   let q = S.db.collection('pr');
-  q = S.admin ? q.orderBy('createdAt','desc') : q.where('requesterId','==',S.uid);
+  q = S.admin ? q : q.where('requesterId','==',S.uid);   // بدون orderBy عشان ما تختفي الطلبات اللي ما فيها createdAt
   unsubs.push(q.onSnapshot(snap=>{
-    const list = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    const list = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0));
     const prevNew = S.prs.filter(p=>p.status==='new').length;
     S.prs = list; S.loaded.pr = true; S.err='';
     const nowNew = list.filter(p=>p.status==='new').length;
     if (S.admin && S.seenNew !== null && nowNew > prevNew) toast('وصل طلب شراء جديد');
     S.seenNew = nowNew; render();
   }, onErr));
-  if (S.admin) unsubs.push(S.db.collection('po').orderBy('createdAt','desc').onSnapshot(snap=>{
-    S.pos = snap.docs.map(d=>({id:d.id,...d.data()})); S.loaded.po = true; render();
+  // بدون orderBy: الأوامر المنقولة من Google Sheets ما فيها createdAt وكانت تختفي من القائمة
+  if (S.admin) unsubs.push(S.db.collection('po').onSnapshot(snap=>{
+    S.pos = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0)); S.loaded.po = true; render();
   }, onErr));
 }
 
