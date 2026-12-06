@@ -400,6 +400,13 @@ function vBud(){
 /* ===== مؤشرات الأداء الرئيسية ===== */
 const mk = d => ymd(d).slice(0,7);
 const inP = (d,p) => !!d && ymd(d).startsWith(p);
+const normV = v => String(v||'').toLowerCase().replace(/\([^)]*\)/g,'').replace(/[^\p{L}\p{N}]+/gu,'');
+function agreementFor(o){
+  const v = normV(o.vendorName), d = ymd(o.date); if (v.length<3 || !d) return null;
+  return D.ags.find(a=>{ const av=normV(a.vendor); if(av.length<3 || !(av.includes(v)||v.includes(av))) return false;
+    const s=ymd(a.signDate), e=ymd(a.endDate); if(s && d<s) return false;
+    return !e || e<=s || d<=e; }) || null;   // تاريخ انتهاء ناقص أو مساوي للتوقيع = مفتوحة
+}
 const monthLabel = m => MONTHS[+m.slice(5,7)-1]+' '+m.slice(0,4);
 const pctOf = (a,b) => b ? a/b*100 : null;
 const histRows = () => (D.hist && Array.isArray(D.hist.rows)) ? D.hist.rows : [];
@@ -414,7 +421,9 @@ function kpiCalc(m){
   // 1) الامتثال لدورة الاعتماد: أوامر الشهر (بدون الملغاة)، والعهدة خارج الحساب
   const pos = D.pos.filter(o=>o.status!=='cancelled' && live(o) && inP(o.date,m));
   // الأوامر المنقولة من Google Sheets فيها رقم الطلب (prNo) بدون prId، وتوقيعها صورة بدون signedAt
-  const chk = o => ({pr:!!(o.prId||String(o.prNo||'').trim()), sig:!!(o.signedAt || ((o.sigs||[])[1]||{}).img), quote:!!String(o.quote||'').trim()});
+  // الأمر المفتوح (بلانكت) لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء، ويبقى مطلوب التوقيع ورقم عرض السعر
+  const chk = o => { const ag = agreementFor(o); return {pr:!!(o.prId||String(o.prNo||'').trim()) || !!ag, blanket:!!ag && !(o.prId||String(o.prNo||'').trim()),
+    sig:!!(o.signedAt || ((o.sigs||[])[1]||{}).img), quote:!!String(o.quote||'').trim()}; };
   const bad1 = pos.map(o=>({o,c:chk(o)})).filter(x=>!(x.c.pr&&x.c.sig&&x.c.quote));
   // 2 و3) من بيانات الاستلام المسجلة في الشهر
   const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && live(o) && inP(o.receipt.date,m));
@@ -465,7 +474,7 @@ function vKpi(){
   const years = [...new Set([2026, 2027, new Date().getFullYear()])].sort();
   const missDel = D.pos.filter(o=>o.status!=='cancelled' && o.receipt && !o.delivery && live(o)).length;
   const noRec = D.pos.filter(o=>(o.status==='received'||o.status==='closed') && !o.receipt && live(o)).length;
-  const why = c => [!c.pr&&'بدون طلب شراء معتمد', !c.sig&&'بدون توقيع المعتمد', !c.quote&&'بدون رقم عرض سعر'].filter(Boolean).join('، ');
+  const why = c => (c.blanket?'أمر مفتوح ضمن اتفاقية توريد، ':'')+[!c.pr&&'بدون طلب شراء معتمد', !c.sig&&'بدون توقيع المعتمد', !c.quote&&'بدون رقم عرض سعر'].filter(Boolean).join('، ');
   const e = D.agEdit && D.agEdit.id ? D.ags.find(a=>a.id===D.agEdit.id) : null, fv = e || {vendor:'',subject:'',signDate:today(),endDate:'',link:'',note:''};
   const ags = D.ags.slice().sort((a,b)=>ymd(b.signDate).localeCompare(ymd(a.signDate)));
   return `<div class="tools" style="margin-bottom:14px"><div class="seg">${years.map(v=>`<button class="${String(v)===Y?'on':''}" data-ky="${v}">${v}</button>`).join('')}</div>
@@ -478,7 +487,7 @@ function vKpi(){
   <div class="card"><h2>تفصيل الأشهر · ${Y}</h2><p class="sub">نتيجة كل شهر لحاله، والعدادات فوق تجمع السنة كاملة. الأخضر محقق والوردي غير محقق. الاتفاقيات تراكمية من بداية السنة</p>
    <div class="tw"><table><tr><th>الشهر</th>${K_DEF.map(d=>`<th style="text-align:center">${esc(d.name)}</th>`).join('')}</tr>
    ${trend.length?'':'<tr><td colspan="5" class="empty">ما بدأت السنة بعد</td></tr>'}${trend.slice().reverse().map(r=>`<tr><td><b>${monthLabel(r.x)}</b></td>${r.v.map((v,i)=>`<td class="kc ${kState(i,v)}">${N(kFmt(i,v))}</td>`).join('')}</tr>`).join('')}</table></div></div><div class="gap"></div>
-  <div class="card"><h2>طلبات ما مرّت بالدورة كاملة · ${Y}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء بعرض سعر ← توقيع المعتمد</p>
+  <div class="card"><h2>طلبات ما مرّت بالدورة كاملة · ${Y}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء بعرض سعر ← توقيع المعتمد. الأمر المفتوح لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء</p>
    ${(k.bad1.length||k.h1bad.length)?`<div class="tw"><table><tr><th>رقم الأمر / الطلب</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b>${esc(x.o.no)}</b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:#f4a3a3">${why(x.c)}</td></tr>`).join('')}${k.h1bad.map(r=>`<tr><td><b>${esc((r.desc||'').slice(0,40))}</b><small style="display:block;color:var(--mut)">من ملف المتابعة</small></td><td>${N(r.date)}</td><td>${esc(r.vendor||'')}</td><td style="color:#f4a3a3">غير ممتثل حسب الملف</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.n1?'كل طلبات السنة مرّت بالدورة كاملة ✓':'ما فيه طلبات في هالسنة'}</div>`}</div><div class="gap"></div>
   <div class="card"><h2>سجل اتفاقيات التوريد</h2><p class="sub">أي اتفاقية توريد موقعة تنحسب في المؤشر الرابع حسب تاريخ توقيعها</p>
    ${D.agErr?`<div class="warnbox">${esc(D.agErr)}. انسخي محتوى ملف firestore.rules الجديد إلى Firebase ثم Publish.</div>`:`
