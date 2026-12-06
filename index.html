@@ -747,6 +747,7 @@ function bindDetail(){
     if (b('o-cl')) b('o-cl').onclick = ()=>st('closed','أغلق الأمر');
     if (b('o-cn')) b('o-cn').onclick = ()=>st('cancelled','ألغى الأمر');
     if (b('o-cp')) b('o-cp').onclick = ()=>copyPO(o);
+    if (b('o-rp')) b('o-rp').onclick = ()=>openReplace(o);
     if (b('o-sg')) b('o-sg').onclick = ()=>openSign(o);
   }
 }
@@ -788,6 +789,29 @@ function openSign(o){
   setTimeout(()=>document.getElementById('sg-name').focus(),50);
 }
 function closeSign(){ const w=document.getElementById('signov'); if(w) w.remove(); }
+
+/* ===== أمر مستبدل بأمر آخر (مثل جمع عدة فواتير في أمر أخير) ===== */
+function openReplace(o){
+  closeSign();
+  const others = S.pos.filter(x=>x.id!==o.id && x.status!=='cancelled').sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const w=document.createElement('div'); w.id='signov'; w.className='signov';
+  w.innerHTML=`<div class="signcard"><h2>مستبدل بأمر آخر</h2>
+   <div class="signsum"><div><span>الأمر</span><b>${esc(o.no)}</b></div><div><span>المورد</span><b>${esc(o.vendorName)}</b></div></div>
+   <label class="signlbl">الأمر اللي حلّ محله</label><select id="rp-to" class="signname">${others.map(x=>`<option value="${esc(x.no)}">${esc(x.no)} · ${esc(x.vendorName||'')} · ${money(x.total)} ر.س</option>`).join('')}</select>
+   <label class="signlbl">السبب</label><textarea id="rp-note" class="signname" style="min-height:70px;font-size:15px">جُمعت الفواتير في أمر شراء أخير موقّع</textarea>
+   <p class="signnote">الأمر ينلغى ويطلع من المصروفات ومن مؤشرات الأداء عشان ما ينحسب مرتين، ويبقى محفوظ للرجوع له.</p>
+   <div class="signact"><button class="sbtn sbtn-purple" id="rp-ok">تأكيد</button><button class="sbtn sbtn-outline" id="rp-x">إلغاء</button></div></div>`;
+  document.body.appendChild(w);
+  document.getElementById('rp-x').onclick=closeSign;
+  document.getElementById('rp-ok').onclick=async()=>{
+    const to=document.getElementById('rp-to').value, note=document.getElementById('rp-note').value.trim();
+    if(!to){toast('اختاري الأمر البديل');return;}
+    const btn=document.getElementById('rp-ok'); btn.disabled=true;
+    try{ await S.db.doc('po/'+o.id).update({status:'cancelled',replacedBy:to,replacedNote:note,log:[...(o.log||[]),{t:Date.now(),by:actor(),a:'استُبدل بالأمر '+to+(note?' — '+note:'')}]});
+      closeSign(); toast('انحفظ: الأمر مستبدل بـ '+to); }
+    catch(e){ btn.disabled=false; toast('تعذّر الحفظ: '+(e&&e.code||'خطأ')); }
+  };
+}
 
 /* ===== تسجيل الاستلام (لمؤشرات عيوب الموردين ودقة التسليم) ===== */
 function receiptBox(o){
@@ -958,10 +982,11 @@ async function submitPO(){
 function poDetail(){
   const o = S.pos.find(x=>x.id===S.ov.id); if(!o) return '';
   const t = {sub:o.sub,discAmt:o.discAmt,afterDisc:o.afterDisc,vat:o.vat,total:o.total};
-  return `<div class="stool"><div class="toolbar-brand">أمر شراء ${esc(o.no)} · ${esc(PO_ST[o.status]||o.status)}${o.signedAt?' · 🔒 معتمد وموقّع':''}</div><div class="toolbar-actions">
+  return `<div class="stool"><div class="toolbar-brand">أمر شراء ${esc(o.no)} · ${o.replacedBy?'مستبدل بالأمر '+esc(o.replacedBy):esc(PO_ST[o.status]||o.status)}${o.signedAt?' · 🔒 معتمد وموقّع':''}</div><div class="toolbar-actions">
     ${S.admin&&o.status!=='cancelled'&&!o.signedAt?`<button class="sbtn sbtn-purple" id="o-sg">✍ توقيع المعتمد</button>`:''}
     ${S.admin&&o.status==='issued'?`<button class="sbtn sbtn-ok" id="o-rc">تسجيل الاستلام</button>`:''}${S.admin&&o.status==='issued'&&!o.signedAt?`<button class="sbtn sbtn-bad" id="o-cn">إلغاء الأمر</button>`:''}
     ${S.admin&&(o.status==='received'||o.status==='closed')&&!o.receipt?`<button class="sbtn sbtn-ok" id="o-rc">تسجيل بيانات الاستلام</button>`:''}${S.admin&&o.status==='received'?`<button class="sbtn sbtn-purple" id="o-cl">إغلاق الأمر</button>`:''}
+    ${S.admin&&o.status!=='cancelled'?`<button class="sbtn sbtn-outline" id="o-rp">مستبدل بأمر آخر</button>`:''}
     <button class="sbtn sbtn-outline" id="o-cp">نسخ الملخص</button><button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>
   <div class="sheet">${poHeader(o.no,fmtDate(o.date))}
    <div class="sheet-body"><div class="parties">
