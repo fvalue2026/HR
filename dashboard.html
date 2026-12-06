@@ -161,7 +161,7 @@ const pctCls = p => p>=100?'bad':p>=80?'warn':'ok';
 
 /* ===== الحالة ===== */
 const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:new Date().getFullYear(), prs:[], pos:[], cus:[], ctx:[], budget:null,
-  loaded:{}, err:'', sel:null, edit:null, unsub:[], ags:[], agErr:'', agEdit:null, km:new Date().toISOString().slice(0,7) };
+  loaded:{}, err:'', sel:null, edit:null, unsub:[], ags:[], agErr:'', agEdit:null, hist:null, km:new Date().toISOString().slice(0,7) };
 
 (function init(){
   window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi'].includes(h)){ D.tab=h; render(); } });
@@ -196,6 +196,7 @@ function subscribe(){
   sub('حركات العهدة', D.db.collection('custodyTx'), 'ctx');
   D.unsub.push(D.db.collection('agreements').onSnapshot(s => { D.ags=s.docs.map(d=>({id:d.id,...d.data()})); D.agErr=''; D.loaded.ags=true; softRender(); },
     e => { D.agErr='سجل الاتفاقيات يحتاج تحديث قواعد Firebase ('+(e&&e.code||'خطأ')+')'; D.loaded.ags=true; softRender(); }));
+  D.unsub.push(D.db.doc('config/kpiHistory').onSnapshot(s => { D.hist = s.exists ? s.data() : null; softRender(); }, ()=>{}));
   D.unsub.push(D.db.doc('config/budget2027').onSnapshot(s => { D.budget = s.exists ? s.data() : null; D.loaded.budget=true; softRender(); }, onErr('الميزانية')));
 }
 
@@ -400,21 +401,30 @@ function vBud(){
 const mk = d => ymd(d).slice(0,7);
 const monthLabel = m => MONTHS[+m.slice(5,7)-1]+' '+m.slice(0,4);
 const pctOf = (a,b) => b ? a/b*100 : null;
+const histRows = () => (D.hist && Array.isArray(D.hist.rows)) ? D.hist.rows : [];
+const cutoff = () => (D.hist && D.hist.cutoff) || '';
+const live = o => !cutoff() || ymd(o.date) > cutoff();   // الموقع يُحسب بعد آخر طلب في الملف
 function kpiCalc(m){
+  // السجل التاريخي (من ملف متابعة المشتريات)
+  const H = histRows();
+  const h1 = H.filter(r=>r.comp!=null && mk(r.date)===m), h1bad = h1.filter(r=>!r.comp);
+  const h2 = H.filter(r=>r.defect!=null && mk(r.act||r.date)===m), h2bad = h2.filter(r=>r.defect);
+  const h3 = H.filter(r=>r.onTime!=null && mk(r.act||r.date)===m), h3ok = h3.filter(r=>r.onTime);
   // 1) الامتثال لدورة الاعتماد: أوامر الشهر (بدون الملغاة)، والعهدة خارج الحساب
-  const pos = D.pos.filter(o=>o.status!=='cancelled' && mk(o.date)===m);
+  const pos = D.pos.filter(o=>o.status!=='cancelled' && live(o) && mk(o.date)===m);
   const chk = o => ({pr:!!o.prId, sig:!!o.signedAt, quote:!!String(o.quote||'').trim()});
   const bad1 = pos.map(o=>({o,c:chk(o)})).filter(x=>!(x.c.pr&&x.c.sig&&x.c.quote));
   // 2 و3) من بيانات الاستلام المسجلة في الشهر
-  const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && mk(o.receipt.date)===m);
+  const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && live(o) && mk(o.receipt.date)===m);
   const def = rec.filter(o=>!o.receipt.qtyOk || !o.receipt.specOk);
   const rec3 = rec.filter(o=>o.delivery);
   const acc = rec3.filter(o=>o.receipt.qtyOk && o.receipt.date<=ymd(o.delivery));
   // 4) اتفاقيات التوريد الموقعة: تراكمي من بداية السنة لنهاية الشهر
   const y = m.slice(0,4), agY = D.ags.filter(a=>ymd(a.signDate).slice(0,4)===y && mk(a.signDate)<=m), agM = D.ags.filter(a=>mk(a.signDate)===m);
-  return { pos, bad1, k1:pctOf(pos.length-bad1.length,pos.length),
-    rec, def, k2:pctOf(def.length,rec.length),
-    rec3, acc, k3:pctOf(acc.length,rec3.length),
+  const n1=pos.length+h1.length, n2=rec.length+h2.length, n3=rec3.length+h3.length;
+  return { pos, bad1, h1, h1bad, n1, k1:pctOf(n1-bad1.length-h1bad.length,n1),
+    rec, def, h2, h2bad, n2, k2:pctOf(def.length+h2bad.length,n2),
+    rec3, acc, h3, h3ok, n3, k3:pctOf(acc.length+h3ok.length,n3),
     agY, agM, k4:agY.length };
 }
 const K_DEF = [
@@ -440,9 +450,9 @@ function gaugeSvg(i,v){
 function vKpi(){
   const m = D.km, k = kpiCalc(m), vals = [k.k1,k.k2,k.k3,k.k4];
   const det = [
-    k.pos.length ? `${N(k.pos.length-k.bad1.length)} من ${N(k.pos.length)} أمر شراء مرّت بالدورة كاملة` : 'ما فيه أوامر شراء في هالشهر',
-    k.rec.length ? `${N(k.def.length)} طلب فيه عيب من ${N(k.rec.length)} طلب مستلم` : 'ما انسجل استلام في هالشهر',
-    k.rec3.length ? `${N(k.acc.length)} من ${N(k.rec3.length)} طلب وصل كامل وفي موعده` : 'ما انسجل استلام في هالشهر',
+    k.n1 ? `${N(k.n1-k.bad1.length-k.h1bad.length)} من ${N(k.n1)} طلب مرّ بالدورة كاملة` : 'ما فيه طلبات في هالشهر',
+    k.n2 ? `${N(k.def.length+k.h2bad.length)} طلب فيه عيب من ${N(k.n2)} طلب مستلم` : 'ما انسجل استلام في هالشهر',
+    k.n3 ? `${N(k.acc.length+k.h3ok.length)} من ${N(k.n3)} طلب وصل في موعده` : 'ما انسجل استلام في هالشهر',
     `${N(k.agM.length)} في ${MONTHS[+m.slice(5,7)-1]} · ${N(k.agY.length)} من بداية ${m.slice(0,4)}`];
   const cards = K_DEF.map((d,i)=>{ const st=kState(i,vals[i]); return `<div class="card gauge"><span class="pil">${esc(d.pil)} · ${N('0'+(i+1))}</span>${gaugeSvg(i,vals[i])}
     <span class="gv">${N(kFmt(i,vals[i]))}</span><h3>${esc(d.name)}</h3><span class="gt">${esc(d.tgt)}</span>
@@ -450,21 +460,24 @@ function vKpi(){
   // اتجاه 12 شهر حتى الشهر المختار
   const months = []; { let [yy,mm] = m.split('-').map(Number); for(let j=0;j<12;j++){ months.unshift(`${yy}-${String(mm).padStart(2,'0')}`); mm--; if(!mm){mm=12;yy--;} } }
   const trend = months.map(x=>{ const c=kpiCalc(x); return {x,v:[c.k1,c.k2,c.k3,c.k4]}; }).filter(r=>r.x>='2026-01');
-  const missDel = D.pos.filter(o=>o.status!=='cancelled' && o.receipt && !o.delivery).length;
-  const noRec = D.pos.filter(o=>(o.status==='received'||o.status==='closed') && !o.receipt).length;
+  const missDel = D.pos.filter(o=>o.status!=='cancelled' && o.receipt && !o.delivery && live(o)).length;
+  const noRec = D.pos.filter(o=>(o.status==='received'||o.status==='closed') && !o.receipt && live(o)).length;
   const why = c => [!c.pr&&'بدون طلب شراء معتمد', !c.sig&&'بدون توقيع المعتمد', !c.quote&&'بدون رقم عرض سعر'].filter(Boolean).join('، ');
   const e = D.agEdit && D.agEdit.id ? D.ags.find(a=>a.id===D.agEdit.id) : null, fv = e || {vendor:'',subject:'',signDate:today(),endDate:'',link:'',note:''};
   const ags = D.ags.slice().sort((a,b)=>ymd(b.signDate).localeCompare(ymd(a.signDate)));
   return `<div class="tools" style="margin-bottom:14px"><div class="f" style="flex-direction:row;align-items:center;gap:10px"><label style="font-size:13px;color:var(--fg);font-weight:700">الشهر</label>
      <input type="month" id="k-month" value="${esc(m)}" style="background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:8px 11px;color-scheme:dark"></div>
      <p class="note right" style="margin:0">تُقاس شهريًا · مشتريات العهدة خارج المؤشرات</p></div>
+  <div class="card" style="margin-bottom:14px;padding:14px 18px"><div class="tools"><div><b>السجل التاريخي</b>
+    <p class="note" style="margin:2px 0 0">${D.hist?`${N(histRows().length)} طلب من «${esc(D.hist.file||'ملف المتابعة')}» حتى ${N(D.hist.cutoff)}، والموقع يُحسب بعده · آخر استيراد ${N(ymd(D.hist.importedAt))}`:'ما انستورد بعد. المؤشرات الحين من الموقع فقط.'}</p></div>
+    ${D.owner?`<span class="right"><button class="btn" id="h-imp">${D.hist?'تحديث السجل من ملف المتابعة':'استيراد السجل التاريخي من ملف المتابعة'}</button><input type="file" id="h-file" accept=".xlsx" class="hidden"></span>`:''}</div></div>
   <div class="grid k4">${cards}</div><div class="gap"></div>
   ${(missDel||noRec)?`<div class="warnbox" style="margin-bottom:14px">${noRec?`${N(noRec)} أمر مستلم بدون بيانات استلام، ما يدخل في المؤشر 2 و3. تقدرين تسجلينها من «تسجيل بيانات الاستلام» داخل الأمر في مكتب المشتريات. `:''}${missDel?`${N(missDel)} أمر بدون تاريخ استلام مطلوب، ما يدخل في مؤشر دقة التسليم.`:''}</div>`:''}
   <div class="card"><h2>المؤشرات شهرًا بشهر</h2><p class="sub">آخر 12 شهر حتى ${monthLabel(m)}. الأخضر محقق والوردي غير محقق</p>
    <div class="tw"><table><tr><th>الشهر</th>${K_DEF.map(d=>`<th style="text-align:center">${esc(d.name)}</th>`).join('')}</tr>
    ${trend.slice().reverse().map(r=>`<tr><td><b>${monthLabel(r.x)}</b></td>${r.v.map((v,i)=>`<td class="kc ${kState(i,v)}">${N(kFmt(i,v))}</td>`).join('')}</tr>`).join('')}</table></div></div><div class="gap"></div>
   <div class="card"><h2>أوامر ما مرّت بالدورة كاملة · ${monthLabel(m)}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء بعرض سعر ← توقيع المعتمد</p>
-   ${k.bad1.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b>${esc(x.o.no)}</b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:#f4a3a3">${why(x.c)}</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.pos.length?'كل أوامر الشهر مرّت بالدورة كاملة ✓':'ما فيه أوامر في هالشهر'}</div>`}</div><div class="gap"></div>
+   ${(k.bad1.length||k.h1bad.length)?`<div class="tw"><table><tr><th>رقم الأمر / الطلب</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b>${esc(x.o.no)}</b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:#f4a3a3">${why(x.c)}</td></tr>`).join('')}${k.h1bad.map(r=>`<tr><td><b>${esc((r.desc||'').slice(0,40))}</b><small style="display:block;color:var(--mut)">من ملف المتابعة</small></td><td>${N(r.date)}</td><td>${esc(r.vendor||'')}</td><td style="color:#f4a3a3">غير ممتثل حسب الملف</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.n1?'كل طلبات الشهر مرّت بالدورة كاملة ✓':'ما فيه طلبات في هالشهر'}</div>`}</div><div class="gap"></div>
   <div class="card"><h2>سجل اتفاقيات التوريد</h2><p class="sub">أي اتفاقية توريد موقعة تنحسب في المؤشر الرابع حسب تاريخ توقيعها</p>
    ${D.agErr?`<div class="warnbox">${esc(D.agErr)}. انسخي محتوى ملف firestore.rules الجديد إلى Firebase ثم Publish.</div>`:`
    <div class="form" id="agf">
@@ -481,6 +494,40 @@ function vKpi(){
      <td>${/^https?:\/\//.test(a.link||'')?`<a href="${esc(a.link)}" target="_blank" rel="noopener">فتح</a>`:'—'}</td>
      <td class="n"><button class="btn sm" data-agedit="${esc(a.id)}">تعديل</button> ${D.owner?`<button class="btn sm bad" data-agdel="${esc(a.id)}">حذف</button>`:''}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه اتفاقيات مسجلة بعد</div>'}`}
   </div>`;
+}
+const cellDate = v => v==null||v==='' ? '' : typeof v==='number' ? xd(v) : v instanceof Date ? v.toISOString().slice(0,10) : (/^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0,10) : '');
+const yesNo = v => { const t=String(v??'').trim(); return t==='نعم'?true:t==='لا'?false:null; };
+async function importHistory(f){
+  if (!f) return;
+  try {
+    const wb = await readWB(f), sh = wb.Sheets['الطلبات'];
+    if (!sh) { toast('ما لقيت ورقة «الطلبات» في الملف'); return; }
+    const rows = XLSX.utils.sheet_to_json(sh,{header:1,raw:true});
+    const hi = rows.findIndex(r=>r.some(c=>String(c||'').trim()==='تاريخ الطلب')); if (hi<0) { toast('ما لقيت رأس جدول الطلبات'); return; }
+    const H = rows[hi].map(c=>String(c||'').trim()), col = n => H.findIndex(h=>h.startsWith(n));
+    const c = {date:col('تاريخ الطلب'),dept:col('الجهة الطالبة'),vendor:col('المورد'),desc:col('وصف الطلب'),exp:col('تاريخ التسليم المتوقع'),act:col('تاريخ التسليم الفعلي'),
+      onTime:col('في الموعد'),defect:col('يوجد عيب'),comp:col('امتثال الاعتماد'),total:col('قيمة الشراء')};
+    if (c.date<0||c.comp<0||c.defect<0||c.onTime<0) { toast('الملف ناقصه أعمدة المؤشرات'); return; }
+    const out = [];
+    for (const r of rows.slice(hi+1)) { const date = cellDate(r[c.date]); if (!date) continue;
+      out.push({date, dept:String(r[c.dept]||''), vendor:String(r[c.vendor]||''), desc:String(r[c.desc]||'').slice(0,120), exp:cellDate(r[c.exp]), act:cellDate(r[c.act]),
+        onTime:yesNo(r[c.onTime]), defect:yesNo(r[c.defect]), comp:yesNo(r[c.comp]), total:Number(r[c.total])||0}); }
+    if (!out.length) { toast('ما لقيت طلبات في الملف'); return; }
+    const cut = out.map(r=>r.date).sort().slice(-1)[0];
+    // الاتفاقيات
+    let agAdded = 0; const sa = wb.Sheets['الاتفاقيات'];
+    if (sa) { const ar = XLSX.utils.sheet_to_json(sa,{header:1,raw:true}), ai = ar.findIndex(r=>r.some(x=>String(x||'').trim()==='اسم المورد'));
+      if (ai>=0) { const AH = ar[ai].map(x=>String(x||'').trim()), ac = n => AH.findIndex(h=>h.startsWith(n));
+        const have = new Set(D.ags.map(a=>(a.vendor||'').trim()+'|'+ymd(a.signDate)));
+        for (const r of ar.slice(ai+1)) { const vendor=String(r[ac('اسم المورد')]||'').trim(), signDate=cellDate(r[ac('تاريخ التوقيع')]); if(!vendor||!signDate) continue;
+          if (have.has(vendor+'|'+signDate)) continue;
+          try { await D.db.collection('agreements').add({vendor,subject:String(r[ac('النوع')]||''),signDate,endDate:cellDate(r[ac('تاريخ الانتهاء')]),link:'',note:String(r[ac('ملاحظات')]||''),imported:true,createdAt:Date.now(),createdBy:actor()}); agAdded++; have.add(vendor+'|'+signDate); }
+          catch(e){ toast('الاتفاقيات تحتاج تحديث قواعد Firebase'); break; } } } }
+    if (!confirm(`استيراد ${out.length} طلب من الملف حتى ${cut}؟ أي سجل تاريخي سابق ينستبدل، والموقع يُحسب بعد ${cut}.`)) return;
+    await D.db.doc('config/kpiHistory').set({rows:out, cutoff:cut, file:f.name, importedAt:Date.now(), importedBy:actor()});
+    toast(`انستورد ${out.length} طلب`+(agAdded?` و${agAdded} اتفاقية`:''));
+  } catch(e){ toast('تعذّر الاستيراد ('+(e.code||e.message||'')+')'); }
+  finally { const i=$('#h-file'); if(i) i.value=''; }
 }
 async function saveAg(){
   const vendor=$('#a-vendor').value.trim(), signDate=$('#a-sign').value;
@@ -522,6 +569,8 @@ function bind(){
   on('#t-save','onclick',saveTx);
   on('#k-month','onchange',e=>{ if(e.target.value){ D.km=e.target.value; render(); } });
   on('#a-save','onclick',saveAg);
+  on('#h-imp','onclick',()=>$('#h-file').click());
+  on('#h-file','onchange',e=>importHistory(e.target.files[0]));
   on('#a-cancel','onclick',()=>{ D.agEdit=null; render(); });
   document.querySelectorAll('[data-agedit]').forEach(b=>b.onclick=()=>{ D.agEdit={id:b.dataset.agedit}; render(); $('#agf').scrollIntoView({behavior:'smooth',block:'center'}); });
   document.querySelectorAll('[data-agdel]').forEach(b=>b.onclick=async()=>{ if(!confirm('حذف الاتفاقية من السجل؟')) return;
