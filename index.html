@@ -385,6 +385,7 @@ body.capturing .ov{position:static!important;overflow:visible!important;padding:
 .signact{display:flex;gap:10px}.signact .sbtn{flex:1;font-size:17px;padding:14px}
 .sig-stamp{font-size:10px;color:#1f7a4d;font-weight:700;margin-top:4px}
 @media(max-width:560px){.signsum{grid-template-columns:1fr}}
+.rcyn{display:flex;gap:10px}.rcyn .sbtn{flex:1;font-size:16px;padding:12px;justify-content:center}
 </style>
 </head>
 <body>
@@ -742,7 +743,7 @@ function bindDetail(){
   } else {
     const o = S.pos.find(z=>z.id===S.ov.id);
     const st = (s,a)=>S.db.doc('po/'+o.id).update({status:s,log:[...(o.log||[]),{t:Date.now(),by:actor(),a}]}).catch(e=>toast('تعذّر التنفيذ'));
-    if (b('o-rc')) b('o-rc').onclick = ()=>st('received','سجّل الاستلام');
+    if (b('o-rc')) b('o-rc').onclick = ()=>openReceipt(o);
     if (b('o-cl')) b('o-cl').onclick = ()=>st('closed','أغلق الأمر');
     if (b('o-cn')) b('o-cn').onclick = ()=>st('cancelled','ألغى الأمر');
     if (b('o-cp')) b('o-cp').onclick = ()=>copyPO(o);
@@ -787,6 +788,46 @@ function openSign(o){
   setTimeout(()=>document.getElementById('sg-name').focus(),50);
 }
 function closeSign(){ const w=document.getElementById('signov'); if(w) w.remove(); }
+
+/* ===== تسجيل الاستلام (لمؤشرات عيوب الموردين ودقة التسليم) ===== */
+function receiptBox(o){
+  const r=o.receipt, late=o.delivery&&r.date>o.delivery, yn=v=>v?'<b style="color:#1a7a4a">نعم</b>':'<b style="color:#b42318">لا</b>';
+  return `<div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>بيانات الاستلام</h2></div><div class="section-body">
+   <div class="g2">${fv('تاريخ الاستلام الفعلي',fmtDate(r.date))}<div class="field"><label>في الموعد</label><div class="val">${o.delivery?(late?'<b style="color:#b42318">متأخر</b>':'<b style="color:#1a7a4a">في الموعد</b>'):'—'}</div></div>
+   <div class="field"><label>الكمية مطابقة</label><div class="val">${yn(r.qtyOk)}</div></div><div class="field"><label>المواصفات مطابقة وبدون تلف</label><div class="val">${yn(r.specOk)}</div></div></div>
+   ${r.note?`<div class="mt8">${fv('ملاحظات الاستلام',r.note)}</div>`:''}</div></div>`;
+}
+function openReceipt(o){
+  closeSign();
+  const w=document.createElement('div'); w.id='signov'; w.className='signov';
+  const yn=(id)=>`<div class="rcyn" data-g="${id}"><button type="button" class="sbtn sbtn-outline" data-v="1">نعم</button><button type="button" class="sbtn sbtn-outline" data-v="0">لا</button></div>`;
+  w.innerHTML=`<div class="signcard"><h2>تسجيل الاستلام</h2>
+   <div class="signsum"><div><span>رقم الأمر</span><b>${esc(o.no)}</b></div><div><span>المورد</span><b>${esc(o.vendorName)}</b></div><div><span>تاريخ الاستلام المطلوب</span><b>${fmtDate(o.delivery)}</b></div><div><span>عدد الأصناف</span><b>${o.items.length}</b></div></div>
+   <label class="signlbl">تاريخ الاستلام الفعلي</label><input id="rc-date" type="date" class="signname" value="${today()}">
+   <label class="signlbl">هل الكمية مطابقة لأمر الشراء؟</label>${yn('qty')}
+   <label class="signlbl">هل المواصفات مطابقة وبدون تلف؟</label>${yn('spec')}
+   <label class="signlbl">ملاحظات (اختياري)</label><textarea id="rc-note" class="signname" style="min-height:70px;font-size:15px" placeholder="مثال: نقص صنفين، أو وصل بعد الموعد بيومين"></textarea>
+   <div class="signact" style="margin-top:16px"><button class="sbtn sbtn-ok" id="rc-ok">حفظ الاستلام</button><button class="sbtn sbtn-outline" id="rc-x">إلغاء</button></div></div>`;
+  document.body.appendChild(w);
+  const val={qty:null,spec:null};
+  w.querySelectorAll('.rcyn').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{ val[g.dataset.g]=b.dataset.v==='1';
+    g.querySelectorAll('button').forEach(x=>x.className='sbtn '+(x===b?(b.dataset.v==='1'?'sbtn-ok':'sbtn-bad'):'sbtn-outline')); }));
+  document.getElementById('rc-x').onclick=closeSign;
+  document.getElementById('rc-ok').onclick=async()=>{
+    const date=document.getElementById('rc-date').value;
+    if(!date){toast('حددي تاريخ الاستلام');return;}
+    if(val.qty===null||val.spec===null){toast('جاوبي على سؤال الكمية والمواصفات');return;}
+    const btn=document.getElementById('rc-ok'); btn.disabled=true; btn.textContent='جارٍ الحفظ…';
+    const now=Date.now(), note=document.getElementById('rc-note').value.trim();
+    const receipt={date,qtyOk:val.qty,specOk:val.spec,note,by:actor(),at:now};
+    const late=o.delivery&&date>o.delivery;
+    const a='سجّل الاستلام'+(late?' (متأخر)':'')+(!val.qty?' · نقص في الكمية':'')+(!val.spec?' · مواصفات غير مطابقة':'');
+    try{
+      await S.db.doc('po/'+o.id).update({receipt,status:o.status==='issued'?'received':o.status,log:[...(o.log||[]),{t:now,by:actor(),a}]});
+      closeSign(); toast('انحفظ الاستلام');
+    }catch(e){ btn.disabled=false; btn.textContent='حفظ الاستلام'; toast('تعذّر الحفظ: '+(e&&e.code||'خطأ')); }
+  };
+}
 
 /* ===== أمر الشراء (مطابق للأصل) ===== */
 const blankPOItem = () => ({desc:'',qty:1,unit:'',price:''});
@@ -839,7 +880,7 @@ function poForm(){
       ${inp('date','تاريخ الإصدار','','date')}
       <div class="field"><label>اسم الشركة</label><input class="readonly" readonly value="شركة قيمة المالية"></div>
       ${inp('buyer','اسم مسؤول المشتريات','الاسم الكامل')}
-      ${inp('delivery','تاريخ الاستلام المطلوب','','date')}
+      ${inp('delivery','تاريخ الاستلام المطلوب <span class="rq">*</span>','','date')}
       <div class="field"><label>القسم / الإدارة الطالبة</label><select data-k="dept">${opts(deptOpts,d.dept)}</select></div>
       <div class="field"><label>تصنيف المصروف (للميزانية)</label><select data-k="cat">${opts(PO_CATS,d.cat||'')}</select></div></div>
      <div class="g2 mt8"><div class="field"><label>شروط الدفع</label><select data-k="terms">${opts(PAY_TERMS,d.terms)}</select></div>
@@ -899,6 +940,7 @@ async function submitPO(){
   const items = d.items.filter(i=>String(i.desc).trim()||i.price).map(i=>({desc:String(i.desc).trim(),qty:Number(i.qty)||0,unit:String(i.unit).trim(),price:Number(i.price)||0}));
   if (!d.vendorName.trim()) { setMsg('❌ يرجى إدخال اسم المورد قبل الإصدار','error'); return; }
   if (!items.length) { setMsg('❌ يرجى إضافة صنف واحد على الأقل','error'); return; }
+  if (!d.delivery) { setMsg('❌ يرجى تحديد تاريخ الاستلام المطلوب، نحتاجه لقياس دقة التسليم','error'); return; }
   setMsg('⏳ جاري إصدار أمر الشراء...','loading');
   const t = calcPO(items,d.discountPct);
   const doc = { no:d.no, prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer, delivery:d.delivery, dept:d.dept, cat:d.cat||'', terms:d.terms, method:d.method,
@@ -919,7 +961,7 @@ function poDetail(){
   return `<div class="stool"><div class="toolbar-brand">أمر شراء ${esc(o.no)} · ${esc(PO_ST[o.status]||o.status)}${o.signedAt?' · 🔒 معتمد وموقّع':''}</div><div class="toolbar-actions">
     ${S.admin&&o.status!=='cancelled'&&!o.signedAt?`<button class="sbtn sbtn-purple" id="o-sg">✍ توقيع المعتمد</button>`:''}
     ${S.admin&&o.status==='issued'?`<button class="sbtn sbtn-ok" id="o-rc">تسجيل الاستلام</button>`:''}${S.admin&&o.status==='issued'&&!o.signedAt?`<button class="sbtn sbtn-bad" id="o-cn">إلغاء الأمر</button>`:''}
-    ${S.admin&&o.status==='received'?`<button class="sbtn sbtn-purple" id="o-cl">إغلاق الأمر</button>`:''}
+    ${S.admin&&(o.status==='received'||o.status==='closed')&&!o.receipt?`<button class="sbtn sbtn-ok" id="o-rc">تسجيل بيانات الاستلام</button>`:''}${S.admin&&o.status==='received'?`<button class="sbtn sbtn-purple" id="o-cl">إغلاق الأمر</button>`:''}
     <button class="sbtn sbtn-outline" id="o-cp">نسخ الملخص</button><button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>
   <div class="sheet">${poHeader(o.no,fmtDate(o.date))}
    <div class="sheet-body"><div class="parties">
@@ -936,7 +978,7 @@ function poDetail(){
    <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>الشروط والأحكام</h2></div><div class="section-body"><div class="terms-box">${o.notes?`<div class="field" style="margin-bottom:8px"><label>ملاحظات خاصة</label><div class="val">${esc(o.notes)}</div></div>`:''}${TERMS_HTML}</div></div></div>
    <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>الاعتماد والتوقيعات</h2></div><div class="section-body"><div class="sig-row">
     ${SIG_ROLES.map((r,i)=>{ const s=(o.sigs||[])[i]||{}; return `<div class="sig-box"><h3>${r[0]}</h3><p>${r[1]}</p><div class="sig-fields"><div class="val">${esc(s.name||'')}</div><div class="val">${esc(s.date||'')}</div></div><div class="sig-canvas-wrap">${s.img?`<img class="sig-img" src="${s.img}" alt="">`:''}</div>${s.at?`<div class="sig-stamp">✔ وُقّع إلكترونياً — ${esc(fmtDT(s.at))}</div>`:''}</div>`; }).join('')}</div></div></div></div>
-   ${poFooter}</div>
+   ${o.receipt?receiptBox(o):''}${poFooter}</div>
   ${logHtml(o.log)}`;
 }
 async function copyPO(o){
