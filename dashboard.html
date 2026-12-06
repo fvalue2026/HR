@@ -13,121 +13,77 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
+<link rel="stylesheet" href="hr-system.css?v=1">
 <style>
-:root{--bg:#0e0b1b;--bg2:#141026;--panel:#1b1533;--panel2:#231b42;--line:rgba(198,176,238,.14);--line2:rgba(198,176,238,.26);
-  --fg:#f4effd;--mut:#ab9ecb;--p:#7c5cd6;--p2:#442182;--p3:#b39ae8;--ok:#43c98d;--warn:#f0b44c;--bad:#ef6b6b}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--fg);font-family:'Almarai',system-ui,sans-serif;font-size:14px}
-button,input,select,textarea{font:inherit;color:inherit}
-a{color:var(--p3)}
-.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;display:inline-block}
-.wrap{max-width:1240px;margin:0 auto;padding:22px 20px 60px}
-header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:14px}
-.brand img{height:54px;filter:brightness(0) invert(1);opacity:.95}
-.brand h1{margin:0;font-size:26px;font-weight:800}
-.brand p{margin:3px 0 0;color:var(--mut);font-size:13px}
-.user{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.chip{border:1px solid var(--line2);border-radius:999px;padding:7px 14px;color:var(--mut);font-size:12.5px;background:var(--panel)}
-.btn{border:1px solid var(--line2);background:var(--panel);border-radius:10px;padding:9px 16px;cursor:pointer;font-weight:700;font-size:13px;white-space:nowrap}
-.btn:hover{border-color:var(--p3)}
-.btn.pri{background:var(--p);border-color:var(--p);color:#fff}
-.btn.pri:hover{filter:brightness(1.1)}
-.btn.bad{color:var(--bad);border-color:rgba(239,107,107,.45)}
-.btn.sm{padding:6px 11px;font-size:12px;border-radius:8px}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-nav.tabs{display:flex;gap:6px;margin:22px 0 18px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow-x:auto}
-nav.tabs button{border:0;background:transparent;color:var(--mut);padding:10px 18px;border-radius:10px;cursor:pointer;font-weight:700;white-space:nowrap}
-nav.tabs button.on{background:var(--p);color:#fff}
-.grid{display:grid;gap:14px}
-.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.k2{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(max-width:900px){.k4{grid-template-columns:repeat(2,minmax(0,1fr))}.k3,.k2{grid-template-columns:1fr}}
-@media(max-width:520px){.k4{grid-template-columns:1fr}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
-.card h2{margin:0 0 4px;font-size:18px;font-weight:800}
-.card .sub{color:var(--mut);font-size:12.5px;margin:0 0 14px}
-.kpi{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
-.kpi .l{color:var(--mut);font-size:12.5px}
-.kpi .v{font-size:28px;font-weight:800}
-.kpi .s{color:var(--mut);font-size:12px}
-.kpi.hl{background:linear-gradient(160deg,#5b3bb0,#2e1a63);border-color:#6a4bc4}
-.kpi.hl .l,.kpi.hl .s{color:#d9cbf8}
-.kpi.click{cursor:pointer}.kpi.click:hover{border-color:var(--p3)}
-.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
-.bar i{display:block;height:100%;border-radius:99px;background:var(--p3)}
-.bar.ok i{background:var(--ok)}.bar.warn i{background:var(--warn)}.bar.bad i{background:var(--bad)}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{color:var(--mut);font-weight:700;font-size:12px;text-align:right;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--bg2)}
-td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
-tr:last-child td{border-bottom:0}
-td.n,th.n{text-align:left;white-space:nowrap}
-.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
-.st{display:inline-block;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.08);color:var(--mut)}
-.st.new{background:rgba(124,92,214,.25);color:#cdb9ff}.st.approved{background:rgba(67,201,141,.18);color:#7fe0b4}
-.st.rejected{background:rgba(239,107,107,.18);color:#f4a3a3}.st.ordered,.st.received{background:rgba(179,154,232,.18);color:#d6c8f6}
-.st.issued{background:rgba(240,180,76,.18);color:#f3cc85}.st.closed,.st.cancelled{background:rgba(255,255,255,.07);color:#9d93b8}
-.st.open{background:rgba(67,201,141,.18);color:#7fe0b4}
-.age{font-weight:800}.age.w{color:var(--warn)}.age.b{color:var(--bad)}
-.rows{display:flex;flex-direction:column;gap:12px}
-.hrow{display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(0,2fr) auto;gap:12px;align-items:center}
-.hrow .t{font-size:13px}.hrow .t small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
-.hrow .a{font-weight:800;font-size:13.5px}
-.mbars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:150px;padding-top:10px}
-.mbars div{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
-.mbars i{display:block;width:70%;border-radius:6px 6px 2px 2px;background:var(--p);min-height:2px}
-.mbars span{font-size:10.5px;color:var(--mut)}
-.mbars div.cur i{background:var(--p3)}
-.split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
-@media(max-width:900px){.split{grid-template-columns:1fr}}
-.clist{display:flex;flex-direction:column;gap:8px}
-.citem{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:13px 15px;cursor:pointer;text-align:right;width:100%}
-.citem:hover{border-color:var(--p3)}
-.citem.on{border-color:var(--p);background:var(--panel2)}
-.citem b{display:block;font-size:14px}.citem small{color:var(--mut);font-size:12px}
-.form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end}
-.f{display:flex;flex-direction:column;gap:5px;min-width:0}
-.f label{font-size:12px;color:var(--mut)}
-.f input,.f select,.f textarea{width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:9px 11px;min-width:0}
-.f input:focus,.f select:focus{outline:2px solid var(--p);outline-offset:0;border-color:transparent}
-.span2{grid-column:span 2}.span3{grid-column:span 3}
-@media(max-width:900px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}.span3{grid-column:span 2}}
-.seg{display:inline-flex;gap:4px;padding:4px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;flex-wrap:wrap}
-.seg button{border:0;background:transparent;color:var(--mut);padding:7px 12px;border-radius:9px;cursor:pointer;font-weight:700;font-size:12.5px}
-.seg button.on{background:var(--p);color:#fff}
+/* مكونات لوحة القسم بتصميم النظام */
+:root{--bg2:var(--card);--mut:var(--muted);--fg:var(--ink);--p:var(--brand);--p2:var(--brand);--p3:var(--brand);--line2:var(--line);--ok:var(--good)}
+.num{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.k4{grid-template-columns:repeat(4,minmax(0,1fr))}.k3{grid-template-columns:repeat(3,minmax(0,1fr))}.k2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:1100px){.k4{grid-template-columns:repeat(2,minmax(0,1fr))}.k3,.k2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.k4{grid-template-columns:minmax(0,1fr)}}
+.gap{height:16px}.hidden{display:none!important}.right{margin-inline-start:auto}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{color:var(--muted);font-size:13px;line-height:1.8}
+.card.pad h2{font-size:17px;margin:0 0 2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sub{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+.kpi{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;display:flex;flex-direction:column;gap:4px;min-height:150px;overflow:hidden}
+.kpi::before{content:"";position:absolute;inset:0;opacity:.5;pointer-events:none;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:34px 34px;
+  mask-image:linear-gradient(200deg,#000,transparent 55%);-webkit-mask-image:linear-gradient(200deg,#000,transparent 55%)}
+.kpi>*{position:relative}
+.kpi .ico{order:0;margin-bottom:10px}
+.kpi .v{order:1;margin-top:auto;font-size:30px;font-weight:700;line-height:1.2;white-space:nowrap}
+.kpi .l{order:2;font-size:14px;font-weight:500}
+.kpi .bar{order:3;margin:6px 0 2px}
+.kpi .s{order:4;color:var(--muted);font-size:12.5px}
+.kpi.hl{background:linear-gradient(120deg,#2B1D63 0%,#3E2C82 45%,#6A55B5 100%);border-color:transparent;color:#fff}
+.kpi.hl::before{display:none}.kpi.hl .s,.kpi.hl .l{color:#E7DEFF}.kpi.hl .ico{background:rgba(255,255,255,.16);color:#fff}.kpi.hl .bar{background:rgba(255,255,255,.2)}
+.kpi.click{cursor:pointer}.kpi.click:hover{border-color:var(--brand)}
+.bar.ok i{background:var(--good)}.bar.warn i{background:var(--warn)}.bar.bad i{background:var(--bad)}
+.st{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--soft);color:var(--muted)}
+.st.new{background:var(--co-bg);color:var(--co)}.st.approved,.st.open{background:var(--nat-bg);color:var(--good)}.st.rejected{background:var(--bad-bg);color:var(--bad)}
+.st.ordered,.st.received{background:var(--tile);color:var(--tile-ink)}.st.issued{background:var(--warn-bg);color:var(--warn)}
+.age{font-weight:700}.age.w{color:var(--warn)}.age.b{color:var(--bad)}
+.rows{display:flex;flex-direction:column;gap:12px}
+.hrow{display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(0,2fr) auto;gap:12px;align-items:center;font-size:13.5px}.hrow .a{font-weight:700}
+.mbars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:170px;padding-top:10px}
+.mbars div{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.mbars i{display:block;width:70%;border-radius:6px 6px 2px 2px;background:var(--brand);min-height:2px}
+.mbars span{font-size:11px;color:var(--muted)}.mbars div.cur i{background:#8F7BE0}
+.split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1000px){.split{grid-template-columns:minmax(0,1fr)}}
+.clist{display:flex;flex-direction:column;gap:8px}
+.citem{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:13px 15px;cursor:pointer;text-align:start;width:100%;box-shadow:var(--shadow)}
+.citem:hover{border-color:var(--brand)}.citem.on{border-color:var(--brand);background:var(--co-bg)}
+.citem b{display:block;font-size:14.5px}.citem small{color:var(--muted);font-size:12.5px}
+.dform{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:end}
+.df{display:flex;flex-direction:column;gap:5px}
+.df label{font-size:13px;color:var(--muted);font-weight:600}
+.df input,.df select,.df textarea,.login input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:40px;font-size:15px}
+.df input:focus,.df select:focus{border-color:var(--brand);outline:none}
+.span2{grid-column:span 2}.span3{grid-column:span 3}
+@media(max-width:900px){.dform{grid-template-columns:repeat(2,minmax(0,1fr))}.span3{grid-column:span 2}}
+@media(max-width:1500px){.split .k4{grid-template-columns:repeat(2,minmax(0,1fr))}.split .dform{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .cats{display:flex;flex-wrap:wrap;gap:8px}
-.cats span{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;font-size:12.5px}
-.cats b{margin-inline-start:6px}
-.note{color:var(--mut);font-size:12.5px;line-height:1.8}
-.empty{color:var(--mut);text-align:center;padding:26px 10px}
-.warnbox{background:rgba(240,180,76,.1);border:1px solid rgba(240,180,76,.35);color:#f3cc85;border-radius:12px;padding:11px 14px;font-size:13px}
-.login{max-width:380px;margin:12vh auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:12px;text-align:center}
-.login img{height:64px;margin:0 auto 6px;filter:brightness(0) invert(1)}
-.login input{background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:11px 12px;text-align:right}
-.ov{position:fixed;inset:0;background:rgba(5,3,12,.7);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
-.dlg{background:var(--panel);border:1px solid var(--line2);border-radius:18px;padding:22px;width:min(560px,100%);display:flex;flex-direction:column;gap:12px}
-.dlg h3{margin:0;font-size:17px}
-.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--p);color:#fff;padding:11px 20px;border-radius:12px;z-index:60;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.4)}
-.hidden{display:none!important}
+.cats span{background:var(--soft);border-radius:10px;padding:6px 11px;font-size:13px}.cats b{margin-inline-start:6px}
+.warnbox{background:var(--warn-bg);color:var(--warn);border-radius:14px;padding:12px 16px;font-size:14px}
+.login{max-width:400px;margin:12vh auto;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:12px;text-align:center;box-shadow:var(--shadow)}
+.login img{height:64px;margin:0 auto 6px}
+.ov{position:fixed;inset:0;z-index:50;background:rgba(18,10,40,.45);display:grid;place-items:center;padding:16px}
+.ov .dlg{padding:22px;gap:12px;width:min(560px,100%)}.dlg h3{margin:0;font-size:18px}
 .gauge{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
 .gauge svg{width:100%;max-width:230px;height:auto}
-.gauge .pil{color:var(--p3);font-size:12px;font-weight:700}
-.gauge h3{margin:0;font-size:15px;font-weight:800;line-height:1.5}
-.gauge .gv{font-size:30px;font-weight:800;margin-top:-6px}
-.gauge .gt{color:var(--mut);font-size:12px}
-.gauge .gd{color:var(--mut);font-size:12px;line-height:1.7;min-height:40px}
-.kst{display:inline-block;padding:3px 11px;border-radius:99px;font-size:11.5px;font-weight:800}
-.kst.ok{background:rgba(67,201,141,.18);color:#7fe0b4}.kst.bad{background:rgba(239,107,107,.18);color:#f4a3a3}.kst.na{background:rgba(255,255,255,.08);color:var(--mut)}
-td.kc{text-align:center;font-weight:800}td.kc.ok{color:#7fe0b4}td.kc.bad{color:#f4a3a3}td.kc.na{color:var(--mut);font-weight:400}
-.gap{height:14px}
-.right{margin-inline-start:auto}
+.gauge .pil{color:var(--brand);font-size:12.5px;font-weight:700}
+.gauge h3{margin:0;font-size:15px;line-height:1.5}.gauge .gv{font-size:30px;font-weight:700;margin-top:-6px}
+.gauge .gt{color:var(--muted);font-size:12.5px}.gauge .gd{color:var(--muted);font-size:12.5px;line-height:1.7;min-height:40px}
+.kst{display:inline-block;padding:2px 11px;border-radius:99px;font-size:12px;font-weight:700}
+.kst.ok{background:var(--nat-bg);color:var(--good)}.kst.bad{background:color-mix(in srgb,var(--pink) 14%,transparent);color:var(--pink)}.kst.na{background:var(--soft);color:var(--muted)}
+td.kc{text-align:center;font-weight:700}td.kc.ok{color:var(--good)}td.kc.bad{color:var(--pink)}td.kc.na{color:var(--muted);font-weight:400}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="layer"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 <script>
 /* ===== الثوابت ===== */
 const OWNER = 'procurement@valuecapital.sa';
@@ -155,7 +111,7 @@ const xd = v => { const d = XLSX.SSF.parse_date_code(v); return d ? `${d.y}-${St
 const ymd = v => { if(!v) return ''; if (typeof v==='number') return new Date(v).toISOString().slice(0,10); if (v instanceof Date) return v.toISOString().slice(0,10); return String(v).slice(0,10); };
 const daysSince = (d) => { const t = typeof d==='number'?d:Date.parse(ymd(d)); if(!t) return 0; return Math.max(0,Math.floor((Date.now()-t)/864e5)); };
 const ageCls = d => d>=14?'b':d>=7?'w':'';
-function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2800); }
+function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; $('#toasts').appendChild(t); setTimeout(()=>t.remove(),3500); }
 const actor = () => (D.user && D.user.email) || '';
 const pctCls = p => p>=100?'bad':p>=80?'warn':'ok';
 
@@ -242,23 +198,69 @@ function softRender(){
   render();
 }
 document.addEventListener('focusout', () => setTimeout(()=>{ if (D.pending) { const ae=document.activeElement; if(!(ae&&ae.closest&&(ae.closest('#txf')||ae.closest('#agf')||ae.closest('#layer')))) { D.pending=false; render(); } } }, 0));
+const P = {
+  home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  chart:'M3 3v18h18M7 15l4-4 3 3 6-6',
+  cart:'M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2M9 20.5h.01M17 20.5h.01',
+  target:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14.5h.01',
+  coin:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2',
+  store:'M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6',
+  clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  list:'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
+  menu:'M3 6h18M3 12h18M3 18h18',
+  out:'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11'
+};
+const ico = k => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]||''}"/></svg>`;
+const NAV = [
+  {k:'home', l:'اللوحة الرئيسية', i:'home'},
+  {g:'المشتريات', items:[{k:'proc', l:'لوحة المشتريات', i:'chart'},{k:'kpi', l:'مؤشرات الأداء', i:'target'},{href:'index.html', l:'مكتب المشتريات', i:'cart'}]},
+  {g:'المالية', items:[{k:'cust', l:'العهدة', i:'wallet'},{k:'bud', l:'ميزانية 2027', i:'coin'}]}
+];
+const PAGE = {
+  home:['اللوحة الرئيسية','ما يحتاج متابعة اليوم في المشتريات والعهدة والميزانية'],
+  proc:['لوحة المشتريات','الطلبات والأوامر والصرف حسب الشهر والإدارة'],
+  kpi:['مؤشرات الأداء','قياس سنوي تراكمي يتحدث مع كل طلب أو استلام أو اتفاقية · مشتريات العهدة خارج المؤشرات'],
+  cust:['العهدة','الرصيد والحركات وتصدير نموذج الصندوق النثري'],
+  bud:['ميزانية 2027','المصروف الفعلي مقابل ميزانية المشتريات والتشغيل']
+};
+const KICO = {home:['cart','list','clock','chart','wallet','coin'], proc:['cart','list','clock','chart'], cust:['wallet','chart','coin','clock'], bud:['coin','chart','wallet','store','list','clock']};
 function render(){
   if (!D.user) return;
-  const tabs = [['home','نظرة عامة'],['proc','المشتريات'],['kpi','مؤشرات الأداء'],['cust','العهدة'],['bud','ميزانية 2027']];
-  let html = `<div class="wrap"><header class="top"><div class="brand"><img src="logo.png" alt="قيمة المالية"><div><h1>لوحة القسم</h1>
-    <p>قيمة المالية · المشتريات والعهدة والميزانية</p></div></div>
-    <div class="user"><span class="chip">${esc(D.user.email)}${D.owner?' · صاحبة النظام':''}</span><a class="btn" href="index.html">مكتب المشتريات</a><button class="btn" id="out">خروج</button></div></header>
-    <nav class="tabs">${tabs.map(([k,l])=>`<button class="${D.tab===k?'on':''}" data-tab="${k}">${l}</button>`).join('')}</nav>
-    ${D.err?`<div class="warnbox" style="margin-bottom:14px">${esc(D.err)}</div>`:''}`;
+  const t = D.tab, yrs = [...new Set([2026, 2027, new Date().getFullYear(), ...D.pos.map(o=>+ymd(o.date).slice(0,4)).filter(Boolean)])].sort();
+  const navHtml = NAV.map(n => n.items
+    ? `<div class="grp">${esc(n.g)}</div>` + n.items.map(i => i.href
+        ? `<a href="${i.href}">${ico(i.i)}<span>${esc(i.l)}</span><span class="ext">↗</span></a>`
+        : `<a href="#${i.k}" ${t===i.k?'aria-current="page"':''}>${ico(i.i)}<span>${esc(i.l)}</span></a>`).join('')
+    : `<a href="#${n.k}" ${t===n.k?'aria-current="page"':''}>${ico(n.i)}<span>${esc(n.l)}</span></a>`).join('');
+  const c = openCus(), cc = c && cusCalc(c);
+  const foot = c ? `<div>رصيد ${esc(c.name)}</div><div style="font-size:18px;font-weight:700;color:var(--ink)">${N(money(cc.closing))} <small style="font-size:12px;color:var(--muted)">ريال</small></div>` : 'ما فيه عهدة مفتوحة';
+  const em = D.user.email || '';
+  const pageAct = t==='proc' ? `<a class="btn" href="index.html#requests">${ico('cart')}فتح مكتب المشتريات</a>` : '';
+  let body;
   const ready = ['prs','pos','cus','ctx','budget'].every(k=>D.loaded[k]);
-  if (!ready && !D.err) html += `<div class="empty">جارٍ تحميل البيانات…</div>`;
-  else if (D.tab==='home') html += vHome();
-  else if (D.tab==='proc') html += vProc();
-  else if (D.tab==='kpi') html += vKpi();
-  else if (D.tab==='cust') html += vCust();
-  else html += vBud();
-  html += `</div>`;
-  $('#app').innerHTML = html;
+  if (!ready && !D.err) body = `<div class="empty">جارٍ تحميل البيانات…</div>`;
+  else body = ({home:vHome, proc:vProc, kpi:vKpi, cust:vCust, bud:vBud}[t] || vHome)();
+  $('#app').innerHTML = `<div class="app">
+    <aside class="side" id="side" aria-label="القائمة">
+      <div class="brandbox"><img src="logo.png" alt="قيمة المالية"><span><b>لوحة القسم</b><small>قيمة المالية · الموارد البشرية</small></span></div>
+      <nav class="nav">${navHtml}</nav><div class="foot">${foot}</div>
+    </aside>
+    <div>
+      <header class="top">
+        <button class="btn sm menu-btn" id="menuB" aria-label="القائمة">${ico('menu')}</button>
+        <h1>${esc(PAGE[t][0])}</h1>
+        ${t==='proc'||t==='kpi'?`<div class="years" role="tablist" aria-label="السنة">${yrs.map(y=>`<button role="tab" class="${y===D.year?'on':''}" data-yr="${y}">${y}</button>`).join('')}</div>`:''}
+        <div class="who"><span class="t"><b>${esc(em.split('@')[0])}</b><small>${D.owner?'صاحبة النظام':'الفريق'}</small></span><button class="btn sm" id="out" title="خروج">${ico('out')}</button></div>
+      </header>
+      <main class="main">
+        <div class="page-head"><div><h2>${esc(PAGE[t][0])}${t==='proc'||t==='kpi'?' · '+D.year:''}</h2><p>${esc(PAGE[t][1])}</p></div><div class="actions">${pageAct}</div></div>
+        ${D.err?`<div class="warnbox" style="margin-bottom:14px">${esc(D.err)}</div>`:''}
+        ${body}
+      </main>
+    </div></div>`;
+  const ks = KICO[t] || ['chart'];
+  document.querySelectorAll('.kpi').forEach((k,i)=>k.insertAdjacentHTML('afterbegin',`<span class="ico">${ico(ks[i%ks.length])}</span>`));
   bind();
 }
 
@@ -285,7 +287,7 @@ function vHome(){
     <div class="kpi click" data-tab="bud"><span class="l">المصروف من ميزانية 2027</span><span class="v">${bt?N(pct.toFixed(1)+'%'):'—'}</span>
       ${bt?`<div class="bar ${pctCls(pct)}"><i style="width:${Math.min(100,pct)}%"></i></div><span class="s">${N(int(used))} من ${N(int(bt.total))} ريال</span>`:'<span class="s">ما انرفعت الميزانية بعد</span>'}</div>
   </div><div class="gap"></div>
-  <div class="card"><h2>يحتاج متابعة</h2><p class="sub">الطلبات والأوامر المفتوحة، الأقدم أول</p>
+  <div class="card pad"><h2>يحتاج متابعة</h2><p class="sub">الطلبات والأوامر المفتوحة، الأقدم أول</p>
    ${waiting.length?`<div class="tw"><table><tr><th>الرقم</th><th>الحالة</th><th>المطلوب</th><th>الإدارة / المورد</th><th class="n">من كم يوم</th></tr>
    ${waiting.slice(0,12).map(w=>`<tr><td><b>${esc(w.no)}</b></td><td><span class="st ${w.st}">${esc(w.map[w.st])}</span></td><td>${esc(w.what)}</td><td>${esc(w.who)}</td><td class="n"><span class="age ${ageCls(w.d)}">${N(w.d)}</span></td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه شي ينتظر 👌</div>'}
   </div>`;
@@ -302,25 +304,23 @@ function vProc(){
   const recent = D.pos.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,25);
   const uncat = D.pos.filter(o=>!o.cat && o.status!=='cancelled').length;
   const years = [...new Set([new Date().getFullYear(), 2026, 2027, ...D.pos.map(o=>+ymd(o.date).slice(0,4)).filter(Boolean)])].sort();
-  return `<div class="tools" style="margin-bottom:14px"><div class="seg">${years.map(v=>`<button class="${v===y?'on':''}" data-year="${v}">${v}</button>`).join('')}</div>
-    <a class="btn right" href="index.html#requests">فتح مكتب المشتريات</a></div>
-  <div class="grid k4">
+  return `<div class="grid k4">
     <div class="kpi"><span class="l">طلبات جديدة</span><span class="v">${N(cnt(D.prs,'new'))}</span></div>
     <div class="kpi"><span class="l">معتمدة</span><span class="v">${N(cnt(D.prs,'approved'))}</span></div>
     <div class="kpi"><span class="l">أوامر قيد الانتظار</span><span class="v">${N(cnt(D.pos,'issued'))}</span></div>
     <div class="kpi hl"><span class="l">إجمالي أوامر ${y}</span><span class="v">${N(int(pos.reduce((a,o)=>a+(Number(o.total)||0),0)))}</span><span class="s">${N(pos.length)} أمر · شامل الضريبة</span></div>
   </div><div class="gap"></div>
   <div class="grid k2">
-    <div class="card"><h2>الصرف حسب الشهر</h2><p class="sub">أوامر الشراء ${y} (بدون الملغاة)</p>
+    <div class="card pad"><h2>الصرف حسب الشهر</h2><p class="sub">أوامر الشراء ${y} (بدون الملغاة)</p>
       <div class="mbars">${ms.map((v,i)=>`<div class="${i===cm?'cur':''}" title="${MONTHS[i]}: ${int(v)}"><i style="height:${v/mmax*100}%"></i><span>${MONTHS[i].slice(0,3)}</span></div>`).join('')}</div></div>
-    <div class="card"><h2>الصرف حسب الإدارة</h2><p class="sub">أوامر الشراء ${y}</p>
+    <div class="card pad"><h2>الصرف حسب الإدارة</h2><p class="sub">أوامر الشراء ${y}</p>
       ${depts.length?`<div class="rows">${depts.map(([k,v])=>`<div class="hrow"><div class="t">${esc(k)}</div><div class="bar"><i style="width:${v/dmax*100}%"></i></div><div class="a">${N(int(v))}</div></div>`).join('')}</div>`:'<div class="empty">ما فيه أوامر في هالسنة</div>'}</div>
   </div><div class="gap"></div>
-  <div class="card"><h2>طلبات مفتوحة</h2><p class="sub">جديدة أو معتمدة بدون أمر شراء</p>
+  <div class="card pad"><h2>طلبات مفتوحة</h2><p class="sub">جديدة أو معتمدة بدون أمر شراء</p>
    ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th class="n">من كم يوم</th></tr>
    ${open.map(p=>{const d=daysSince(p.createdAt||p.date);return `<tr><td><b>${esc(p.no)}</b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td class="n"><span class="age ${ageCls(d)}">${N(d)}</span></td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
   </div><div class="gap"></div>
-  <div class="card"><h2>آخر أوامر الشراء</h2><p class="sub">التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختاري تصنيفه من القائمة`:''}</p>
+  <div class="card pad"><h2>آخر أوامر الشراء</h2><p class="sub">التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختاري تصنيفه من القائمة`:''}</p>
    ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الإدارة</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th></tr>
    ${recent.map(o=>`<tr><td><b>${esc(o.no)}</b></td><td>${N(ymd(o.date))}</td><td>${esc(o.vendorName||'')}</td><td>${esc(o.dept||'')}</td>
      <td><select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select></td>
@@ -337,12 +337,12 @@ function vCust(){
      <button class="btn pri" id="c-new">＋ عهدة جديدة</button>
      ${D.owner?`<button class="btn" id="c-imp">استيراد من ملف العهدة</button><input type="file" id="c-file" accept=".xlsx" class="hidden">`:''}
      <p class="note">العهدة محفوظة في النظام، وتشوفها أنتِ والفريق من أي جهاز.</p></div>`;
-  if (!c) return `<div class="split">${side}<div class="card empty">ما فيه عهد بعد. ابدئي بعهدة جديدة${D.owner?' أو استوردي من ملف العهدة':''}.</div></div>`;
+  if (!c) return `<div class="split">${side}<div class="card pad empty">ما فيه عهد بعد. ابدئي بعهدة جديدة${D.owner?' أو استوردي من ملف العهدة':''}.</div></div>`;
   const k = cusCalc(c), isOpen = c.status==='open', canEdit = isOpen || D.owner;
   const e = D.edit && D.edit.id ? D.ctx.find(t=>t.id===D.edit.id) : null;
   const fv = e || {date:today(),type:'exp',cat:'أغراض بوفيه',desc:'',amount:'',invoice:''};
   return `<div class="split">${side}<div>
-   <div class="card"><div class="tools"><div><h2>${esc(c.name)} <span class="st ${isOpen?'open':'closed'}">${isOpen?'مفتوحة':'مقفلة'}</span></h2>
+   <div class="card pad"><div class="tools"><div><h2>${esc(c.name)} <span class="st ${isOpen?'open':'closed'}">${isOpen?'مفتوحة':'مقفلة'}</span></h2>
      <p class="sub" style="margin:0">السقف ${N(int(k.ceiling))} · رصيد أول المدة ${N(money(k.opening))}${c.createdBy?' · أنشأها '+esc(c.createdBy):''}</p></div>
      <div class="tools right"><button class="btn" id="c-xls">تصدير نموذج الصندوق النثري</button>${isOpen?`<button class="btn" id="c-meta">تعديل بيانات العهدة</button>`:''}
      ${D.owner?(isOpen?`<button class="btn bad" id="c-close">إقفال العهدة</button>`:`<button class="btn" id="c-reopen">إعادة فتح</button>`)+`<button class="btn bad" id="c-del">حذف العهدة</button>`:''}</div></div></div>
@@ -353,17 +353,17 @@ function vCust(){
      <div class="kpi"><span class="l">المطلوب تعويضه من المالية</span><span class="v">${N(money(k.need))}</span><span class="s">لإرجاع العهدة للسقف</span></div>
      <div class="kpi"><span class="l">مستحق على المالية</span><span class="v">${N(money(k.owed))}</span><span class="s">بنود الشركة اللي ما استردت</span></div>
    </div><div class="gap"></div>
-   ${canEdit?`<div class="card"><h2>${e?'تعديل حركة':'إضافة حركة'}</h2><p class="sub">${e?'عدّلي وحفظي، أو ألغي التعديل':'مصروف من العهدة، أو مصروف على المالية، أو تعويض'}</p>
-    <div class="form" id="txf">
-     <div class="f"><label>التاريخ</label><input type="date" id="t-date" value="${esc(ymd(fv.date))}"></div>
-     <div class="f"><label>النوع</label><select id="t-type">${Object.entries(TYPES).map(([kk,l])=>`<option value="${kk}" ${fv.type===kk?'selected':''}>${l}</option>`).join('')}</select></div>
-     <div class="f"><label>التصنيف</label><select id="t-cat">${CATS.map(x=>`<option ${fv.cat===x?'selected':''}>${x}</option>`).join('')}</select></div>
-     <div class="f span3"><label>الوصف</label><input id="t-desc" value="${esc(fv.desc)}" placeholder="مثال: العثيم، نعناع وزنجبيل"></div>
-     <div class="f"><label>المبلغ</label><input id="t-amt" type="number" step="0.01" min="0" value="${esc(fv.amount)}"></div>
-     <div class="f"><label>رقم الفاتورة (اختياري)</label><input id="t-inv" value="${esc(fv.invoice||'')}"></div>
-     <div class="f span2" style="flex-direction:row;gap:8px"><button class="btn pri" id="t-save">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn" id="t-cancel">إلغاء</button>':''}</div>
+   ${canEdit?`<div class="card pad"><h2>${e?'تعديل حركة':'إضافة حركة'}</h2><p class="sub">${e?'عدّلي وحفظي، أو ألغي التعديل':'مصروف من العهدة، أو مصروف على المالية، أو تعويض'}</p>
+    <div class="dform" id="txf">
+     <div class="df"><label>التاريخ</label><input type="date" id="t-date" value="${esc(ymd(fv.date))}"></div>
+     <div class="df"><label>النوع</label><select id="t-type">${Object.entries(TYPES).map(([kk,l])=>`<option value="${kk}" ${fv.type===kk?'selected':''}>${l}</option>`).join('')}</select></div>
+     <div class="df"><label>التصنيف</label><select id="t-cat">${CATS.map(x=>`<option ${fv.cat===x?'selected':''}>${x}</option>`).join('')}</select></div>
+     <div class="df span3"><label>الوصف</label><input id="t-desc" value="${esc(fv.desc)}" placeholder="مثال: العثيم، نعناع وزنجبيل"></div>
+     <div class="df"><label>المبلغ</label><input id="t-amt" type="number" step="0.01" min="0" value="${esc(fv.amount)}"></div>
+     <div class="df"><label>رقم الفاتورة (اختياري)</label><input id="t-inv" value="${esc(fv.invoice||'')}"></div>
+     <div class="df span2" style="flex-direction:row;gap:8px"><button class="btn pri" id="t-save">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn" id="t-cancel">إلغاء</button>':''}</div>
     </div></div><div class="gap"></div>`:''}
-   <div class="card"><h2>الحركات</h2><p class="sub">${N(k.tx.length)} حركة${!isOpen?' · العهدة مقفلة، التعديل لصاحبة النظام فقط':''}</p>
+   <div class="card pad"><h2>الحركات</h2><p class="sub">${N(k.tx.length)} حركة${!isOpen?' · العهدة مقفلة، التعديل لصاحبة النظام فقط':''}</p>
     ${Object.keys(k.byCat).length?`<div class="cats" style="margin-bottom:12px">${Object.entries(k.byCat).sort((a,b)=>b[1]-a[1]).map(([x,v])=>`<span>${esc(x)}<b>${N(money(v))}</b></span>`).join('')}</div>`:''}
     ${k.tx.length?`<div class="tw"><table><tr><th>التاريخ</th><th>الوصف</th><th>النوع</th><th>التصنيف</th><th>الفاتورة</th><th class="n">المبلغ</th><th></th></tr>
     ${k.tx.map(t=>`<tr><td>${N(ymd(t.date))}</td><td>${esc(t.desc)}</td><td>${TYPES[t.type]||esc(t.type)}</td><td>${t.type==='exp'||t.type==='fin'?esc(t.cat||''):'—'}</td><td>${esc(t.invoice||'')}</td>
@@ -374,7 +374,7 @@ function vCust(){
 function vBud(){
   const bt = budgetTotals();
   const ownerTools = D.owner?`<button class="btn" id="b-imp">${bt?'تحديث الميزانية من ملف Excel':'رفع ميزانية 2027 من ملف Excel'}</button><input type="file" id="b-file" accept=".xlsx" class="hidden">`:'';
-  if (!bt) return `<div class="card empty">ما انرفعت ميزانية 2027 بعد.${D.owner?' ارفعي ملف «ميزانية المشتريات والتشغيل 2027 ومصروفات 2026.xlsx» من الزر.':' صاحبة النظام ترفعها.'}<div class="gap"></div>${ownerTools}</div>`;
+  if (!bt) return `<div class="card pad empty">ما انرفعت ميزانية 2027 بعد.${D.owner?' ارفعي ملف «ميزانية المشتريات والتشغيل 2027 ومصروفات 2026.xlsx» من الزر.':' صاحبة النظام ترفعها.'}<div class="gap"></div>${ownerTools}</div>`;
   const act = actuals(2027), now = new Date(), elapsed = now.getFullYear()<2027?0:now.getFullYear()>2027?12:now.getMonth()+now.getDate()/31;
   const rows = BUD_CATS.map(k=>{ const a=act[k]||{po:0,cus:0}, used=a.po+a.cus, b=bt.rec[k]||0; return {k,b,used,po:a.po,cus:a.cus,p:b?used/b*100:0}; });
   const used = rows.reduce((s,r)=>s+r.used,0), p = bt.total?used/bt.total*100:0, exp = bt.total*elapsed/12;
@@ -385,7 +385,7 @@ function vBud(){
     <div class="kpi"><span class="l">المصروف حتى الآن</span><span class="v">${N(int(used))}</span><div class="bar ${pctCls(p)}"><i style="width:${Math.min(100,p)}%"></i></div><span class="s">${N(p.toFixed(1)+'%')} من الميزانية</span></div>
     <div class="kpi"><span class="l">المتبقي</span><span class="v">${N(int(bt.total-used))}</span><span class="s">المتوقع صرفه لهالوقت ${N(int(exp))}</span></div>
   </div><div class="gap"></div>
-  <div class="card"><h2>حسب التصنيف</h2><p class="sub">المصروف من ميزانية كل تصنيف</p>
+  <div class="card pad"><h2>حسب التصنيف</h2><p class="sub">المصروف من ميزانية كل تصنيف</p>
    <div class="tw"><table><tr><th>التصنيف</th><th class="n">الميزانية</th><th class="n">أوامر الشراء</th><th class="n">العهدة</th><th class="n">المصروف</th><th style="min-width:160px">النسبة</th><th class="n">المتبقي</th></tr>
    ${rows.map(r=>`<tr><td><b>${esc(r.k)}</b></td><td class="n">${N(int(r.b))}</td><td class="n">${N(int(r.po))}</td><td class="n">${N(int(r.cus))}</td><td class="n"><b>${N(int(r.used))}</b></td>
      <td><div class="bar ${pctCls(r.p)}"><i style="width:${Math.min(100,r.p)}%"></i></div><small class="num" style="color:var(--mut)">${r.p.toFixed(1)}%</small></td><td class="n">${N(int(r.b-r.used))}</td></tr>`).join('')}
@@ -450,22 +450,22 @@ function gaugeSvg(i,v){
   const f = v==null ? 0 : Math.max(0,Math.min(1,v/max)), tf = Math.min(1,K_DEF[i].target/max);
   const cx=120, cy=118, r=92, P=a=>[cx-r*Math.cos(a), cy-r*Math.sin(a)];
   const arc = (a0,a1,col,w) => { const [x0,y0]=P(a0),[x1,y1]=P(a1); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`; };
-  const st = kState(i,v), col = st==='ok'?'#43c98d':st==='bad'?'#f06aa8':'#6b5f8f';
+  const st = kState(i,v), col = st==='ok'?'#1B9E5E':st==='bad'?'#D6407F':'#8C84A6';
   const na = Math.PI*f, [nx,ny] = [cx-78*Math.cos(na), cy-78*Math.sin(na)], [tx,ty]=P(Math.PI*tf), [tx2,ty2]=[cx-(r+14)*Math.cos(Math.PI*tf), cy-(r+14)*Math.sin(Math.PI*tf)];
   return `<svg viewBox="0 0 240 140" role="img" aria-label="${esc(K_DEF[i].name)}: ${kFmt(i,v)}">
-    ${arc(0.0001,Math.PI,'rgba(255,255,255,.09)',18)}${v==null?'':arc(0.0001,Math.max(0.02,Math.PI*f),col,18)}
-    <line x1="${tx.toFixed(1)}" y1="${ty.toFixed(1)}" x2="${tx2.toFixed(1)}" y2="${ty2.toFixed(1)}" stroke="#fff" stroke-width="2.5" opacity=".8"/>
-    ${v==null?'':`<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#c9b3f5" stroke-width="6" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="9" fill="#c9b3f5"/>`}
+    ${arc(0.0001,Math.PI,'var(--soft)',18)}${v==null?'':arc(0.0001,Math.max(0.02,Math.PI*f),col,18)}
+    <line x1="${tx.toFixed(1)}" y1="${ty.toFixed(1)}" x2="${tx2.toFixed(1)}" y2="${ty2.toFixed(1)}" stroke="var(--ink)" stroke-width="2.5" opacity=".7"/>
+    ${v==null?'':`<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="var(--brand)" stroke-width="6" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="9" fill="var(--brand)"/>`}
   </svg>`;
 }
 function vKpi(){
-  const Y = String(D.ky), m = Y, k = kpiCalc(Y), vals = [k.k1,k.k2,k.k3,k.k4];
+  const Y = String(D.year), m = Y, k = kpiCalc(Y), vals = [k.k1,k.k2,k.k3,k.k4];
   const det = [
     k.n1 ? `${N(k.n1-k.bad1.length-k.h1bad.length)} من ${N(k.n1)} طلب مرّ بالدورة كاملة` : 'ما فيه طلبات في هالسنة',
     k.n2 ? `${N(k.def.length+k.h2bad.length)} طلب فيه عيب من ${N(k.n2)} طلب مستلم` : 'ما انسجل استلام في هالسنة',
     k.n3 ? `${N(k.acc.length+k.h3ok.length)} من ${N(k.n3)} طلب وصل في موعده` : 'ما انسجل استلام في هالسنة',
     `${N(k.agY.length)} اتفاقية موقعة في ${Y}`];
-  const cards = K_DEF.map((d,i)=>{ const st=kState(i,vals[i]); return `<div class="card gauge"><span class="pil">${esc(d.pil)} · ${N('0'+(i+1))}</span>${gaugeSvg(i,vals[i])}
+  const cards = K_DEF.map((d,i)=>{ const st=kState(i,vals[i]); return `<div class="card pad gauge"><span class="pil">${esc(d.pil)} · ${N('0'+(i+1))}</span>${gaugeSvg(i,vals[i])}
     <span class="gv">${N(kFmt(i,vals[i]))}</span><h3>${esc(d.name)}</h3><span class="gt">${esc(d.tgt)}</span>
     <span class="kst ${st}">${st==='ok'?'محقق':st==='bad'?'غير محقق':'ما فيه بيانات'}</span><span class="gd">${det[i]}</span></div>`; }).join('');
   // اتجاه 12 شهر حتى الشهر المختار
@@ -477,28 +477,26 @@ function vKpi(){
   const why = c => (c.blanket?'أمر مفتوح ضمن اتفاقية توريد، ':'')+[!c.pr&&'بدون طلب شراء معتمد', !c.sig&&'بدون توقيع المعتمد', !c.quote&&'بدون رقم عرض سعر'].filter(Boolean).join('، ');
   const e = D.agEdit && D.agEdit.id ? D.ags.find(a=>a.id===D.agEdit.id) : null, fv = e || {vendor:'',subject:'',signDate:today(),endDate:'',link:'',note:''};
   const ags = D.ags.slice().sort((a,b)=>ymd(b.signDate).localeCompare(ymd(a.signDate)));
-  return `<div class="tools" style="margin-bottom:14px"><div class="seg">${years.map(v=>`<button class="${String(v)===Y?'on':''}" data-ky="${v}">${v}</button>`).join('')}</div>
-     <p class="note right" style="margin:0">قياس سنوي تراكمي يتحدث تلقائيًا مع كل طلب أو استلام أو اتفاقية · مشتريات العهدة خارج المؤشرات</p></div>
-  <div class="card" style="margin-bottom:14px;padding:14px 18px"><div class="tools"><div><b>السجل التاريخي</b>
+  return `<div class="card pad" style="margin-bottom:14px;padding:14px 18px"><div class="tools"><div><b>السجل التاريخي</b>
     <p class="note" style="margin:2px 0 0">${D.hist?`${N(histRows().length)} طلب من «${esc(D.hist.file||'ملف المتابعة')}» حتى ${N(D.hist.cutoff)}، والموقع يُحسب بعده · آخر استيراد ${N(ymd(D.hist.importedAt))}`:'ما انستورد بعد. المؤشرات الحين من الموقع فقط.'}</p></div>
     ${D.owner?`<span class="right"><button class="btn" id="h-imp">${D.hist?'تحديث السجل من ملف المتابعة':'استيراد السجل التاريخي من ملف المتابعة'}</button><input type="file" id="h-file" accept=".xlsx" class="hidden"></span>`:''}</div></div>
   <div class="grid k4">${cards}</div><div class="gap"></div>
   ${(missDel||noRec)?`<div class="warnbox" style="margin-bottom:14px">${noRec?`${N(noRec)} أمر مستلم بدون بيانات استلام، ما يدخل في المؤشر 2 و3. تقدرين تسجلينها من «تسجيل بيانات الاستلام» داخل الأمر في مكتب المشتريات. `:''}${missDel?`${N(missDel)} أمر بدون تاريخ استلام مطلوب، ما يدخل في مؤشر دقة التسليم.`:''}</div>`:''}
-  <div class="card"><h2>تفصيل الأشهر · ${Y}</h2><p class="sub">نتيجة كل شهر لحاله، والعدادات فوق تجمع السنة كاملة. الأخضر محقق والوردي غير محقق. الاتفاقيات تراكمية من بداية السنة</p>
+  <div class="card pad"><h2>تفصيل الأشهر · ${Y}</h2><p class="sub">نتيجة كل شهر لحاله، والعدادات فوق تجمع السنة كاملة. الأخضر محقق والوردي غير محقق. الاتفاقيات تراكمية من بداية السنة</p>
    <div class="tw"><table><tr><th>الشهر</th>${K_DEF.map(d=>`<th style="text-align:center">${esc(d.name)}</th>`).join('')}</tr>
    ${trend.length?'':'<tr><td colspan="5" class="empty">ما بدأت السنة بعد</td></tr>'}${trend.slice().reverse().map(r=>`<tr><td><b>${monthLabel(r.x)}</b></td>${r.v.map((v,i)=>`<td class="kc ${kState(i,v)}">${N(kFmt(i,v))}</td>`).join('')}</tr>`).join('')}</table></div></div><div class="gap"></div>
-  <div class="card"><h2>طلبات ما مرّت بالدورة كاملة · ${Y}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء بعرض سعر ← توقيع المعتمد. الأمر المفتوح لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء</p>
-   ${(k.bad1.length||k.h1bad.length)?`<div class="tw"><table><tr><th>رقم الأمر / الطلب</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b>${esc(x.o.no)}</b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:#f4a3a3">${why(x.c)}</td></tr>`).join('')}${k.h1bad.map(r=>`<tr><td><b>${esc((r.desc||'').slice(0,40))}</b><small style="display:block;color:var(--mut)">من ملف المتابعة</small></td><td>${N(r.date)}</td><td>${esc(r.vendor||'')}</td><td style="color:#f4a3a3">غير ممتثل حسب الملف</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.n1?'كل طلبات السنة مرّت بالدورة كاملة ✓':'ما فيه طلبات في هالسنة'}</div>`}</div><div class="gap"></div>
-  <div class="card"><h2>سجل اتفاقيات التوريد</h2><p class="sub">أي اتفاقية توريد موقعة تنحسب في المؤشر الرابع حسب تاريخ توقيعها</p>
+  <div class="card pad"><h2>طلبات ما مرّت بالدورة كاملة · ${Y}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء بعرض سعر ← توقيع المعتمد. الأمر المفتوح لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء</p>
+   ${(k.bad1.length||k.h1bad.length)?`<div class="tw"><table><tr><th>رقم الأمر / الطلب</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b>${esc(x.o.no)}</b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:var(--pink)">${why(x.c)}</td></tr>`).join('')}${k.h1bad.map(r=>`<tr><td><b>${esc((r.desc||'').slice(0,40))}</b><small style="display:block;color:var(--mut)">من ملف المتابعة</small></td><td>${N(r.date)}</td><td>${esc(r.vendor||'')}</td><td style="color:var(--pink)">غير ممتثل حسب الملف</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.n1?'كل طلبات السنة مرّت بالدورة كاملة ✓':'ما فيه طلبات في هالسنة'}</div>`}</div><div class="gap"></div>
+  <div class="card pad"><h2>سجل اتفاقيات التوريد</h2><p class="sub">أي اتفاقية توريد موقعة تنحسب في المؤشر الرابع حسب تاريخ توقيعها</p>
    ${D.agErr?`<div class="warnbox">${esc(D.agErr)}. انسخي محتوى ملف firestore.rules الجديد إلى Firebase ثم Publish.</div>`:`
-   <div class="form" id="agf">
-     <div class="f span2"><label>المورد</label><input id="a-vendor" value="${esc(fv.vendor)}"></div>
-     <div class="f span2"><label>موضوع الاتفاقية</label><input id="a-subject" value="${esc(fv.subject)}" placeholder="مثال: توريد مستلزمات البوفيه"></div>
-     <div class="f"><label>تاريخ التوقيع</label><input type="date" id="a-sign" value="${esc(ymd(fv.signDate))}"></div>
-     <div class="f"><label>تاريخ الانتهاء</label><input type="date" id="a-end" value="${esc(ymd(fv.endDate))}"></div>
-     <div class="f span3"><label>رابط ملف الاتفاقية (اختياري)</label><input id="a-link" value="${esc(fv.link)}" placeholder="رابط OneDrive أو Google Drive"></div>
-     <div class="f span2"><label>ملاحظات</label><input id="a-note" value="${esc(fv.note)}"></div>
-     <div class="f" style="flex-direction:row;gap:8px"><button class="btn pri" id="a-save">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn" id="a-cancel">إلغاء</button>':''}</div>
+   <div class="dform" id="agf">
+     <div class="df span2"><label>المورد</label><input id="a-vendor" value="${esc(fv.vendor)}"></div>
+     <div class="df span2"><label>موضوع الاتفاقية</label><input id="a-subject" value="${esc(fv.subject)}" placeholder="مثال: توريد مستلزمات البوفيه"></div>
+     <div class="df"><label>تاريخ التوقيع</label><input type="date" id="a-sign" value="${esc(ymd(fv.signDate))}"></div>
+     <div class="df"><label>تاريخ الانتهاء</label><input type="date" id="a-end" value="${esc(ymd(fv.endDate))}"></div>
+     <div class="df span3"><label>رابط ملف الاتفاقية (اختياري)</label><input id="a-link" value="${esc(fv.link)}" placeholder="رابط OneDrive أو Google Drive"></div>
+     <div class="df span2"><label>ملاحظات</label><input id="a-note" value="${esc(fv.note)}"></div>
+     <div class="df" style="flex-direction:row;gap:8px"><button class="btn pri" id="a-save">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn" id="a-cancel">إلغاء</button>':''}</div>
    </div><div class="gap"></div>
    ${ags.length?`<div class="tw"><table><tr><th>المورد</th><th>الموضوع</th><th>تاريخ التوقيع</th><th>تاريخ الانتهاء</th><th>الملف</th><th></th></tr>
    ${ags.map(a=>`<tr><td><b>${esc(a.vendor)}</b></td><td>${esc(a.subject||'')}</td><td>${N(ymd(a.signDate))}</td><td>${a.endDate?N(ymd(a.endDate)):'—'}</td>
@@ -557,7 +555,8 @@ function bind(){
   const on = (sel,ev,fn) => { const el=$(sel); if(el) el[ev]=fn; };
   on('#out','onclick',()=>D.auth.signOut());
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ location.hash=b.dataset.tab; });
-  document.querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{ D.year=+b.dataset.year; render(); });
+  document.querySelectorAll('[data-yr]').forEach(b=>b.onclick=()=>{ D.year=D.ky=+b.dataset.yr; render(); });
+  on('#menuB','onclick',()=>$('#side').classList.toggle('open'));
   document.querySelectorAll('.f-cat').forEach(s=>s.onchange=async()=>{ const o=D.pos.find(x=>x.id===s.dataset.po); if(!o) return;
     try{ await D.db.doc('po/'+o.id).update({cat:s.value,log:[...(o.log||[]),{t:Date.now(),by:actor(),a:'صنّف الأمر: '+(s.value||'بدون')}]}); toast('انحفظ التصنيف'); }catch(e){ toast('تعذّر الحفظ ('+(e.code||'')+')'); } });
   document.querySelectorAll('[data-cus]').forEach(b=>b.onclick=()=>{ D.sel=b.dataset.cus; D.edit=null; render(); });
@@ -578,7 +577,6 @@ function bind(){
     try{ await D.db.doc('custodyTx/'+b.dataset.del).delete(); toast('انحذفت الحركة'); }catch(e){ toast('تعذّر الحذف ('+(e.code||'')+')'); } });
   on('#t-cancel','onclick',()=>{ D.edit=null; render(); });
   on('#t-save','onclick',saveTx);
-  document.querySelectorAll('[data-ky]').forEach(b=>b.onclick=()=>{ D.ky=+b.dataset.ky; render(); });
   on('#a-save','onclick',saveAg);
   on('#h-imp','onclick',()=>$('#h-file').click());
   on('#h-file','onchange',e=>importHistory(e.target.files[0]));
@@ -604,9 +602,9 @@ function cusDialog(c){
   const last = openCus();
   const v = c || {name:'عهدة '+MONTHS[new Date().getMonth()]+' '+new Date().getFullYear(), ceiling:7000, opening: last?Math.round(cusCalc(last).closing*100)/100:7000};
   $('#layer').innerHTML = `<div class="ov"><div class="dlg"><h3>${c?'تعديل بيانات العهدة':'عهدة جديدة'}</h3>
-   <div class="form" style="grid-template-columns:1fr 1fr"><div class="f span2"><label>اسم العهدة</label><input id="d-name" value="${esc(v.name)}"></div>
-   <div class="f"><label>سقف العهدة</label><input id="d-ceil" type="number" step="0.01" value="${esc(v.ceiling)}"></div>
-   <div class="f"><label>رصيد أول المدة</label><input id="d-open" type="number" step="0.01" value="${esc(v.opening)}"></div></div>
+   <div class="dform" style="grid-template-columns:1fr 1fr"><div class="df span2"><label>اسم العهدة</label><input id="d-name" value="${esc(v.name)}"></div>
+   <div class="df"><label>سقف العهدة</label><input id="d-ceil" type="number" step="0.01" value="${esc(v.ceiling)}"></div>
+   <div class="df"><label>رصيد أول المدة</label><input id="d-open" type="number" step="0.01" value="${esc(v.opening)}"></div></div>
    ${!c&&last?`<p class="note" style="margin:0">رصيد أول المدة مأخوذ من رصيد «${esc(last.name)}» الحالي، عدّليه إذا وصل تعويض.</p>`:''}
    <div class="tools"><button class="btn pri" id="d-ok">حفظ</button><button class="btn" id="d-x">إلغاء</button></div></div></div>`;
   $('#d-x').onclick = () => $('#layer').innerHTML='';
