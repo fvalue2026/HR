@@ -70,7 +70,8 @@ const EV_ST = { planned: 'مخطط', done: 'منفذ', cancelled: 'ملغى' };
 const EV_TYPES = ['مناسبة وطنية', 'مناسبة إسلامية', 'يوم عالمي', 'مناسبة مؤسسية', 'مناسبة موظفين'];
 const PRIOS = ['عالية', 'متوسطة', 'منخفضة'];
 const ROLES = { admin: 'صاحبة النظام', all: 'الفريق' };
-const TEAM = ['procurement@valuecapital.sa', 'marah@valuecapital.sa', 'aalnafisah@valuecapital.sa'];
+const OWNERS = ['procurement@valuecapital.sa', 'hr@valuecapital.sa'];
+const TEAM = [...OWNERS, 'marah@valuecapital.sa', 'aalnafisah@valuecapital.sa'];
 const DEF_SETTINGS = {
   amtBirthday: 250, amtYear1: 1000, amtYear5: 10175, amtYear10: 30175,
   lvl2: 5000, lvl3: 10000, lvlNames: ['مدير الإدارة', 'نائب الرئيس', 'الرئيس التنفيذي'],
@@ -1265,8 +1266,9 @@ PAGES['pr-vendors'] = {
 PAGES['sys-users'] = {
   html() {
     return head('المستخدمون والصلاحيات', 'الدخول بحساب Firebase، والصلاحيات محددة في قواعد Firebase (ملف firestore.rules).') +
-      `<div class="grid g2"><section class="card"><div class="card-h"><h3>الفريق</h3></div>${table([{ h: 'البريد', v: e => `<span class="ltr">${esc(e)}</span>` }, { h: 'الدور', v: e => e === TEAM[0] ? '<span class="chip co">صاحبة النظام</span>' : '<span class="chip good">الفريق</span>' }], TEAM)}</section>
+      `<div class="grid g2"><section class="card"><div class="card-h"><h3>الفريق</h3></div>${table([{ h: 'البريد', v: e => `<span class="ltr">${esc(e)}</span>` }, { h: 'الدور', v: e => OWNERS.includes(e) ? '<span class="chip co">صاحبة النظام</span>' : '<span class="chip good">الفريق</span>' }], TEAM)}</section>
       <section class="card pad"><h3 style="margin-top:0">كيف تعمل الصلاحيات</h3><ul style="margin:0;padding-inline-start:18px;font-size:14px;color:var(--muted);line-height:2">
+        <li>إيميل المشتريات وإيميل الموارد البشرية لهما صلاحية صاحبة النظام.</li>
         <li>كل الفريق يضيف ويعدّل في التواصل الداخلي والمشتريات والعهدة.</li>
         <li>حذف حركات العهدة وإقفالها، والإعدادات، والاستعادة من نسخة: لصاحبة النظام فقط.</li>
         <li>إضافة عضو جديد تكون بإنشاء حسابه في Firebase وإضافة بريده إلى قائمة الفريق في قواعد Firebase.</li>
@@ -1329,7 +1331,7 @@ PAGES['sys-backup'] = {
 window.HR = {
   start(db, user) {
     this.stop();
-    S.db = db; S.uid = (user.email || '').toLowerCase(); S.isOwner = S.uid === TEAM[0];
+    S.db = db; S.uid = (user.email || '').toLowerCase(); S.isOwner = OWNERS.includes(S.uid);
     shell(); S.route = routeOf(location.hash);
     $('#main').innerHTML = '<div class="empty">جارٍ التحميل…</div>';
     const need = [...Object.keys(COLS), 'cfg:s'];
