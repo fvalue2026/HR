@@ -6,7 +6,7 @@
 <title>المشتريات — قيمة المالية</title>
 <link rel="icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -386,15 +386,97 @@ body.capturing .ov{position:static!important;overflow:visible!important;padding:
 .sig-stamp{font-size:10px;color:#1f7a4d;font-weight:700;margin-top:4px}
 @media(max-width:560px){.signsum{grid-template-columns:1fr}}
 .rcyn{display:flex;gap:10px}.rcyn .sbtn{flex:1;font-size:16px;padding:12px;justify-content:center}
+
+/* ===== توحيد التصميم مع لوحة القسم (نظام الموارد البشرية) ===== */
+:root{--purple:#3E2C82;--purple-mid:#5B46B8;--purple-light:#6A55B5;--purple-pale:#EFEBFB;--border:#ECE9F3;--text:#1D1733;--muted:#6E6787;--bg:#F7F6FB;--success:#1B6E45;--danger:#C2352B;
+  --hs-shadow:0 1px 2px rgba(20,10,60,.04),0 6px 20px rgba(20,10,60,.05)}
+body{background:#F7F6FB!important;font-family:'Almarai','IBM Plex Sans Arabic',Tahoma,sans-serif;color:#1D1733;font-size:15px}
+header{background:#fff!important;color:#1D1733!important;padding:0!important;overflow:visible!important;border-bottom:1px solid #ECE9F3;display:flex;flex-wrap:wrap;align-items:center}
+header .top{flex:1;padding:12px 24px}
+.brand-logo{box-shadow:none!important;border:1px solid #ECE9F3;border-radius:10px;padding:4px 8px}
+.brand-logo img{height:38px}
+.top h1{color:#1D1733!important;font-size:18px!important;font-weight:800}
+.top p{color:#6E6787!important;font-size:12px!important}
+.hwho{display:flex;gap:8px;align-items:center;padding:10px 24px}
+.who{background:#fff!important;color:#1D1733!important;border:1px solid #ECE9F3!important;box-shadow:none!important;top:0!important;border-radius:12px!important;padding:8px 16px!important;font-weight:600;font-size:13.5px;cursor:pointer}
+.who:hover{border-color:#3E2C82!important}
+nav{flex-basis:100%;margin:0!important;padding:0 18px 10px;display:flex;gap:4px;flex-wrap:wrap}
+nav button,.xnav a{background:transparent!important;color:#1D1733!important;border:0!important;box-shadow:none!important;top:0!important;border-radius:12px!important;padding:10px 14px!important;font-weight:600!important;font-size:14.5px!important;display:flex;align-items:center;gap:10px;text-decoration:none;cursor:pointer}
+nav button:hover,.xnav a:hover{background:#F3F1F9!important}
+nav button.on{background:#3E2C82!important;color:#fff!important}
+nav button .badge{background:#3E2C82;color:#fff}nav button.on .badge{background:#fff;color:#3E2C82}
+.ni{width:20px;height:20px;flex:none;color:#6E6787}nav button.on .ni{color:#fff}
+.xnav[hidden],.who[hidden]{display:none!important}
+.xg{padding:12px 14px 4px;color:#6E6787;font-size:12.5px;font-weight:700}
+main{max-width:1240px}
+/* قائمة جانبية للمسؤول */
+@media (min-width:901px){
+  body.adm{padding-inline-start:268px}
+  body.adm header{position:fixed;top:0;bottom:0;right:0;width:268px;flex-direction:column;align-items:stretch;flex-wrap:nowrap;border-bottom:0;border-left:1px solid #ECE9F3;overflow-y:auto;z-index:15}
+  body.adm header .top{flex:none;padding:18px 18px 14px;border-bottom:1px solid #ECE9F3}
+  body.adm .brand{flex-direction:column;align-items:flex-start;gap:8px}body.adm .top h1{font-size:17px!important}
+  body.adm nav{flex-direction:column;flex-wrap:nowrap;padding:10px;gap:2px;flex-basis:auto}
+  body.adm .xnav{padding-top:0}
+  body.adm .hwho{margin-top:auto;border-top:1px solid #ECE9F3;padding:12px 16px;flex-direction:column;align-items:stretch}
+  body.adm .hwho .who{text-align:center}
+}
+/* البطاقات والقوائم */
+.panel,.stat,.paper,.stage,.login,.totals-box,.section{box-shadow:var(--hs-shadow)!important;border:1px solid #ECE9F3!important;border-radius:16px!important;top:0!important}
+.panel h2,.dh,.flow-head h2{color:#1D1733!important}
+.panel th{background:#F3F1F9!important;color:#6E6787!important;font-weight:600}
+.paper{transform:none!important;background:#fff}
+.paper:hover{transform:translateY(-2px)!important;border-color:#3E2C82!important}
+.tape,.sheet::before,.stage:not(:last-child)::after{display:none!important}
+.pt{font-size:16px!important}
+.dn{background:#3E2C82!important}
+.paper-empty{border:1px dashed #DCD6EA!important;border-radius:16px!important;background:#fff!important}
+.sumcard,.stage.hot,.stat.hot,.totals-row.grand{background:linear-gradient(120deg,#2B1D63 0%,#3E2C82 45%,#6A55B5 100%)!important;box-shadow:var(--hs-shadow)!important;border-color:transparent!important;border-radius:16px}
+.totals-row.grand{border-radius:0}
+.stage{background:#fff!important}
+.stage .n,.stat .n{color:#1D1733!important;font-weight:700}
+.stage.hot .n,.stage.hot .l,.stage.hot .no{color:#fff!important}
+.stamp{transform:none!important;border:0!important;border-radius:99px!important;padding:2px 12px!important;font-size:12px!important;font-weight:600;background:#EFEBFB;color:#4B33A8}
+.stamp.approved,.stamp.received{background:#E6F4EC!important;color:#1B6E45!important}
+.stamp.rejected,.stamp.cancelled{background:#FDECEA!important;color:#C2352B!important}
+.stamp.closed{background:#F3F1F9!important;color:#6E6787!important}
+.stamp.issued,.stamp.ordered{background:#FFF6E0!important;color:#9A6410!important}
+.st.ordered,.st.issued{background:#FFF6E0;color:#9A6410}
+.st.approved,.st.received{background:#E6F4EC;color:#1B6E45}
+/* الأزرار */
+.sbtn{box-shadow:none!important;top:0!important;border-radius:12px!important;font-weight:600!important;min-height:40px;padding:8px 16px!important;font-size:13.5px!important;border:1px solid transparent!important}
+.sbtn-purple{background:#3E2C82!important;color:#fff!important}
+.sbtn-purple:hover{filter:brightness(1.12)}
+.sbtn-outline{background:#fff!important;color:#1D1733!important;border-color:#ECE9F3!important}
+.sbtn-outline:hover{border-color:#3E2C82!important}
+.sbtn-ok{background:#1B6E45!important;color:#fff!important}.sbtn-bad{background:#C2352B!important;color:#fff!important}
+.sbtn-silver{background:#F3F1F9!important;color:#1D1733!important}
+.sbtn.sm{min-height:34px;padding:5px 12px!important;font-size:12.5px!important}
+.chip{box-shadow:none!important;top:0!important;background:#fff!important;border:1px solid #ECE9F3!important;color:#6E6787!important;border-radius:9px!important;font-weight:600}
+.chip.on{background:#3E2C82!important;color:#fff!important;border-color:#3E2C82!important}
+.total-strip,.help-note,.terms-box{background:#EFEBFB!important;border:1px solid #E2DAF5!important;border-radius:14px}
+/* النماذج */
+.sheet{box-shadow:0 1px 2px rgba(20,10,60,.04),0 12px 32px rgba(20,10,60,.08)!important;border-radius:16px!important}
+.sheet-header{border-radius:16px 16px 0 0!important}
+.header-meta{transform:none!important;border-color:#3E2C82!important}
+.field input,.field select,.field textarea,.val{box-shadow:none!important;border-color:#E2DDEE!important;border-radius:10px!important;font-size:13px!important}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#3E2C82!important;box-shadow:0 0 0 3px rgba(62,44,130,.12)!important}
+.section-head{background:#F3F1F9!important;border-bottom:1px solid #ECE9F3!important}
+.step-num{background:#3E2C82!important;box-shadow:none!important}
+.toast{background:#1D1733!important;border-radius:12px!important}
+.ov{background:rgba(18,10,40,.45)!important}
+@media (max-width:900px){header .top{padding:10px 14px}.hwho{padding:8px 14px}nav{padding:0 10px 8px;overflow-x:auto;flex-wrap:nowrap}nav button{white-space:nowrap}.xnav{display:none!important}}
+@media print{header{display:none!important}body.adm{padding:0!important}}
+body.capturing{padding:0!important}
 </style>
 </head>
 <body>
 <header>
   <div class="top">
     <div class="brand"><span class="brand-logo"><img src="logo-po.png" alt="قيمة المالية"></span><div><h1>مكتب المشتريات</h1><p id="today"></p></div></div>
-    <div style="display:flex;gap:8px;align-items:center"><a class="who" href="dashboard.html" style="text-decoration:none">لوحة القسم</a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
   </div>
   <nav id="nav"></nav>
+  <nav id="xnav" class="xnav" hidden></nav>
+  <div class="hwho"><a class="who" id="dashL" href="dashboard.html" style="text-decoration:none">لوحة القسم</a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
 </header>
 <main id="main"><div class="empty">جارٍ تحميل البيانات…</div></main>
 <div id="layer"></div>
@@ -406,7 +488,7 @@ const UNITS_PR = ['حبة','جهاز','علبة','وحدة','خدمة','أخرى
 const DEPTS_PO = ['الإدارة التنفيذية','رأس المال البشري','المالية','المشتريات','تقنية المعلومات','العمليات','الالتزام والمخاطر','التسويق','خدمة العملاء','الشؤون القانونية'];
 const PAY_TERMS = ['فوري عند الاستلام','30 يوم','45 يوم','60 يوم','دفعة مقدمة 50%'];
 const DELIV_METHODS = ['توصيل للمقر','استلام من المورد','شحن دولي'];
-const PO_CATS = ['التشغيل اليومي','المرافق والاتصالات','التقنية والاشتراكات','بدلات وخدمات الموظفين','الرسوم الحكومية والمهنية','الضيافة الرسمية','الهوية والمطبوعات','الأصول والأجهزة (غير متكرر)','أخرى / خارج الميزانية'];
+const PO_CATS = ['التشغيل اليومي','المرافق والاتصالات','التقنية والاشتراكات','بدلات وخدمات الموظفين','الرسوم الحكومية والمهنية','الضيافة الرسمية','الهوية والمطبوعات','الأصول والأجهزة (غير متكرر)','أخرى / خارج الميزانية','التواصل الداخلي'];
 const PR_ST = {new:'جديد',approved:'معتمد',rejected:'مرفوض',ordered:'صدر أمر شراء'};
 const PO_ST = {issued:'قيد الانتظار',received:'تم الاستلام',closed:'مغلق',cancelled:'ملغى'};
 const PROFILE_KEY = 'vc_pr_profile';
@@ -428,6 +510,23 @@ function calcPO(items, pct){
   const sub = (items||[]).reduce((a,i)=>a+(Number(i.qty)||0)*(Number(i.price)||0),0);
   const discAmt = sub*((Number(pct)||0)/100), afterDisc = sub-discAmt, vat = afterDisc*VAT_RATE;
   return {sub,discAmt,afterDisc,vat,total:afterDisc+vat};
+}
+
+/* ===== أيقونات القائمة وروابط لوحة القسم ===== */
+const NIP = {chart:'M3 3v18h18M7 15l4-4 3 3 6-6',plus:'M12 5v14M5 12h14',list:'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',cart:'M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2M9 20.5h.01M17 20.5h.01',
+  home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',mega:'M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1zM16 8.5a5 5 0 0 1 0 7',target:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14.5h.01',cal:'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M9 2v4M15 2v4'};
+const NI = k => `<svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NIP[k]||''}"/></svg>`;
+const NAVI = {dashboard:'chart',new:'plus',requests:'list',orders:'cart'};
+const XLINKS = [['home','الرئيسية','home'],['ic-dashboard','التواصل الداخلي','mega'],['ic-calendar','التقويم','cal'],['proc','لوحة المشتريات','chart'],['kpi','مؤشرات الأداء','target'],['cust','العهدة','wallet']];
+/* طلب شراء من فعالية، وفتح طلب أو أمر من البحث */
+const QS = (()=>{ try { return new URLSearchParams(location.search); } catch(e){ return new Map(); } })();
+let EVQ = QS.get && QS.get('event') ? {eventId:QS.get('event'), eventName:QS.get('title')||''} : null;
+let OPENQ = QS.get && (QS.get('pr')||QS.get('po')) ? {pr:QS.get('pr'), po:QS.get('po')} : null;
+function openFromQuery(){
+  if (!OPENQ || !S.admin) return;
+  if (OPENQ.pr && S.loaded.pr && S.prs.some(p=>p.id===OPENQ.pr)) { const id=OPENQ.pr; OPENQ=null; openPR(id); }
+  else if (OPENQ.po && S.loaded.po && S.pos.some(o=>o.id===OPENQ.po)) { const id=OPENQ.po; OPENQ=null; openPO(id); }
 }
 
 /* ===== الحالة ===== */
@@ -477,11 +576,11 @@ function subscribe(){
     S.prs = list; S.loaded.pr = true; S.err='';
     const nowNew = list.filter(p=>p.status==='new').length;
     if (S.admin && S.seenNew !== null && nowNew > prevNew) toast('وصل طلب شراء جديد');
-    S.seenNew = nowNew; render();
+    S.seenNew = nowNew; render(); openFromQuery();
   }, onErr));
   // بدون orderBy: الأوامر المنقولة من Google Sheets ما فيها createdAt وكانت تختفي من القائمة
   if (S.admin) unsubs.push(S.db.collection('po').onSnapshot(snap=>{
-    S.pos = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0)); S.loaded.po = true; render();
+    S.pos = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0)); S.loaded.po = true; render(); openFromQuery();
   }, onErr));
 }
 
@@ -501,7 +600,10 @@ function render(){
   tabs.push(['new','طلب شراء جديد']);
   tabs.push(['requests', S.admin ? 'طلبات الشراء' : 'طلباتي']);
   if (S.admin) tabs.push(['orders','أوامر الشراء']);
-  $('#nav').innerHTML = tabs.map(([k,l])=>`<button class="${S.view===k?'on':''}" data-go="${k}">${l}${k==='requests'&&S.admin&&newCount?`<span class="badge">${newCount}</span>`:''}</button>`).join('');
+  document.body.classList.toggle('adm', S.admin);
+  const xn=$('#xnav'); xn.hidden=!S.admin; $('#dashL').hidden=S.admin;
+  if (S.admin) xn.innerHTML = '<div class="xg">لوحة القسم</div>'+XLINKS.map(([h,l,i])=>`<a href="dashboard.html#${h}">${NI(i)}<span>${l}</span></a>`).join('');
+  $('#nav').innerHTML = tabs.map(([k,l])=>`<button class="${S.view===k?'on':''}" data-go="${k}">${NI(NAVI[k])}<span>${l}</span>${k==='requests'&&S.admin&&newCount?`<span class="badge">${newCount}</span>`:''}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.go));
   const ae = document.activeElement;
   if (ae && ae.closest && ae.closest('#pr-sheet')) return;   // لا نقطع الكتابة
@@ -591,7 +693,7 @@ function exportPO(){
 const blankPRItem = () => ({name:'',qty:1,unit:'',note:''});
 function newDraft(){
   let p = {}; try { p = JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}'); } catch(e){}
-  return { name:p.name||'', dept:p.dept||'', date:today(), purpose:'', remember:!!p.name, items:[blankPRItem()] };
+  return { name:p.name||'', dept:p.dept||'', date:today(), purpose:EVQ?('فعالية: '+EVQ.eventName):'', remember:!!p.name, items:[blankPRItem()], ...(EVQ||{}) };
 }
 function prItemRows(items){
   return items.map((it,i)=>`<tr data-i="${i}">
@@ -668,9 +770,10 @@ async function submitPR(){
   setMsg('⏳ جاري إرسال الطلب...','loading');
   if (d.remember) { try{ localStorage.setItem(PROFILE_KEY, JSON.stringify({name,dept})); }catch(e){} }
   const no = genPRN();
-  const doc = { no, requester:name, requesterId:S.uid||'', dept, date:d.date||today(), purpose, items, status:'new', createdAt:Date.now(), log:[{t:Date.now(),by:name,a:'قدّم الطلب'}] };
+  const doc = { no, requester:name, requesterId:S.uid||'', dept, date:d.date||today(), purpose, items, ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||''}:{}), status:'new', createdAt:Date.now(), log:[{t:Date.now(),by:name,a:'قدّم الطلب'}] };
   try {
     await S.db.doc('pr/'+no).set(doc);
+    if (EVQ) { EVQ=null; try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} }
     S.prSent = true; setMsg('✅ تم إرسال الطلب بنجاح برقم '+no+'! سيتم التواصل معك عند مراجعته.','success');
     const m = $('.meta-value'); if (m) m.textContent='تم الإرسال ✓';
     setTimeout(()=>{ S.draft=newDraft(); S.prSent=false; if(S.view==='new') render(); }, 3500);

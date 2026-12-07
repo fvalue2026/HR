@@ -14,8 +14,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
-<script src="hr-app.js?v=3"></script>
-<link rel="stylesheet" href="hr-system.css?v=3">
+<script src="hr-app.js?v=5"></script>
+<link rel="stylesheet" href="hr-system.css?v=4">
 <style>
 /* مكونات لوحة القسم بتصميم النظام */
 :root{--bg2:var(--card);--mut:var(--muted);--fg:var(--ink);--p:var(--brand);--p2:var(--brand);--p3:var(--brand);--line2:var(--line);--ok:var(--good)}
@@ -100,7 +100,7 @@ const CUST2BUD = {'أغراض بوفيه':'التشغيل اليومي','رسو�
   'مدد':'الرسوم الحكومية والمهنية','ضيافة مجلس الإدارة':'الضيافة الرسمية','أصول':NONREC_CAT,'متنوعات':'غير مصنف','التواصل الداخلي':null};
 const PR_ST = {new:'جديد',approved:'معتمد',rejected:'مرفوض',ordered:'صدر أمر شراء'};
 const PO_ST = {issued:'قيد الانتظار',received:'تم الاستلام',closed:'مغلق',cancelled:'ملغى'};
-const PO_CATS = [...BUD_CATS, NONREC_CAT, 'أخرى / خارج الميزانية'];
+const PO_CATS = [...BUD_CATS, NONREC_CAT, 'التواصل الداخلي', 'أخرى / خارج الميزانية'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 
 /* ===== أدوات ===== */
@@ -206,7 +206,15 @@ function render(){ if (window.HR) HR.render(); }
 window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), cust:()=>vCust(), bud:()=>vBud()}, bind:()=>bind(),
   ready:()=>['prs','pos','cus','ctx','budget'].every(k=>D.loaded[k]) || !!D.err,
   custody:()=>{ const c=openCus(); return c?{name:c.name,balance:cusCalc(c).closing}:null; },
-  logout:()=>D.auth.signOut() };
+  logout:()=>D.auth.signOut(),
+  kpi:m=>{ const k=kpiCalc(m); return {vals:[k.k1,k.k2,k.k3,k.k4], k}; }, get K_DEF(){ return K_DEF; }, kFmt:(i,v)=>kFmt(i,v), kState:(i,v)=>kState(i,v),
+  cusCalc:c=>cusCalc(c), openCus:()=>openCus(), budgetTotals:()=>budgetTotals(), actuals:y=>actuals(y), BUD_CATS, PR_ST, PO_ST,
+  alerts:()=>{ const out=[];
+    const late=D.pos.filter(o=>o.status==='issued' && daysSince(o.createdAt||o.date)>14);
+    if(late.length) out.push(['warn',`${late.length} أمر شراء له أكثر من 14 يوم بدون استلام: ${late.slice(0,4).map(o=>o.no).join('، ')}`,'proc']);
+    const c=openCus(); if(c){ const k=cusCalc(c); if(k.ceiling && k.closing < k.ceiling*0.2) out.push(['bad',`رصيد ${c.name} ${money(k.closing)} ريال، أقل من 20% من السقف. وقت طلب التعويض (${money(k.need)} ريال)`,'cust']); }
+    const bt=budgetTotals(); if(bt){ const act=actuals(2027); BUD_CATS.forEach(k=>{ const b=bt.rec[k]||0, a=act[k]||{po:0,cus:0}, u=a.po+a.cus; if(b && u/b>=0.8) out.push([u>b?'bad':'warn',`تصنيف «${k}» في ميزانية 2027 وصل ${(u/b*100).toFixed(0)}% (${int(u)} من ${int(b)} ريال)`,'bud']); }); }
+    return out; } };
 
 function vHome(){
   const nNew = D.prs.filter(p=>p.status==='new').length, nApp = D.prs.filter(p=>p.status==='approved').length, nIss = D.pos.filter(o=>o.status==='issued').length;
