@@ -56,7 +56,9 @@ const P = {
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   alert: 'M12 3 2 20h20zM12 10v4M12 17h.01',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
-  out: 'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11'
+  out: 'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11',
+  sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'
 };
 const ico = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k] || ''}"/></svg>`;
 
@@ -470,6 +472,7 @@ function shell() {
         <button class="btn sm menu-btn" id="menuB" aria-label="القائمة">${ico('menu')}</button>
         <h1 id="topT">…</h1>
         <div class="years" id="years" role="tablist" aria-label="السنة"></div>
+        <button class="btn sm" id="thB" type="button"></button>
         <div class="who" id="who"></div>
       </header>
       <main class="main" id="main"></main>
@@ -504,6 +507,9 @@ function renderTop() {
   $$('#years button').forEach(b => b.onclick = () => { S.year = Number(b.dataset.y); lsSet('vc-hr-year', S.year); S.calMonth = null; render(); });
   $('#who').innerHTML = `<span class="t"><b>${esc(who(S.uid))}</b><small>${esc(ROLES[role()])}</small></span><button class="btn sm" id="outB" title="خروج" aria-label="خروج">${ico('out')}</button>`;
   $('#outB').onclick = () => DASH() && DASH().logout();
+  const root = document.documentElement, dark = (root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  const th = $('#thB'); th.innerHTML = ico(dark ? 'sun' : 'moon'); th.title = th.ariaLabel = dark ? 'الوضع الفاتح' : 'الوضع الغامق';
+  th.onclick = () => { root.dataset.theme = dark ? 'light' : 'dark'; lsSet('vc-theme', root.dataset.theme); renderTop(); };
 }
 let renderQ = false;
 function schedule() { S.ver++; if (renderQ) return; renderQ = true; requestAnimationFrame(() => { renderQ = false; if (S.ready) render(); }); }
