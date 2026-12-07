@@ -125,7 +125,7 @@ const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:new Dat
 (function init(){
   window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi'].includes(h)){ D.tab=h; render(); } });
   const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi'].includes(h)) D.tab=h;
-  try { firebase.initializeApp(FIREBASE_CONFIG); D.db=firebase.firestore(); D.auth=firebase.auth(); }
+  try { firebase.initializeApp(FIREBASE_CONFIG); D.db=firebase.firestore(); D.auth=firebase.auth(); vcConnectLocalEmulators(); }
   catch(e){ $('#app').innerHTML='<div class="login"><b>تعذّر الاتصال بقاعدة البيانات</b></div>'; return; }
   D.auth.onAuthStateChanged(u => {
     D.unsub.forEach(f=>f()); D.unsub=[];

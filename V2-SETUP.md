@@ -17,3 +17,6 @@
 - Direct client attempt to modify signed manifest, approved manifest, signatures or delete signed PO must fail. Attempt storage overwrite/delete must fail. Existing receipt/date/status actions remain.
 - Test legacy signed/unsigned orders, no-file acknowledgement, PDF export, and absence of production writes. Validate PDF viewer and CORS. Rules enforce file size and MIME; consider malware scanning before wider deployment.
 - Before release, back up Firestore and Storage separately, review billing/region/IAM with IT, restore production config only after separate release approval, and publish rules and code in coordinated deployment.
+
+## Free local demo
+The branch has Firebase Emulator Suite configuration and a Windows launcher START-V2.cmd. The demo uses project ID demo-value-procurement and localhost only. It cannot access production. Extract the branch ZIP, install Node 22 and Java 21 if absent, then double-click START-V2.cmd. Once ready, open http://127.0.0.1:4000/auth and add a fake local account with the authorized procurement email and a new demo-only password. Then open http://127.0.0.1:5000/index.html#orders. Internet is needed initially for emulator downloads and existing CDN libraries. No cloud billing is required. This launcher has not yet been executed end-to-end. Do not publish the emulator configuration to production.

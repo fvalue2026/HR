@@ -543,7 +543,7 @@ let unsubs = [];
   try {
     if (typeof firebase === 'undefined' || typeof FIREBASE_CONFIG === 'undefined' || /PASTE|YOUR_/.test(JSON.stringify(FIREBASE_CONFIG))) throw new Error('config');
     firebase.initializeApp(FIREBASE_CONFIG);
-    S.db = firebase.firestore(); S.auth = firebase.auth();
+    S.db = firebase.firestore(); S.auth = firebase.auth(); vcConnectLocalEmulators();
   } catch(e) {
     S.err = 'لم يُضبط الربط بقاعدة البيانات بعد. أكملي خطوات ملف التعليمات ثم الصقي إعدادات Firebase في ملف firebase-config.js.';
     $('#who').textContent = 'غير متصل'; route(); return;
