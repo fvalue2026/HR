@@ -1,0 +1,17 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isTeam() { return request.auth != null && request.auth.token.email in ['procurement@valuecapital.sa','hr@valuecapital.sa','marah@valuecapital.sa','aalnafisah@valuecapital.sa']; }
+    function po(poId) { return firestore.get(/databases/(default)/documents/po/$(poId)).data; }
+    function locked(d) { return ('signedAt' in d) || (d.get('sigs',[]).size() > 1 && d.sigs[1].get('img','') != ''); }
+    match /po-documents/{poId}/{fileId} {
+      allow get: if isTeam() && fileId in po(poId).get('attachments',{});
+      allow list: if false;
+      allow create: if isTeam() && fileId.matches('^[a-f0-9-]{36}$') && resource == null
+        && po(poId).get('status','') in ['issued','received','closed'] && !locked(po(poId))
+        && request.resource.size > 0 && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType in ['application/pdf','image/jpeg','image/png'];
+      allow update, delete: if false;
+    }
+  }
+}

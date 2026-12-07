@@ -1,8 +1,9 @@
+// V2 branch intentionally disconnected from production; use only a separate test Firebase project.
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyBXF_ZLf_4dKufwWzFGCCGjWJWP6Qz7br0",
-  authDomain: "vc-procurement.firebaseapp.com",
-  projectId: "vc-procurement",
-  storageBucket: "vc-procurement.firebasestorage.app",
-  messagingSenderId: "146774917969",
-  appId: "1:146774917969:web:b62d1458c1121635040970"
+  apiKey: 'YOUR_TEST_API_KEY',
+  authDomain: 'YOUR_TEST_AUTH_DOMAIN',
+  projectId: 'YOUR_TEST_PROJECT_ID',
+  storageBucket: 'YOUR_TEST_STORAGE_BUCKET',
+  messagingSenderId: 'YOUR_TEST_SENDER_ID',
+  appId: 'YOUR_TEST_APP_ID'
 };

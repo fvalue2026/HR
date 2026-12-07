@@ -26,15 +26,40 @@ service cloud.firestore {
                         && resource.data.status == 'new');
     }
 
-    // أوامر الشراء: بعد التوقيع لا تتغير الأصناف والإجمالي والتوقيع، ويبقى تغيير الحالة والتصنيف
+    // V2: freeze the exact reviewed manifest and signatures after approval.
+    function poLocked(d) {
+      return ('signedAt' in d) || (d.get('sigs', []).size() > 1 && d.sigs[1].get('img','') != '');
+    }
+    function manifest(d) { return d.get('attachments', {}); }
+    function v2(d) { return d.get('approvalVersion', 0) == 2; }
+    function openPO(d) { return d.get('status','') in ['issued','received','closed']; }
+    function validManifest(d) { return manifest(d) is map && manifest(d).size() <= 12; }
+    function signV2(before, after) {
+      return v2(after) && openPO(before)
+        && after.get('signedAt',0) is int && after.signedAt > 0
+        && after.get('signedByUid','') == request.auth.uid
+        && after.get('reviewConfirmed',false) == true
+        && after.get('approvedAttachments',{}) == manifest(before)
+        && manifest(after) == manifest(before)
+        && after.get('sigs',[]).size() > 1 && after.sigs[1].get('img','') != ''
+        && !after.diff(before).affectedKeys().hasAny(['items','total','vendorName','vendorVAT','quote','date','delivery','discountPct','sub','vat','afterDisc','discAmt','dept','terms','method','notes','address','vendorContact','vendorPhone','vendorEmail','buyer','status','no','company','prId','prNo']);
+    }
     match /po/{id} {
-      allow read, create: if isTeam();
-      allow update: if isTeam() && (!('signedAt' in resource.data)
-                        || (request.resource.data.items == resource.data.items
-                            && request.resource.data.total == resource.data.total
-                            && request.resource.data.sigs == resource.data.sigs
-                            && request.resource.data.signedAt == resource.data.signedAt));
-      allow delete: if isTeam() && !('signedAt' in resource.data);
+      allow read: if isTeam();
+      allow create: if isTeam() && validManifest(request.resource.data) && manifest(request.resource.data).size() == 0
+        && (!v2(request.resource.data) || (!poLocked(request.resource.data)
+          && !request.resource.data.keys().hasAny(['approvedAttachments','reviewConfirmed','signedByUid'])));
+      allow update: if isTeam() && validManifest(request.resource.data)
+        && (!v2(resource.data) || v2(request.resource.data))
+        && (poLocked(resource.data)
+          ? !request.resource.data.diff(resource.data).affectedKeys().hasAny(['items','total','sigs','signedAt','signedBy','signedByUid','approvedAttachments','attachments','approvalVersion','reviewConfirmed'])
+          : (poLocked(request.resource.data)
+            ? ((v2(resource.data) || v2(request.resource.data) || manifest(resource.data).size() > 0 || manifest(request.resource.data).size() > 0)
+              ? signV2(resource.data, request.resource.data) : true)
+            : (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['approvedAttachments','signedByUid','reviewConfirmed'])
+              && (manifest(request.resource.data) == manifest(resource.data) || (v2(request.resource.data) && openPO(resource.data)
+                && request.resource.data.get('status','') == resource.data.get('status',''))))));
+      allow delete: if isTeam() && !poLocked(resource.data) && manifest(resource.data).size() == 0;
     }
 
     // العهد: الفريق يضيف ويعدل، والإقفال والحذف لصاحبة النظام فقط

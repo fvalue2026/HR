@@ -14,6 +14,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<link rel="stylesheet" href="po-documents.css">
+<script src="po-documents.js"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -855,21 +858,26 @@ function bindDetail(){
     if (b('o-rp')) b('o-rp').onclick = ()=>openReplace(o);
     if (b('o-dt')) b('o-dt').onclick = ()=>openDates(o);
     if (b('o-sg')) b('o-sg').onclick = ()=>openSign(o);
+    POFiles.bind(o);
   }
 }
 
 /* ===== توقيع المعتمد (تسليم الجهاز) ===== */
 function openSign(o){
+  if (!POFiles.editable(o)) { toast('الأمر مقفل أو ملغى'); return; }
   closeSign();
   const w=document.createElement('div'); w.id='signov'; w.className='signov';
   w.innerHTML=`<div class="signcard"><h2>اعتماد أمر الشراء</h2>
    <div class="signsum"><div><span>رقم الأمر</span><b>${esc(o.no)}</b></div><div><span>المورد</span><b>${esc(o.vendorName)}</b></div><div><span>عدد الأصناف</span><b>${o.items.length}</b></div><div><span>الإجمالي شامل الضريبة</span><b>${money(o.total)} ر.س</b></div></div>
+   ${POFiles.reviewHtml(o)}
    <label class="signlbl">اسم المعتمد</label><input id="sg-name" class="signname" placeholder="الاسم الكامل" autocomplete="off" value="${esc(((o.sigs||[])[1]||{}).name||'')}">
    <label class="signlbl">التوقيع بالإصبع أو القلم</label>
    <div class="signpad"><canvas id="sg-cv"></canvas><span class="sig-hint" id="sg-hint">وقّع هنا</span><button type="button" class="sig-clear" id="sg-clr">مسح</button></div>
-   <p class="signnote">بهذا التوقيع يعتمد المفوّض أمر الشراء المبيّن أعلاه، ويُقفل الأمر ولا يمكن تعديله بعد ذلك.</p>
+   <label class="po-review-confirm"><input type="checkbox" id="sg-review"> اطلعت على أمر الشراء والمستندات الداعمة وأوافق على اعتمادها.</label>
+   <p class="signnote">بعد التوقيع تُقفل مجموعة المستندات المعتمدة؛ لا يمكن إضافتها أو حذفها أو استبدالها.</p>
    <div class="signact"><button class="sbtn sbtn-purple" id="sg-ok">اعتماد وتوقيع</button><button class="sbtn sbtn-outline" id="sg-x">إلغاء</button></div></div>`;
   document.body.appendChild(w);
+  const review=POFiles.bindReview(w,o);
   const cv=document.getElementById('sg-cv'), hint=document.getElementById('sg-hint');
   const dpr=window.devicePixelRatio||1; cv.width=cv.offsetWidth*dpr; cv.height=cv.offsetHeight*dpr;
   const ctx=cv.getContext('2d'); ctx.strokeStyle='#2a1158'; ctx.lineWidth=2.6*dpr; ctx.lineCap='round'; ctx.lineJoin='round';
@@ -884,15 +892,16 @@ function openSign(o){
     const name=document.getElementById('sg-name').value.trim();
     if(!name){toast('اكتب اسم المعتمد');document.getElementById('sg-name').focus();return;}
     if(!inked){toast('وقّع في المربع أولاً');return;}
+    if(!review.complete()||!w.querySelector('#sg-review').checked){toast('افتحي جميع المستندات وأكدي الاطلاع');return;}
     const btn=document.getElementById('sg-ok'); btn.disabled=true; btn.textContent='جارٍ الحفظ…';
     const now=Date.now(), img=cv.toDataURL('image/png');
     const sigs=[...(o.sigs||[{name:'',date:'',img:''},{name:'',date:'',img:''}])]; sigs[1]={name,date:today(),img,at:now};
     try{
-      await S.db.doc('po/'+o.id).update({sigs,signedAt:now,signedBy:name,log:[...(o.log||[]),{t:now,by:name,a:'اعتمد ووقّع أمر الشراء إلكترونياً'}]});
+      await POFiles.sign(o,{sigs,signedAt:now,signedBy:name},review);
       closeSign(); toast('تم الاعتماد وقُفل الأمر');
-    }catch(e){ btn.disabled=false; btn.textContent='اعتماد وتوقيع'; toast('تعذّر الحفظ: '+(e&&e.code||'خطأ')); }
+    }catch(e){ btn.disabled=false; btn.textContent='اعتماد وتوقيع'; toast('تعذّر الحفظ: '+(e&&e.code||e.message||'خطأ')); }
   };
-  setTimeout(()=>document.getElementById('sg-name').focus(),50);
+  setTimeout(()=>document.getElementById('sg-name')?.focus(),50);
 }
 function closeSign(){ const w=document.getElementById('signov'); if(w) w.remove(); }
 
@@ -1053,7 +1062,7 @@ function poForm(){
    <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>الشروط والأحكام</h2></div><div class="section-body"><div class="terms-box">
     <div class="field" style="margin-bottom:8px"><label>ملاحظات خاصة</label><textarea data-k="notes" placeholder="أضف أي شروط أو ملاحظات خاصة بهذا الأمر..." style="min-height:44px">${esc(d.notes)}</textarea></div>${TERMS_HTML}</div></div></div>
    <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>الاعتماد والتوقيعات</h2></div><div class="section-body"><div class="sig-row">
-    ${SIG_ROLES.map((r,i)=>`<div class="sig-box"><h3>${r[0]}</h3><p>${r[1]}</p><div class="sig-fields"><input type="text" data-sn="${i}" placeholder="الاسم" value="${esc(d.sigs[i].name)}"><input type="date" data-sd="${i}" value="${esc(d.sigs[i].date)}"></div>
+    ${SIG_ROLES.map((r,i)=>i===1?`<div class="sig-box"><h3>${r[0]}</h3><p>بعد إصدار الأمر ورفع المستندات، افتحي الأمر ثم اختاري توقيع المعتمد.</p></div>`:`<div class="sig-box"><h3>${r[0]}</h3><p>${r[1]}</p><div class="sig-fields"><input type="text" data-sn="${i}" placeholder="الاسم" value="${esc(d.sigs[i].name)}"><input type="date" data-sd="${i}" value="${esc(d.sigs[i].date)}"></div>
      <div class="sig-canvas-wrap"><canvas class="sig-canvas" data-sig="${i}"></canvas><span class="sig-hint">✍️ وقّع هنا</span><button type="button" class="sig-clear" data-sc="${i}">مسح</button></div></div>`).join('')}</div></div></div>
    <div class="smsg" id="smsg"></div></div>${poFooter}</div></div></div>`;
 }
@@ -1102,10 +1111,11 @@ async function submitPO(){
   const t = calcPO(items,d.discountPct);
   const doc = { no:d.no, prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer, delivery:d.delivery, dept:d.dept, cat:d.cat||'', terms:d.terms, method:d.method,
     vendorName:d.vendorName.trim(), vendorVAT:d.vendorVAT, vendorContact:d.vendorContact, vendorPhone:d.vendorPhone, vendorEmail:d.vendorEmail, quote:d.quote, address:d.address,
-    items, discountPct:Number(d.discountPct)||0, sub:t.sub, discAmt:t.discAmt, afterDisc:t.afterDisc, vat:t.vat, total:t.total, notes:d.notes, sigs:d.sigs,
+    items, discountPct:Number(d.discountPct)||0, sub:t.sub, discAmt:t.discAmt, afterDisc:t.afterDisc, vat:t.vat, total:t.total, notes:d.notes, sigs:[d.sigs[0],{name:'',date:'',img:''}], approvalVersion:2, attachments:{},
     status:'issued', createdAt:Date.now(), log:[{t:Date.now(),by:actor(),a:'أصدر أمر الشراء'}] };
   try {
-    await S.db.doc('po/'+d.no).set(doc);
+    const ref=S.db.doc('po/'+d.no);
+    await S.db.runTransaction(async tx=>{const existing=await tx.get(ref); if(existing.exists)throw Error('رقم أمر الشراء مستخدم');tx.set(ref,doc);});
     const p = d.prId && S.prs.find(x=>x.id===d.prId);
     if (p) await S.db.doc('pr/'+p.id).update({status:'ordered',poNo:d.no,log:[...(p.log||[]),{t:Date.now(),by:actor(),a:'أصدر أمر الشراء '+d.no}]});
     toast('صدر أمر الشراء '+d.no); S.poDraft=null; S.ov={type:'po',id:d.no}; go('orders'); updateOverlay();
@@ -1116,11 +1126,12 @@ function poDetail(){
   const o = S.pos.find(x=>x.id===S.ov.id); if(!o) return '';
   const t = {sub:o.sub,discAmt:o.discAmt,afterDisc:o.afterDisc,vat:o.vat,total:o.total};
   return `<div class="stool"><div class="toolbar-brand">أمر شراء ${esc(o.no)} · ${o.replacedBy?'مستبدل بالأمر '+esc(o.replacedBy):esc(PO_ST[o.status]||o.status)}${o.signedAt?' · 🔒 معتمد وموقّع':''}</div><div class="toolbar-actions">
-    ${S.admin&&o.status!=='cancelled'&&!o.signedAt?`<button class="sbtn sbtn-purple" id="o-sg">✍ توقيع المعتمد</button>`:''}
+    ${S.admin&&POFiles.editable(o)?`<button class="sbtn sbtn-purple" id="o-sg">✍ توقيع المعتمد</button>`:''}
     ${S.admin&&o.status==='issued'?`<button class="sbtn sbtn-ok" id="o-rc">تسجيل الاستلام</button>`:''}${S.admin&&o.status==='issued'&&!o.signedAt?`<button class="sbtn sbtn-bad" id="o-cn">إلغاء الأمر</button>`:''}
     ${S.admin&&(o.status==='received'||o.status==='closed')&&!o.receipt?`<button class="sbtn sbtn-ok" id="o-rc">تسجيل بيانات الاستلام</button>`:''}${S.admin&&o.status==='received'?`<button class="sbtn sbtn-purple" id="o-cl">إغلاق الأمر</button>`:''}
     ${S.admin?`<button class="sbtn sbtn-outline" id="o-dt">تعديل التواريخ</button>`:''}${S.admin&&o.status!=='cancelled'?`<button class="sbtn sbtn-outline" id="o-rp">مستبدل بأمر آخر</button>`:''}
     <button class="sbtn sbtn-outline" id="o-cp">نسخ الملخص</button><button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>
+  ${POFiles.section(o)}
   <div class="sheet">${poHeader(o.no,fmtDate(o.date))}
    <div class="sheet-body"><div class="parties">
     <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>بيانات الشركة المُصدِرة</h2></div><div class="section-body">
