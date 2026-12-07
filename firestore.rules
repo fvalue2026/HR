@@ -68,5 +68,19 @@ service cloud.firestore {
       allow read: if isTeam();
       allow write: if isOwner();
     }
+
+    // نظام الموارد البشرية (التواصل الداخلي): الفريق يقرأ ويضيف ويعدل ويحذف
+    match /{col}/{id} {
+      allow read, write: if isTeam() && col in ['ic_budgets','ic_lines','ic_events','ic_requests','ic_employees','ic_templates','ic_issues','ic_archive','pr_requests','vendors'];
+    }
+    // سجل التغييرات: الفريق يقرأ ويضيف فقط، ولا يُعدّل ولا يُحذف
+    match /audit/{id} {
+      allow read, create: if isTeam();
+    }
+    // إعدادات التواصل الداخلي: الفريق يقرأ، وصاحبة النظام تحدّث
+    match /hrConfig/{id} {
+      allow read: if isTeam();
+      allow write: if isOwner();
+    }
   }
 }
