@@ -457,7 +457,7 @@ const NAV = [
   { g: 'proc', l: 'المشتريات', items: [
     { k: 'proc', l: 'لوحة المشتريات', i: 'chart', d: 'الطلبات والأوامر والصرف' },
     { k: 'kpi', l: 'مؤشرات الأداء', i: 'target', d: 'المؤشرات الأربعة' },
-    { href: 'index.html', l: 'مكتب المشتريات', i: 'cart' }] },
+    { href: 'index.html#requests', l: 'مكتب المشتريات', i: 'cart' }] },
   { g: 'fin', l: 'المالية', items: [
     { k: 'cust', l: 'العهدة', i: 'wallet', d: 'الرصيد والحركات' }] },
   { g: 'sys', l: 'النظام', items: [
@@ -1257,7 +1257,7 @@ PAGES['pr-requests'] = {
     const rows = D.pr_requests.filter(p => yOf(p.date) === y && (!st || p.status === st) && (!ct || p.category === ct) && (!lk || (lk === 'ev' ? p.eventId : lk === 'ic' ? (p.icBudgetId || M().refBy[p.id]) : !p.eventId && !p.icBudgetId && !M().refBy[p.id])) && match(q, p.title, p.vendor, p.number, p.poNumber, p.invoiceNo, p.requester))
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const tot = rows.filter(p => PR_COUNT.has(p.status)).reduce((a, p) => a + prCost(p), 0);
-    return head(`طلبات شراء التواصل ${y}`, `${rows.length} طلب · المعتمد والمنفذ ${fmt(tot)} ريال · لمتابعة احتياجات الفعاليات وعروض أسعارها، والطلب الرسمي من <a href="index.html">مكتب المشتريات</a>`, `<button class="btn" data-act="xl">${ico('download')}Excel</button>${addBtn('pr', 'new', 'طلب شراء')}`) +
+    return head(`طلبات شراء التواصل ${y}`, `${rows.length} طلب · المعتمد والمنفذ ${fmt(tot)} ريال · لمتابعة احتياجات الفعاليات وعروض أسعارها، والطلب الرسمي من <a href="index.html#new">مكتب المشتريات</a>`, `<button class="btn" data-act="xl">${ico('download')}Excel</button>${addBtn('pr', 'new', 'طلب شراء')}`) +
       `<div class="filters">${search(pg, 'بحث بالوصف أو المورد أو الرقم')}${sel(pg, 'st', Object.entries(PR_ST), 'كل الحالات')}${sel(pg, 'ct', set().prCategories.map(c => [c, c]), 'كل التصنيفات')}${sel(pg, 'lk', [['ev', 'مرتبطة بفعالية'], ['ic', 'محمّلة على التواصل'], ['gen', 'احتياج عام']], 'كل الطلبات')}</div>
       <section class="card">${table(prCols(), rows, { empty: 'لا توجد طلبات شراء لهذه السنة', click: p => p.id })}</section>`;
   },

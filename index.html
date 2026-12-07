@@ -561,7 +561,7 @@ function loginDlg(){
   <div class="row"><button class="sbtn sbtn-purple">دخول</button><button type="button" class="sbtn sbtn-outline" id="lg-x">إلغاء</button></div></form></div>`;
   $('#lg-x').onclick = () => $('#layer').innerHTML='';
   $('#lg').onsubmit = async e => { e.preventDefault();
-    try { await S.auth.signInWithEmailAndPassword($('#lg-e').value.trim(), $('#lg-p').value); $('#layer').innerHTML=''; location.hash='dashboard'; }
+    try { await S.auth.signInWithEmailAndPassword($('#lg-e').value.trim(), $('#lg-p').value); $('#layer').innerHTML=''; location.href='dashboard.html'; }
     catch(err){ toast('تعذّر الدخول: بيانات غير صحيحة'); } };
 }
 
@@ -588,7 +588,9 @@ function subscribe(){
 function route(){
   const h = (location.hash||'').replace('#','');
   const allowed = S.admin ? ['dashboard','new','requests','orders'] : ['new','requests'];
-  S.view = allowed.includes(h) ? h : (S.admin ? 'dashboard' : 'new');
+  // الفريق: الصفحة الأساسية هي لوحة القسم، ومكتب المشتريات يُفتح من روابطه (#requests و #orders و #new)
+  if (S.admin && (!h || h==='dashboard') && !OPENQ) { location.replace('dashboard.html'); return; }
+  S.view = allowed.includes(h) ? h : (S.admin ? 'requests' : 'new');
   render();
 }
 function go(v){ if (location.hash === '#'+v) route(); else location.hash = v; }
@@ -596,7 +598,6 @@ function go(v){ if (location.hash === '#'+v) route(); else location.hash = v; }
 function render(){
   const newCount = S.prs.filter(p=>p.status==='new').length;
   const tabs = [];
-  if (S.admin) tabs.push(['dashboard','لوحة المتابعة']);
   tabs.push(['new','طلب شراء جديد']);
   tabs.push(['requests', S.admin ? 'طلبات الشراء' : 'طلباتي']);
   if (S.admin) tabs.push(['orders','أوامر الشراء']);
