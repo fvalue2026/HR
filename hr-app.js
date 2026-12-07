@@ -447,8 +447,7 @@ const NAV = [
     { k: 'kpi', l: 'مؤشرات الأداء', i: 'target', d: 'المؤشرات الأربعة' },
     { href: 'index.html', l: 'مكتب المشتريات', i: 'cart' }] },
   { g: 'fin', l: 'المالية', items: [
-    { k: 'cust', l: 'العهدة', i: 'wallet', d: 'الرصيد والحركات' },
-    { k: 'bud', l: 'ميزانية 2027', i: 'coin', d: 'الفعلي مقابل الميزانية' }] },
+    { k: 'cust', l: 'العهدة', i: 'wallet', d: 'الرصيد والحركات' }] },
   { g: 'sys', l: 'النظام', items: [
     { k: 'sys-users', l: 'المستخدمون والصلاحيات', i: 'shield' },
     { k: 'sys-config', l: 'الإعدادات', i: 'gear' },
@@ -501,7 +500,7 @@ function renderNav() {
 }
 function renderTop() {
   const n = allNav.find(x => x.k === S.route);
-  $('#topT').textContent = n ? n.l : 'اللوحة الرئيسية';
+  $('#topT').textContent = n ? n.l : (DPAGE[S.route] || ['اللوحة الرئيسية'])[0];
   const yb = $('#years'); yb.hidden = NOYEAR.has(S.route);
   yb.innerHTML = years().map(y => `<button role="tab" aria-selected="${y === S.year}" class="${y === S.year ? 'on' : ''}" data-y="${y}">${y}</button>`).join('');
   $$('#years button').forEach(b => b.onclick = () => { S.year = Number(b.dataset.y); lsSet('vc-hr-year', S.year); S.calMonth = null; render(); });
