@@ -13,7 +13,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
-<link rel="stylesheet" href="hr-system.css?v=1">
+<script src="hr-app.js?v=1"></script>
+<link rel="stylesheet" href="hr-system.css?v=2">
 <style>
 /* مكونات لوحة القسم بتصميم النظام */
 :root{--bg2:var(--card);--mut:var(--muted);--fg:var(--ink);--p:var(--brand);--p2:var(--brand);--p3:var(--brand);--line2:var(--line);--ok:var(--good)}
@@ -82,6 +83,7 @@ td.kc{text-align:center;font-weight:700}td.kc.ok{color:var(--good)}td.kc.bad{col
 </head>
 <body>
 <div id="app"></div>
+<div class="modal" id="modal" hidden></div>
 <div id="layer"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script>
@@ -126,8 +128,8 @@ const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:new Dat
   catch(e){ $('#app').innerHTML='<div class="login"><b>تعذّر الاتصال بقاعدة البيانات</b></div>'; return; }
   D.auth.onAuthStateChanged(u => {
     D.unsub.forEach(f=>f()); D.unsub=[];
-    if (!u || u.isAnonymous) { D.user=null; renderLogin(); return; }
-    D.user=u; D.owner=(u.email||'').toLowerCase()===OWNER; subscribe(); render();
+    if (!u || u.isAnonymous) { D.user=null; if (window.HR) HR.stop(); renderLogin(); return; }
+    D.user=u; D.owner=(u.email||'').toLowerCase()===OWNER; subscribe(); HR.start(D.db, u);
   });
 })();
 
@@ -198,71 +200,12 @@ function softRender(){
   render();
 }
 document.addEventListener('focusout', () => setTimeout(()=>{ if (D.pending) { const ae=document.activeElement; if(!(ae&&ae.closest&&(ae.closest('#txf')||ae.closest('#agf')||ae.closest('#layer')))) { D.pending=false; render(); } } }, 0));
-const P = {
-  home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
-  chart:'M3 3v18h18M7 15l4-4 3 3 6-6',
-  cart:'M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2M9 20.5h.01M17 20.5h.01',
-  target:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
-  wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14.5h.01',
-  coin:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2',
-  store:'M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6',
-  clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
-  list:'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
-  menu:'M3 6h18M3 12h18M3 18h18',
-  out:'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11'
-};
-const ico = k => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]||''}"/></svg>`;
-const NAV = [
-  {k:'home', l:'اللوحة الرئيسية', i:'home'},
-  {g:'المشتريات', items:[{k:'proc', l:'لوحة المشتريات', i:'chart'},{k:'kpi', l:'مؤشرات الأداء', i:'target'},{href:'index.html', l:'مكتب المشتريات', i:'cart'}]},
-  {g:'المالية', items:[{k:'cust', l:'العهدة', i:'wallet'},{k:'bud', l:'ميزانية 2027', i:'coin'}]}
-];
-const PAGE = {
-  home:['اللوحة الرئيسية','ما يحتاج متابعة اليوم في المشتريات والعهدة والميزانية'],
-  proc:['لوحة المشتريات','الطلبات والأوامر والصرف حسب الشهر والإدارة'],
-  kpi:['مؤشرات الأداء','قياس سنوي تراكمي يتحدث مع كل طلب أو استلام أو اتفاقية · مشتريات العهدة خارج المؤشرات'],
-  cust:['العهدة','الرصيد والحركات وتصدير نموذج الصندوق النثري'],
-  bud:['ميزانية 2027','المصروف الفعلي مقابل ميزانية المشتريات والتشغيل']
-};
-const KICO = {home:['cart','list','clock','chart','wallet','coin'], proc:['cart','list','clock','chart'], cust:['wallet','chart','coin','clock'], bud:['coin','chart','wallet','store','list','clock']};
-function render(){
-  if (!D.user) return;
-  const t = D.tab, yrs = [...new Set([2026, 2027, new Date().getFullYear(), ...D.pos.map(o=>+ymd(o.date).slice(0,4)).filter(Boolean)])].sort();
-  const navHtml = NAV.map(n => n.items
-    ? `<div class="grp">${esc(n.g)}</div>` + n.items.map(i => i.href
-        ? `<a href="${i.href}">${ico(i.i)}<span>${esc(i.l)}</span><span class="ext">↗</span></a>`
-        : `<a href="#${i.k}" ${t===i.k?'aria-current="page"':''}>${ico(i.i)}<span>${esc(i.l)}</span></a>`).join('')
-    : `<a href="#${n.k}" ${t===n.k?'aria-current="page"':''}>${ico(n.i)}<span>${esc(n.l)}</span></a>`).join('');
-  const c = openCus(), cc = c && cusCalc(c);
-  const foot = c ? `<div>رصيد ${esc(c.name)}</div><div style="font-size:18px;font-weight:700;color:var(--ink)">${N(money(cc.closing))} <small style="font-size:12px;color:var(--muted)">ريال</small></div>` : 'ما فيه عهدة مفتوحة';
-  const em = D.user.email || '';
-  const pageAct = t==='proc' ? `<a class="btn" href="index.html#requests">${ico('cart')}فتح مكتب المشتريات</a>` : '';
-  let body;
-  const ready = ['prs','pos','cus','ctx','budget'].every(k=>D.loaded[k]);
-  if (!ready && !D.err) body = `<div class="empty">جارٍ تحميل البيانات…</div>`;
-  else body = ({home:vHome, proc:vProc, kpi:vKpi, cust:vCust, bud:vBud}[t] || vHome)();
-  $('#app').innerHTML = `<div class="app">
-    <aside class="side" id="side" aria-label="القائمة">
-      <div class="brandbox"><img src="logo.png" alt="قيمة المالية"><span><b>لوحة القسم</b><small>قيمة المالية · الموارد البشرية</small></span></div>
-      <nav class="nav">${navHtml}</nav><div class="foot">${foot}</div>
-    </aside>
-    <div>
-      <header class="top">
-        <button class="btn sm menu-btn" id="menuB" aria-label="القائمة">${ico('menu')}</button>
-        <h1>${esc(PAGE[t][0])}</h1>
-        ${t==='proc'||t==='kpi'?`<div class="years" role="tablist" aria-label="السنة">${yrs.map(y=>`<button role="tab" class="${y===D.year?'on':''}" data-yr="${y}">${y}</button>`).join('')}</div>`:''}
-        <div class="who"><span class="t"><b>${esc(em.split('@')[0])}</b><small>${D.owner?'صاحبة النظام':'الفريق'}</small></span><button class="btn sm" id="out" title="خروج">${ico('out')}</button></div>
-      </header>
-      <main class="main">
-        <div class="page-head"><div><h2>${esc(PAGE[t][0])}${t==='proc'||t==='kpi'?' · '+D.year:''}</h2><p>${esc(PAGE[t][1])}</p></div><div class="actions">${pageAct}</div></div>
-        ${D.err?`<div class="warnbox" style="margin-bottom:14px">${esc(D.err)}</div>`:''}
-        ${body}
-      </main>
-    </div></div>`;
-  const ks = KICO[t] || ['chart'];
-  document.querySelectorAll('.kpi').forEach((k,i)=>k.insertAdjacentHTML('afterbegin',`<span class="ico">${ico(ks[i%ks.length])}</span>`));
-  bind();
-}
+/* ===== الربط مع نظام الموارد البشرية (hr-app.js): هو يرسم القائمة والصفحات، وهذه تعطيه صفحات المشتريات والعهدة والميزانية ===== */
+function render(){ if (window.HR) HR.render(); }
+window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), cust:()=>vCust(), bud:()=>vBud()}, bind:()=>bind(),
+  ready:()=>['prs','pos','cus','ctx','budget'].every(k=>D.loaded[k]) || !!D.err,
+  custody:()=>{ const c=openCus(); return c?{name:c.name,balance:cusCalc(c).closing}:null; },
+  logout:()=>D.auth.signOut() };
 
 function vHome(){
   const nNew = D.prs.filter(p=>p.status==='new').length, nApp = D.prs.filter(p=>p.status==='approved').length, nIss = D.pos.filter(o=>o.status==='issued').length;
