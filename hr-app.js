@@ -1397,10 +1397,10 @@ function monthReport(mm) {
   let body = '';
   if (X) {
     const D2 = X.D, pos = D2.pos.filter(o => o.status !== 'cancelled' && inM(o.date)), tot = pos.reduce((a, o) => a + num(o.total), 0);
-    const prM = D2.prs.filter(p => inM(p.date)), byDept = {}; pos.forEach(o => { byDept[o.dept || '—'] = (byDept[o.dept || '—'] || 0) + num(o.total); });
+    const prM = D2.prs.filter(p => inM(p.date)), rowsM = X.poRows(y).filter(r => inM(r.date)), totM = rowsM.reduce((a, r) => a + r.total, 0), byDept = {}; rowsM.forEach(r => { byDept[r.dept] = (byDept[r.dept] || 0) + r.total; });
     const kM = X.kpi(mm), kY = X.kpi(String(y));
     body += `<h2>مؤشرات الأداء</h2><table><tr><th>المؤشر</th><th>المستهدف</th><th>${esc(label)}</th><th>تراكمي ${y}</th></tr>${X.K_DEF.map((d, i) => `<tr><td>${esc(d.name)}</td><td>${esc(d.tgt)}</td><td class="${X.kState(i, kM.vals[i])}">${esc(X.kFmt(i, kM.vals[i]))}</td><td class="${X.kState(i, kY.vals[i])}">${esc(X.kFmt(i, kY.vals[i]))}</td></tr>`).join('')}</table>`;
-    body += `<h2>المشتريات</h2><div class="boxes">${box('طلبات الشراء', prM.length, `${prM.filter(p => p.status === 'new').length} بانتظار الاعتماد`)}${box('أوامر الشراء', pos.length)}${box('قيمة الأوامر', fmt(tot), 'ريال شامل الضريبة')}</div>
+    body += `<h2>المشتريات</h2><div class="boxes">${box('طلبات الشراء', prM.length, `${prM.filter(p => p.status === 'new').length} بانتظار الاعتماد`)}${box('المشتريات المنفذة', rowsM.length, 'ملف المتابعة + أوامر الموقع')}${box('قيمة المشتريات', fmt(totM), 'ريال')}</div>
       ${T(['الإدارة', 'القيمة'], Object.entries(byDept).sort((a, b) => b[1] - a[1]).map(([k, v]) => [esc(k), fmt(v)]))}
       ${T(['رقم الأمر', 'التاريخ', 'المورد', 'الإدارة', 'التصنيف', 'القيمة', 'الحالة'], pos.map(o => [esc(o.no), esc(String(o.date).slice(0, 10)), esc(o.vendorName || ''), esc(o.dept || ''), esc(o.cat || '—'), fmt(o.total), esc(X.PO_ST[o.status] || o.status)]))}`;
     const c = X.openCus(), tx = D2.ctx.filter(t => (t.type === 'exp' || t.type === 'fin') && inM(t.date)), byCat = {};

@@ -14,7 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
-<script src="hr-app.js?v=5"></script>
+<script src="hr-app.js?v=6"></script>
 <link rel="stylesheet" href="hr-system.css?v=4">
 <style>
 /* مكونات لوحة القسم بتصميم النظام */
@@ -181,9 +181,15 @@ function actuals(y){
   D.ctx.filter(t=>(t.type==='exp'||t.type==='fin') && inYear(t.date,y)).forEach(t=>add(CUST2BUD[t.cat||'متنوعات'],Number(t.amount)||0,'cus'));
   return m;
 }
+/* سجل ملف المتابعة + أوامر الموقع بعد آخر طلب في الملف (نفس قاعدة المؤشرات، فلا يتكرر شيء) */
+function poRows(y){
+  const h = histRows().filter(r=>inYear(r.date,y)).map(r=>({date:ymd(r.date), dept:r.dept||'—', total:Number(r.total)||0, src:'file'}));
+  const s = activePOs().filter(o=>live(o) && inYear(o.date,y)).map(o=>({date:ymd(o.date), dept:o.dept||'—', total:Number(o.total)||0, src:'site'}));
+  return h.concat(s);
+}
 function monthSpend(y){
   const arr = Array(12).fill(0);
-  activePOs().filter(o=>inYear(o.date,y)).forEach(o=>{ const mm=+ymd(o.date).slice(5,7); if(mm) arr[mm-1]+=Number(o.total)||0; });
+  poRows(y).forEach(r=>{ const mm=+r.date.slice(5,7); if(mm) arr[mm-1]+=r.total; });
   D.ctx.filter(t=>(t.type==='exp'||t.type==='fin') && t.cat!=='التواصل الداخلي' && inYear(t.date,y)).forEach(t=>{ const mm=+ymd(t.date).slice(5,7); if(mm) arr[mm-1]+=Number(t.amount)||0; });
   return arr;
 }
@@ -206,7 +212,7 @@ function render(){ if (window.HR) HR.render(); }
 window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), cust:()=>vCust(), bud:()=>vBud()}, bind:()=>bind(),
   ready:()=>['prs','pos','cus','ctx','budget'].every(k=>D.loaded[k]) || !!D.err,
   custody:()=>{ const c=openCus(); return c?{name:c.name,balance:cusCalc(c).closing}:null; },
-  logout:()=>D.auth.signOut(),
+  logout:()=>D.auth.signOut(), poRows:y=>poRows(y),
   kpi:m=>{ const k=kpiCalc(m); return {vals:[k.k1,k.k2,k.k3,k.k4], k}; }, get K_DEF(){ return K_DEF; }, kFmt:(i,v)=>kFmt(i,v), kState:(i,v)=>kState(i,v),
   cusCalc:c=>cusCalc(c), openCus:()=>openCus(), budgetTotals:()=>budgetTotals(), actuals:y=>actuals(y), BUD_CATS, PR_ST, PO_ST,
   alerts:()=>{ const out=[];
@@ -247,10 +253,10 @@ function vHome(){
 
 function vProc(){
   const y = D.year, cnt = (arr,k)=>arr.filter(x=>x.status===k).length;
-  const pos = activePOs().filter(o=>inYear(o.date,y));
-  const byDept = {}; pos.forEach(o=>{ const k=o.dept||'—'; byDept[k]=(byDept[k]||0)+(Number(o.total)||0); });
+  const pos = poRows(y), nFile = pos.filter(r=>r.src==='file').length;
+  const byDept = {}; pos.forEach(r=>{ byDept[r.dept]=(byDept[r.dept]||0)+r.total; });
   const depts = Object.entries(byDept).sort((a,b)=>b[1]-a[1]), dmax = depts.length?depts[0][1]:1;
-  const ms = activePOs().filter(o=>inYear(o.date,y)).reduce((a,o)=>{ const m=+ymd(o.date).slice(5,7); if(m) a[m-1]+=Number(o.total)||0; return a; }, Array(12).fill(0));
+  const ms = pos.reduce((a,r)=>{ const m=+r.date.slice(5,7); if(m) a[m-1]+=r.total; return a; }, Array(12).fill(0));
   const mmax = Math.max(...ms,1), cm = new Date().getFullYear()===y ? new Date().getMonth() : -1;
   const open = D.prs.filter(p=>p.status==='new'||p.status==='approved').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   const recent = D.pos.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,25);
@@ -260,12 +266,12 @@ function vProc(){
     <div class="kpi"><span class="l">طلبات جديدة</span><span class="v">${N(cnt(D.prs,'new'))}</span></div>
     <div class="kpi"><span class="l">معتمدة</span><span class="v">${N(cnt(D.prs,'approved'))}</span></div>
     <div class="kpi"><span class="l">أوامر قيد الانتظار</span><span class="v">${N(cnt(D.pos,'issued'))}</span></div>
-    <div class="kpi hl"><span class="l">إجمالي أوامر ${y}</span><span class="v">${N(int(pos.reduce((a,o)=>a+(Number(o.total)||0),0)))}</span><span class="s">${N(pos.length)} أمر · شامل الضريبة</span></div>
+    <div class="kpi hl"><span class="l">إجمالي المشتريات ${y}</span><span class="v">${N(int(pos.reduce((a,r)=>a+r.total,0)))}</span><span class="s">${N(pos.length)} طلب${nFile?` · ${N(nFile)} من ملف المتابعة و${N(pos.length-nFile)} من الموقع`:''} · شامل الضريبة</span></div>
   </div><div class="gap"></div>
   <div class="grid k2">
-    <div class="card pad"><h2>الصرف حسب الشهر</h2><p class="sub">أوامر الشراء ${y} (بدون الملغاة)</p>
+    <div class="card pad"><h2>الصرف حسب الشهر</h2><p class="sub">${y} · ملف المتابعة + أوامر الموقع (بدون الملغاة)</p>
       <div class="mbars">${ms.map((v,i)=>`<div class="${i===cm?'cur':''}" title="${MONTHS[i]}: ${int(v)}"><i style="height:${v/mmax*100}%"></i><span>${MONTHS[i].slice(0,3)}</span></div>`).join('')}</div></div>
-    <div class="card pad"><h2>الصرف حسب الإدارة</h2><p class="sub">أوامر الشراء ${y}</p>
+    <div class="card pad"><h2>الصرف حسب الإدارة</h2><p class="sub">${y} · ملف المتابعة + أوامر الموقع</p>
       ${depts.length?`<div class="rows">${depts.map(([k,v])=>`<div class="hrow"><div class="t">${esc(k)}</div><div class="bar"><i style="width:${v/dmax*100}%"></i></div><div class="a">${N(int(v))}</div></div>`).join('')}</div>`:'<div class="empty">ما فيه أوامر في هالسنة</div>'}</div>
   </div><div class="gap"></div>
   <div class="card pad"><h2>طلبات مفتوحة</h2><p class="sub">جديدة أو معتمدة بدون أمر شراء</p>
