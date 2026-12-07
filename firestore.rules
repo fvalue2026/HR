@@ -2,15 +2,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // صاحبة النظام: لها كل شي، ومنه حذف حركات العهدة وإقفال العهدة
+    // صاحبة النظام (إيميل المشتريات أو إيميل الموارد البشرية): لها كل شي، ومنه حذف حركات العهدة وإقفال العهدة
     function isOwner() {
       return request.auth != null
-        && request.auth.token.email in ['procurement@valuecapital.sa'];
+        && request.auth.token.email in ['procurement@valuecapital.sa', 'hr@valuecapital.sa'];
     }
     // فريق القسم: يضيفون ويعدلون ويعتمدون. فاطمة ومرح وعفراء
     function isTeam() {
       return request.auth != null
-        && request.auth.token.email in ['procurement@valuecapital.sa', 'marah@valuecapital.sa', 'aalnafisah@valuecapital.sa'];
+        && request.auth.token.email in ['procurement@valuecapital.sa', 'hr@valuecapital.sa', 'marah@valuecapital.sa', 'aalnafisah@valuecapital.sa'];
     }
     function signedIn() { return request.auth != null; }
 

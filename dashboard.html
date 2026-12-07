@@ -13,7 +13,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
-<script src="hr-app.js?v=1"></script>
+<script src="hr-app.js?v=2"></script>
 <link rel="stylesheet" href="hr-system.css?v=2">
 <style>
 /* مكونات لوحة القسم بتصميم النظام */
@@ -88,7 +88,7 @@ td.kc{text-align:center;font-weight:700}td.kc.ok{color:var(--good)}td.kc.bad{col
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script>
 /* ===== الثوابت ===== */
-const OWNER = 'procurement@valuecapital.sa';
+const OWNERS = ['procurement@valuecapital.sa', 'hr@valuecapital.sa'];
 const CATS = ['أغراض بوفيه','رسوم النظافة','بدل بنزين','قرطاسية','صيانة','حكومية عامة','غرفة التجارة','مدد','ضيافة مجلس الإدارة','أصول','بدل تنقل','متنوعات','التواصل الداخلي'];
 const CATS_EN = ['Cafeteria Exp.','Cleaning Charges','Fuel Allowance','Stationery','Repair & Maint.','Gov. Exp. General','Gov. Exp. Chamber','Gov. Exp. Mudad','Board Meeting','Capex','Messenger Exp.','Miscellaneous','Internal Communication'];
 const TYPES = {exp:'مصروف عهدة',fin:'مصروف على المالية',rep:'تعويض مستلم',rec:'مسترد من المالية'};
@@ -129,7 +129,7 @@ const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:new Dat
   D.auth.onAuthStateChanged(u => {
     D.unsub.forEach(f=>f()); D.unsub=[];
     if (!u || u.isAnonymous) { D.user=null; if (window.HR) HR.stop(); renderLogin(); return; }
-    D.user=u; D.owner=(u.email||'').toLowerCase()===OWNER; subscribe(); HR.start(D.db, u);
+    D.user=u; D.owner=OWNERS.includes((u.email||'').toLowerCase()); subscribe(); HR.start(D.db, u);
   });
 })();
 
