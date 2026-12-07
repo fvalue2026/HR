@@ -357,7 +357,10 @@ function vBud(){
 
 /* ===== مؤشرات الأداء الرئيسية ===== */
 const mk = d => ymd(d).slice(0,7);
-const inP = (d,p) => !!d && ymd(d).startsWith(p);
+// p: سنة 2026 أو شهر 2026-03 أو ربع 2026-Q1
+const inP = (d,p) => { if(!d) return false; const s=ymd(d), q=/^(\d{4})-Q([1-4])$/.exec(p); return q ? s.slice(0,4)===q[1] && Math.ceil(+s.slice(5,7)/3)===+q[2] : s.startsWith(p); };
+const qEnd = m => /Q/.test(m) ? m.slice(0,5)+String(+m.slice(-1)*3).padStart(2,'0') : m;
+const QL = {1:'الربع الأول',2:'الربع الثاني',3:'الربع الثالث',4:'الربع الرابع'};
 const normV = v => String(v||'').toLowerCase().replace(/\([^)]*\)/g,'').replace(/[^\p{L}\p{N}]+/gu,'');
 function agreementFor(o){
   const v = normV(o.vendorName), d = ymd(o.date); if (v.length<3 || !d) return null;
@@ -370,31 +373,32 @@ const pctOf = (a,b) => b ? a/b*100 : null;
 const histRows = () => (D.hist && Array.isArray(D.hist.rows)) ? D.hist.rows : [];
 const cutoff = () => (D.hist && D.hist.cutoff) || '';
 const live = o => !cutoff() || ymd(o.date) > cutoff();   // الموقع يُحسب بعد آخر طلب في الملف
-function kpiCalc(m){
+function kpiCalc(m, dept){   // dept: إدارة واحدة، أو بدون = كل الإدارات
+  const okD = x => !dept || (x||'—')===dept;
   // السجل التاريخي (من ملف متابعة المشتريات)
-  const H = histRows();
+  const H = histRows().filter(r=>okD(r.dept));
   const h1 = H.filter(r=>r.comp!=null && inP(r.date,m)), h1bad = h1.filter(r=>!r.comp);
   const h2 = H.filter(r=>r.defect!=null && inP(r.act||r.date,m)), h2bad = h2.filter(r=>r.defect);
   const h3 = H.filter(r=>r.onTime!=null && inP(r.act||r.date,m)), h3ok = h3.filter(r=>r.onTime);
   // 1) الامتثال لدورة الاعتماد: أوامر الشهر (بدون الملغاة)، والعهدة خارج الحساب
-  const pos = D.pos.filter(o=>o.status!=='cancelled' && live(o) && inP(o.date,m));
+  const pos = D.pos.filter(o=>o.status!=='cancelled' && live(o) && okD(o.dept) && inP(o.date,m));
   // الأوامر المنقولة من Google Sheets فيها رقم الطلب (prNo) بدون prId، وتوقيعها صورة بدون signedAt
   // الأمر المفتوح (بلانكت) لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء، ويبقى مطلوب التوقيع ورقم عرض السعر
   const chk = o => { const ag = agreementFor(o); return {pr:!!(o.prId||String(o.prNo||'').trim()) || !!ag, blanket:!!ag && !(o.prId||String(o.prNo||'').trim()),
     sig:!!(o.signedAt || ((o.sigs||[])[1]||{}).img), quote:!!String(o.quote||'').trim()}; };
   const bad1 = pos.map(o=>({o,c:chk(o)})).filter(x=>!(x.c.pr&&x.c.sig&&x.c.quote));
   // 2 و3) من بيانات الاستلام المسجلة في الشهر
-  const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && live(o) && inP(o.receipt.date,m));
+  const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && live(o) && okD(o.dept) && inP(o.receipt.date,m));
   const def = rec.filter(o=>!o.receipt.qtyOk || !o.receipt.specOk);
   const rec3 = rec.filter(o=>o.delivery);
   const acc = rec3.filter(o=>o.receipt.qtyOk && o.receipt.date<=ymd(o.delivery));
   // 4) اتفاقيات التوريد الموقعة: تراكمي من بداية السنة لنهاية الشهر
-  const y = m.slice(0,4), agY = D.ags.filter(a=>inP(a.signDate,y) && (m.length===4 || mk(a.signDate)<=m)), agM = D.ags.filter(a=>inP(a.signDate,m));
+  const y = m.slice(0,4), agY = D.ags.filter(a=>inP(a.signDate,y) && (m.length===4 || mk(a.signDate)<=qEnd(m))), agM = D.ags.filter(a=>inP(a.signDate,m));
   const n1=pos.length+h1.length, n2=rec.length+h2.length, n3=rec3.length+h3.length;
   return { pos, bad1, h1, h1bad, n1, k1:pctOf(n1-bad1.length-h1bad.length,n1),
     rec, def, h2, h2bad, n2, k2:pctOf(def.length+h2bad.length,n2),
     rec3, acc, h3, h3ok, n3, k3:pctOf(acc.length+h3ok.length,n3),
-    agY, agM, k4:agY.length };
+    agY, agM, k4:dept ? null : agY.length };
 }
 const K_DEF = [
   {pil:'بناء هوية المشتريات',name:'نسبة الامتثال لدورة الاعتماد',target:100,dir:'up',unit:'%',tgt:'المستهدف 100%'},
@@ -443,6 +447,18 @@ function vKpi(){
   <div class="card pad"><h2>تفصيل الأشهر · ${Y}</h2><p class="sub">نتيجة كل شهر لحاله، والعدادات فوق تجمع السنة كاملة. الأخضر محقق والوردي غير محقق. الاتفاقيات تراكمية من بداية السنة</p>
    <div class="tw"><table><tr><th>الشهر</th>${K_DEF.map(d=>`<th style="text-align:center">${esc(d.name)}</th>`).join('')}</tr>
    ${trend.length?'':'<tr><td colspan="5" class="empty">ما بدأت السنة بعد</td></tr>'}${trend.slice().reverse().map(r=>`<tr><td><b>${monthLabel(r.x)}</b></td>${r.v.map((v,i)=>`<td class="kc ${kState(i,v)}">${N(kFmt(i,v))}</td>`).join('')}</tr>`).join('')}</table></div></div><div class="gap"></div>
+  ${(()=>{ const n=new Date(), nowQ=`${n.getFullYear()}-Q${Math.ceil((n.getMonth()+1)/3)}`;
+     const qRows=[1,2,3,4].map(q=>`${Y}-Q${q}`).filter(q=>q<=nowQ).map(q=>{ const c=kpiCalc(q); return {q, v:[c.k1,c.k2,c.k3,c.k4]}; });
+     const dn={}; histRows().filter(r=>inP(r.date,Y)).forEach(r=>{ const k=r.dept||'—'; dn[k]=(dn[k]||0)+1; });
+     D.pos.filter(o=>o.status!=='cancelled' && live(o) && inP(o.date,Y)).forEach(o=>{ const k=o.dept||'—'; dn[k]=(dn[k]||0)+1; });
+     const dRows=Object.entries(dn).sort((a,b)=>b[1]-a[1]).map(([d,c])=>{ const k=kpiCalc(Y,d); return {d,c,v:[k.k1,k.k2,k.k3]}; });
+     const cell=(v,i)=>`<td class="kc ${kState(i,v)}">${N(kFmt(i,v))}</td>`;
+     return `<div class="card pad"><h2>حسب الربع · ${Y}</h2><p class="sub">نتيجة كل ربع لحاله. الاتفاقيات تراكمية من بداية السنة حتى نهاية الربع</p>
+      <div class="tw"><table><tr><th>الربع</th>${K_DEF.map(d=>`<th style="text-align:center">${esc(d.name)}</th>`).join('')}</tr>
+      ${qRows.length?qRows.map(r=>`<tr><td><b>${QL[r.q.slice(-1)]}</b></td>${r.v.map(cell).join('')}</tr>`).join(''):'<tr><td colspan="5" class="empty">ما بدأت السنة بعد</td></tr>'}</table></div></div><div class="gap"></div>
+      <div class="card pad"><h2>حسب الإدارة · ${Y}</h2><p class="sub">لكل إدارة طالبة، من ملف المتابعة وأوامر الموقع. اتفاقيات التوريد على مستوى الشركة فما تتقسم على الإدارات</p>
+      <div class="tw"><table><tr><th>الإدارة</th><th class="n">عدد الطلبات</th>${K_DEF.slice(0,3).map(d=>`<th style="text-align:center">${esc(d.name)}</th>`).join('')}</tr>
+      ${dRows.length?dRows.map(r=>`<tr><td><b>${esc(r.d)}</b></td><td class="n">${N(r.c)}</td>${r.v.map(cell).join('')}</tr>`).join(''):'<tr><td colspan="5" class="empty">ما فيه طلبات في هالسنة</td></tr>'}</table></div></div><div class="gap"></div>`; })()}
   <div class="card pad"><h2>طلبات ما مرّت بالدورة كاملة · ${Y}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء بعرض سعر ← توقيع المعتمد. الأمر المفتوح لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء</p>
    ${(k.bad1.length||k.h1bad.length)?`<div class="tw"><table><tr><th>رقم الأمر / الطلب</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b>${esc(x.o.no)}</b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:var(--pink)">${why(x.c)}</td></tr>`).join('')}${k.h1bad.map(r=>`<tr><td><b>${esc((r.desc||'').slice(0,40))}</b><small style="display:block;color:var(--mut)">من ملف المتابعة</small></td><td>${N(r.date)}</td><td>${esc(r.vendor||'')}</td><td style="color:var(--pink)">غير ممتثل حسب الملف</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.n1?'كل طلبات السنة مرّت بالدورة كاملة ✓':'ما فيه طلبات في هالسنة'}</div>`}</div><div class="gap"></div>
   <div class="card pad"><h2>سجل اتفاقيات التوريد</h2><p class="sub">أي اتفاقية توريد موقعة تنحسب في المؤشر الرابع حسب تاريخ توقيعها</p>
