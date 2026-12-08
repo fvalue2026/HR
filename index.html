@@ -610,6 +610,7 @@ function subscribe(){
     S.pos = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0)); S.loaded.po = true; render(); openFromQuery();
   }, onErr));
   if (typeof subscribeDocs === 'function') subscribeDocs();
+  if (typeof subscribeP2 === 'function') subscribeP2();   // المرحلة الثانية: قائمة الموردين لتعبئة أمر الشراء
 }
 
 /* ===== التوجيه والرسم ===== */
@@ -636,6 +637,7 @@ function render(){
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.go));
   const ae = document.activeElement;
   if (ae && ae.closest && ae.closest('#pr-sheet')) return;   // لا نقطع الكتابة
+  if (ae && ae.closest && ae.closest('#f2-bar') && typeof p2Refresh==='function') { p2Refresh(); if (!S.poDraft) updateOverlay(); return; }   // الكتابة في الفلاتر: نحدّث النتائج بس
   let html = S.err ? `<div class="banner">${esc(S.err)}</div>` : '';
   if (S.view==='dashboard') html += vDash();
   else if (S.view==='new') html += vNew();
@@ -676,11 +678,13 @@ function poTable(list){
    list.map(o=>`<tr class="click" data-po="${esc(o.id)}"><td><b>${esc(o.no)}</b></td><td>${fmtDate(o.date)}</td><td>${esc(o.vendorName)}</td><td>${esc(o.dept||'—')}</td><td>${esc(o.prNo||'—')}</td><td>${money(o.total)}</td><td>${stBadge(PO_ST,o.status)}</td></tr>`).join('')+'</table></div>';
 }
 function vReqs(){
+  if (S.admin && typeof p2View==='function') return p2View('pr');   // الفلاتر المتقدمة (po-phase2.js)
   let list = S.prs; const f = S.flt; if (f!=='all') list = list.filter(p=>p.status===f);
   const chips = [['all','الكل'],...Object.entries(PR_ST)].map(([k,l])=>`<button class="chip ${f===k?'on':''}" data-flt="${k}">${l}</button>`).join('');
   return `<div class="panel"><h2>${S.admin?'جميع طلبات الشراء':'طلباتي (على هذا الجهاز)'}</h2><div class="row"><div class="flt" style="margin:0">${chips}</div><span class="sp"></span>${S.admin?'<button class="sbtn sbtn-outline" id="x-pr">⬇ تصدير Excel</button>':''}</div><div style="height:10px"></div>${prTable(list,S.admin)}</div>`;
 }
 function vOrders(){
+  if (S.admin && typeof p2View==='function') return p2View('po');
   return `<div class="panel"><div class="row"><h2 style="margin:0">أوامر الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-po">⬇ تصدير Excel</button><button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button></div><div style="height:12px"></div>${poTable(S.pos)}</div>`;
 }
 
@@ -699,7 +703,7 @@ function saveXlsx(sheets, name){
   toast('تم تنزيل ملف Excel');
 }
 function exportPR(){
-  let list = S.prs; if (S.flt!=='all') list = list.filter(p=>p.status===S.flt);
+  let list = S.prs; if (S.admin && typeof p2List==='function') list = p2List('pr'); else if (S.flt!=='all') list = list.filter(p=>p.status===S.flt);   // التصدير يطلع النتائج المفلترة
   if (!list.length){ toast('لا توجد طلبات للتصدير'); return; }
   const rows = [];
   list.forEach(p=>{
@@ -710,11 +714,12 @@ function exportPR(){
   saveXlsx([['طلبات الشراء',rows,[16,12,18,18,34,14,18,28,8,10,24]]],'طلبات-الشراء');
 }
 function exportPO(){
-  if (!S.pos.length){ toast('لا توجد أوامر شراء للتصدير'); return; }
-  const head = S.pos.map(o=>({'رقم الأمر':o.no,'التاريخ':fmtDate(o.date),'مرجع الطلب':o.prNo||'','المورد':o.vendorName||'','الرقم الضريبي':o.vendorVAT||'','القسم':o.dept||'','شروط الدفع':o.terms||'','طريقة التسليم':o.method||'',
+  const L = (S.admin && typeof p2List==='function') ? p2List('po') : S.pos;   // التصدير يطلع النتائج المفلترة
+  if (!L.length){ toast('لا توجد أوامر شراء للتصدير'); return; }
+  const head = L.map(o=>({'رقم الأمر':o.no,'التاريخ':fmtDate(o.date),'مرجع الطلب':o.prNo||'','المورد':o.vendorName||'','الرقم الضريبي':o.vendorVAT||'','القسم':o.dept||'','شروط الدفع':o.terms||'','طريقة التسليم':o.method||'',
     'الإجمالي قبل الخصم':o.sub??0,'نسبة الخصم %':o.discountPct??0,'مبلغ الخصم':o.discAmt??0,'بعد الخصم':o.afterDisc??0,'ضريبة القيمة المضافة':o.vat??0,'الإجمالي شامل الضريبة':o.total??0,'الحالة':PO_ST[o.status]||o.status}));
   const lines = [];
-  S.pos.forEach(o=>(o.items||[]).forEach(i=>lines.push({'رقم الأمر':o.no,'المورد':o.vendorName||'','الصنف':i.desc||'','الكمية':i.qty,'الوحدة':i.unit||'','سعر الوحدة':i.price,'الإجمالي':(Number(i.qty)||0)*(Number(i.price)||0)})));
+  L.forEach(o=>(o.items||[]).forEach(i=>lines.push({'رقم الأمر':o.no,'المورد':o.vendorName||'','الصنف':i.desc||'','الكمية':i.qty,'الوحدة':i.unit||'','سعر الوحدة':i.price,'الإجمالي':(Number(i.qty)||0)*(Number(i.price)||0)})));
   saveXlsx([['أوامر الشراء',head,[18,12,18,26,18,18,18,16,16,12,12,12,16,18,14]],['أصناف الأوامر',lines,[18,26,32,8,10,12,14]]],'أوامر-الشراء');
 }
 
@@ -849,13 +854,14 @@ function prDetail(){
     ${S.admin&&p.status==='approved'?`<button class="sbtn sbtn-purple" id="a-po">إصدار أمر شراء</button>`:''}
     ${S.admin&&(p.status==='approved'||p.status==='rejected')?`<button class="sbtn sbtn-outline" id="a-re">إعادته إلى «جديد»</button>`:''}
     ${(mine&&p.status==='new'&&!S.admin)?`<button class="sbtn sbtn-outline" id="a-del">سحب الطلب</button>`:''}
+    ${typeof p2HoldBtns==='function'?p2HoldBtns(p):''}
     ${pos.map(po=>`<button class="sbtn sbtn-outline" data-gopo="${esc(po.id)}">أمر الشراء ${esc(po.no)} · ${esc(po.vendorName)}</button>`).join('')}
     <button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>
   ${prSheetRO(p)}
   ${p.status==='rejected'&&p.reason?`<div class="rejnote nopr"><b>سبب الرفض:</b> ${esc(p.reason)}</div>`:''}
   <div class="rejbox nopr" id="rej" style="display:none"><label style="font-size:12px;font-weight:700">سبب الرفض</label><textarea id="rej-t"></textarea><div class="row" style="margin-top:8px"><button class="sbtn sbtn-bad" id="rej-go">تأكيد الرفض</button></div></div>
   ${typeof docsSection==='function'?docsSection('pr',p):''}
-  ${logHtml(p.log)}`;
+  ${typeof tlSection==='function'?tlSection('pr',p):logHtml(p.log)}`;
 }
 const actor = () => 'مسؤول المشتريات' + (S.email ? ' · ' + S.email : '');
 async function prAct(p, patch, act){
@@ -1072,6 +1078,7 @@ function bindPoForm(){
   $('#po-x').onclick = closeOv;
   $('#po-send').onclick = submitPO;
   box.querySelectorAll('.sig-canvas').forEach(c=>initSig(c, +c.dataset.sig));
+  if (typeof p2VendorBind==='function') p2VendorBind(box, d, reopen);   // تعبئة بيانات المورد (po-phase2.js)
   box.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.sc, c=box.querySelector(`canvas[data-sig="${i}"]`); c.getContext('2d').clearRect(0,0,c.width,c.height); d.sigs[i].img=''; c.parentElement.querySelector('.sig-hint').style.display=''; });
 }
 function initSig(canvas, i){
@@ -1133,7 +1140,7 @@ function poDetail(){
     ${SIG_ROLES.map((r,i)=>{ const s=(o.sigs||[])[i]||{}; return `<div class="sig-box"><h3>${r[0]}</h3><p>${r[1]}</p><div class="sig-fields"><div class="val">${esc(s.name||'')}</div><div class="val">${esc(s.date||'')}</div></div><div class="sig-canvas-wrap">${s.img?`<img class="sig-img" src="${s.img}" alt="">`:''}</div>${s.at?`<div class="sig-stamp">✔ وُقّع إلكترونياً — ${esc(fmtDT(s.at))}</div>`:''}</div>`; }).join('')}</div></div></div></div>
    ${o.receipt?receiptBox(o):''}${poFooter}</div>
   ${typeof docsSection==='function'?docsSection('po',o)+invSection(o):''}
-  ${logHtml(o.log)}`;
+  ${typeof tlSection==='function'?tlSection('po',o):logHtml(o.log)}`;
 }
 async function copyPO(o){
   const t = `أمر شراء ${o.no}\nالمورد: ${o.vendorName}\nالتاريخ: ${fmtDate(o.date)}\nالاستلام المطلوب: ${fmtDate(o.delivery)}\nالدفع: ${o.terms||'—'}\n`+o.items.map((i,n)=>`${n+1}. ${i.desc} × ${i.qty} ${i.unit||''} @ ${money(i.price)}`).join('\n')+`\nقبل الخصم: ${money(o.sub)}\nالخصم: ${o.discountPct||0}%\nالضريبة 15%: ${money(o.vat)}\nالإجمالي: ${money(o.total)} ر.س`;
@@ -1189,5 +1196,6 @@ async function savePDF(btn,mode){
 }
 </script>
 <script src="po-docs.js?v=1"></script>
+<script src="po-phase2.js?v=1"></script>
 </body>
 </html>

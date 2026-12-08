@@ -219,6 +219,10 @@ window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), cu
   alerts:()=>{ const out=[];
     const late=D.pos.filter(o=>o.status==='issued' && daysSince(o.createdAt||o.date)>14);
     if(late.length) out.push(['warn',`${late.length} أمر شراء له أكثر من 14 يوم بدون استلام: ${late.slice(0,4).map(o=>o.no).join('، ')}`,'proc']);
+    // المرحلة الثانية: الطلب الجديد بدون رد أكثر من 3 أيام (الموقوف مؤقتًا ما يدخل، والمهلة تبدأ من جديد بعد الاستئناف)
+    const d0=t=>{ const x=new Date(t); x.setHours(0,0,0,0); return x.getTime(); };
+    const lateNew=D.prs.filter(p=>{ if(p.status!=='new'||p.onHold) return false; const t=Math.max(p.createdAt||0,p.resumedAt||0)||Date.parse(ymd(p.date)); return t && Math.round((d0(Date.now())-d0(t))/864e5)>3; });
+    if(lateNew.length) out.push(['warn',`${lateNew.length} طلب شراء جديد له أكثر من 3 أيام بدون رد: ${lateNew.slice(0,4).map(p=>p.no).join('، ')}`,'proc']);
     const c=openCus(); if(c){ const k=cusCalc(c); if(k.ceiling && k.closing < k.ceiling*0.2) out.push(['bad',`رصيد ${c.name} ${money(k.closing)} ريال، أقل من 20% من السقف. وقت طلب التعويض (${money(k.need)} ريال)`,'cust']); }
     const bt=budgetTotals(); if(bt){ const act=actuals(2027); BUD_CATS.forEach(k=>{ const b=bt.rec[k]||0, a=act[k]||{po:0,cus:0}, u=a.po+a.cus; if(b && u/b>=0.8) out.push([u>b?'bad':'warn',`تصنيف «${k}» في ميزانية 2027 وصل ${(u/b*100).toFixed(0)}% (${int(u)} من ${int(b)} ريال)`,'bud']); }); }
     const L=Date.parse('2026-12-08'), fresh=D.pos.filter(o=>o.status!=='cancelled' && (o.createdAt||0)>=L), docsOf=o=>(D.docs||[]).filter(d=>d.poId===o.id||(o.prId&&d.prId===o.prId&&!d.poId));
