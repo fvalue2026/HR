@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نموذج طلب داخلي — قيمة المالية</title>
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ben-form.css?v=1">
+</head>
+<body>
+<header class="hd"><div class="hd-in"><span class="hd-logo"><img src="logo.png" alt="قيمة المالية"></span>
+  <div><h1>نموذج طلب داخلي</h1><p>استئذان أثناء الدوام أو تصحيح بصمة · Internal Request Form</p></div></div></header>
+<main class="wrap" id="app"><div class="card"><div class="card-b">جاري التحميل…</div></div></main>
+<p class="foot">قيمة المالية · نظام النماذج الإلكترونية الداخلي</p>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="ben-common.js?v=1"></script>
+<script>
+{
+  const C = window.BC, esc = C.esc, app = document.getElementById('app');
+  const H = () => { const h = location.hash.slice(1); return { r: (h.match(/(?:^|&)r=([a-z0-9]+)/) || [])[1] || '', s: (h.match(/(?:^|&)s=([mc])/) || [])[1] || '' }; };
+  const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  const stop = (html, cls = 'info') => { app.innerHTML = `<div class="card"><div class="card-b"><div class="msg ${cls}" style="margin:0">${html}</div></div></div>`; };
+  const STC = { manager: 'wait', hr: 'wait', ceo: 'wait', done: 'ok', rejected: 'bad' };
+  let db;
+
+  /* ---------- تقديم طلب جديد ---------- */
+  function newForm() {
+    const me = ls.get('vc-req-me') || {};
+    const f = (id, l, { type = 'text', req, full, val = '', ph = '', dir } = {}) =>
+      `<label class="f ${full ? 'full' : ''}"><span>${l}${req ? ' <span class="req">*</span>' : ''}</span><input id="${id}" type="${type}" value="${esc(val)}" ${ph ? `placeholder="${esc(ph)}"` : ''} ${dir ? `dir="${dir}"` : ''} ${req ? 'required' : ''}></label>`;
+    app.innerHTML = `<form id="frm" novalidate>
+      <div class="card"><div class="card-h">بيانات الموظف <small>تنحفظ في هالجهاز للمرة الجاية</small></div><div class="card-b"><div class="grid">
+        ${f('e_name', 'الاسم', { req: 1, val: me.name })}${f('e_no', 'الرقم الوظيفي', { val: me.empNo, dir: 'ltr' })}
+        ${f('e_title', 'المسمى الوظيفي', { val: me.title })}${f('e_dept', 'الإدارة', { req: 1, val: me.dept })}
+        ${f('e_mail', 'البريد الإلكتروني', { type: 'email', req: 1, val: me.email, dir: 'ltr', ph: 'name@valuecapital.sa' })}${f('r_date', 'تاريخ الطلب', { type: 'date', val: C.localDate() })}
+        ${f('m_name', 'اسم المدير المباشر', { req: 1, val: me.mgrName })}${f('m_mail', 'بريد المدير المباشر', { type: 'email', req: 1, val: me.mgrEmail, dir: 'ltr', ph: 'name@valuecapital.sa' })}
+      </div></div></div>
+      <div class="card"><div class="card-h">نوع الطلب <span class="req" style="color:var(--danger)">*</span></div><div class="card-b"><div class="choices" role="radiogroup" aria-label="نوع الطلب">
+        ${C.REQ_TYPES.map(t => `<label class="choice"><input type="radio" name="rt" value="${esc(t)}">${esc(t)}</label>`).join('')}</div></div></div>
+      <div class="card" id="secL" hidden><div class="card-h">تفاصيل الاستئذان</div><div class="card-b"><div class="grid">
+        <div class="f full"><span>نوع الاستئذان <span class="req">*</span></span><div class="choices"><label class="choice"><input type="radio" name="lk" value="عمل">استئذان عمل</label><label class="choice"><input type="radio" name="lk" value="شخصي">استئذان شخصي</label></div></div>
+        ${f('l_date', 'تاريخ الاستئذان', { type: 'date', req: 1 })}${f('l_dur', 'المدة', { ph: 'تنحسب من الوقتين' })}
+        ${f('l_from', 'من الساعة', { type: 'time', req: 1 })}${f('l_to', 'إلى الساعة', { type: 'time', req: 1 })}
+        ${f('l_why', 'سبب الاستئذان', { req: 1, full: 1 })}</div></div></div>
+      <div class="card" id="secF" hidden><div class="card-h">تفاصيل تصحيح البصمة</div><div class="card-b"><div class="grid">
+        ${f('p_type', 'نوع التصحيح', {})}${f('p_date', 'تاريخ البصمة', { type: 'date', req: 1 })}
+        ${f('p_time', 'الوقت الصحيح', { type: 'time', req: 1 })}${f('p_why', 'سبب التصحيح', { req: 1 })}</div></div></div>
+      <div class="card"><div class="card-h">الإقرار والتوقيع <span class="req" style="color:var(--danger)">*</span></div><div class="card-b pad">
+        <p style="margin:0">أقر بصحة البيانات أعلاه وأتحمل كامل المسؤولية عن دقتها.</p>
+        <canvas id="sig" aria-label="مساحة توقيع الموظف"></canvas>
+        <div class="row"><span class="hint">التوقيع بالإصبع أو بالفأرة داخل المربع</span><button type="button" class="btn sm" id="clr">مسح</button></div></div></div>
+      <div class="err" id="err" role="alert"></div>
+      <div class="acts"><button class="btn pri" id="send" type="submit">إرسال الطلب لاعتماد المدير المباشر</button></div></form>`;
+    const $ = id => document.getElementById(id), pad = C.sigPad($('sig'));
+    $('clr').onclick = () => pad.clear();
+    $('p_type').readOnly = true;
+    const sync = () => {
+      const t = (document.querySelector('input[name="rt"]:checked') || {}).value || '', L = C.isLeave(t);
+      $('secL').hidden = !L; $('secF').hidden = !t || L;
+      if (t && !L) $('p_type').value = t === C.REQ_TYPES[1] ? 'حضور' : 'انصراف';
+    };
+    const dur = () => { const d = C.duration($('l_from').value, $('l_to').value); if (d) $('l_dur').value = d; };
+    document.querySelectorAll('input[name="rt"]').forEach(r => r.addEventListener('change', sync));
+    $('l_from').addEventListener('change', dur); $('l_to').addEventListener('change', dur);
+    $('frm').onsubmit = async e => {
+      e.preventDefault();
+      const v = id => $(id).value.trim(), err = $('err');
+      const t = (document.querySelector('input[name="rt"]:checked') || {}).value || '', L = C.isLeave(t);
+      const need = [['e_name', 'الاسم'], ['e_dept', 'الإدارة'], ['e_mail', 'البريد الإلكتروني'], ['m_name', 'اسم المدير المباشر'], ['m_mail', 'بريد المدير المباشر'],
+        ...(L ? [['l_date', 'تاريخ الاستئذان'], ['l_from', 'من الساعة'], ['l_to', 'إلى الساعة'], ['l_why', 'سبب الاستئذان']] : t ? [['p_date', 'تاريخ البصمة'], ['p_time', 'الوقت الصحيح'], ['p_why', 'سبب التصحيح']] : [])];
+      const miss = need.filter(([id]) => !v(id)).map(x => x[1]);
+      const lk = (document.querySelector('input[name="lk"]:checked') || {}).value || '';
+      if (!t) miss.unshift('نوع الطلب'); if (L && !lk) miss.push('نوع الاستئذان');
+      if (miss.length) { err.textContent = 'الرجاء تعبئة: ' + miss.join('، '); return; }
+      const em = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!em.test(v('e_mail')) || !em.test(v('m_mail'))) { err.textContent = 'الرجاء التأكد من كتابة البريد الإلكتروني بشكل صحيح.'; return; }
+      if (L && v('l_to') <= v('l_from')) { err.textContent = 'وقت النهاية لازم يكون بعد وقت البداية.'; return; }
+      if (pad.isEmpty()) { err.textContent = 'الرجاء التوقيع في مربع التوقيع.'; return; }
+      err.textContent = '';
+      const btn = $('send'); btn.disabled = true; btn.textContent = 'جاري الإرسال…';
+      const emp = { name: v('e_name'), empNo: v('e_no'), title: v('e_title'), dept: v('e_dept'), email: v('e_mail').toLowerCase() }, mgr = { name: v('m_name'), email: v('m_mail').toLowerCase() };
+      ls.set('vc-req-me', { ...emp, mgrName: mgr.name, mgrEmail: mgr.email });
+      const id = C.rid(22), now = Date.now();
+      const doc = { form: 'internal', reqType: t, emp, mgr, date: v('r_date') || C.localDate(), empSig: pad.data(), stage: 'manager', createdAt: now, updatedAt: now,
+        log: [{ t: now, a: 'قدّم الطلب', by: emp.name }], ...(L ? { leave: { kind: lk, date: v('l_date'), from: v('l_from'), to: v('l_to'), duration: v('l_dur'), reason: v('l_why') } }
+          : { fp: { type: v('p_type'), date: v('p_date'), time: v('p_time'), reason: v('p_why') } }) };
+      try {
+        await db.collection('hr_requests').doc(id).set(doc);
+        pad.stop();
+        const mine = ls.get('vc-req-mine') || []; mine.unshift({ id, t: now, type: t }); ls.set('vc-req-mine', mine.slice(0, 20));
+        location.hash = 'r=' + id + '&new=1';
+      } catch (x) { btn.disabled = false; btn.textContent = 'إرسال الطلب لاعتماد المدير المباشر'; err.textContent = 'ما انرسل الطلب. الرجاء التأكد من الاتصال والمحاولة مرة ثانية.'; }
+    };
+  }
+
+  /* ---------- عرض طلب، والتوقيع للمدير أو الرئيس التنفيذي ---------- */
+  async function view(id, who) {
+    let r;
+    try { const s = await db.collection('hr_requests').doc(id).get(); r = s.exists ? s.data() : null; } catch (e) { return stop('تعذّر فتح الطلب. الرجاء التأكد من الاتصال وتحديث الصفحة.', 'bad'); }
+    if (!r) return stop('الطلب غير موجود. الرجاء التأكد إن الرابط كامل.', 'bad');
+    const L = C.isLeave(r.reqType), isNew = /new=1/.test(location.hash);
+    const kv = (l, v) => `<div><small>${l}</small><b>${esc(v || '—')}</b></div>`;
+    const sg = (t, s, waitTxt) => s ? `<div class="sgn ${s.decision === 'reject' ? 'bad' : ''}"><small>${t}</small><b>${esc(s.name || '')}</b>${s.sig ? `<img src="${esc(s.sig)}" alt="توقيع ${esc(s.name || '')}">` : ''}
+        <span class="hint">${s.decision === 'reject' ? 'رفض' : s.decision === 'approve' ? 'اعتمد' : 'وقّع'} · ${esc(C.stampAr(s.at))}</span>${s.note ? `<span class="hint">${esc(s.note)}</span>` : ''}</div>`
+      : waitTxt ? `<div class="sgn wait"><small>${t}</small><span>${waitTxt}</span></div>` : '';
+    const canSign = (who === 'm' && r.stage === 'manager') || (who === 'c' && r.stage === 'ceo');
+    const role = who === 'm' ? 'المدير المباشر' : 'الرئيس التنفيذي';
+    const mgrMail = () => C.mail({ to: r.mgr.email, subject: `اعتماد طلب ${r.reqType} — ${r.emp.name}`,
+      body: `السلام عليكم ${r.mgr.name}،\n\nأرفع لكم طلب ${r.reqType}${L ? ` بتاريخ ${C.dateAr(r.leave.date)} من ${C.timeAr(r.leave.from)} إلى ${C.timeAr(r.leave.to)}` : ` بتاريخ ${C.dateAr(r.fp.date)}`}. الرجاء مراجعته واعتماده من الرابط التالي:\n\n${C.links.mgr(id)}\n\nمع الشكر،\n${r.emp.name}` });
+    app.innerHTML = `${isNew ? `<div class="card noprint"><div class="card-b"><div class="msg ok">انحفظ الطلب. الخطوة الجاية: إرساله للمدير المباشر ${esc(r.mgr.name)} للتوقيع.</div>
+        <div class="acts"><button class="btn pri" id="toMgr">إرسال الطلب للمدير بالإيميل</button><button class="btn" id="cpMgr">نسخ رابط المدير</button></div>
+        <p class="hint" style="margin-bottom:0">زر الإرسال يفتح البريد برسالة جاهزة للمدير فيها رابط التوقيع. ورابط هالصفحة لمتابعة الطلب، الرجاء حفظه.</p></div></div>` : ''}
+      ${canSign ? `<div class="msg info noprint">هذا طلب ${esc(r.reqType)} من ${esc(r.emp.name)} بانتظار توقيعكم بصفتكم ${role}. راجعوا التفاصيل ثم وقّعوا في الأسفل.</div>` : ''}
+      <div class="card"><div class="card-h">${esc(r.reqType)} <span class="chip ${STC[r.stage] || 'wait'}">${esc(C.RQ_ST[r.stage] || r.stage)}</span></div><div class="card-b">
+        <div class="kv">${kv('الموظف', r.emp.name)}${kv('الرقم الوظيفي', r.emp.empNo)}${kv('المسمى الوظيفي', r.emp.title)}${kv('الإدارة', r.emp.dept)}${kv('المدير المباشر', r.mgr.name)}${kv('تاريخ الطلب', C.dateAr(r.date))}</div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
+        <div class="kv">${L ? kv('نوع الاستئذان', r.leave.kind) + kv('تاريخ الاستئذان', C.dateAr(r.leave.date)) + kv('من الساعة', C.timeAr(r.leave.from)) + kv('إلى الساعة', C.timeAr(r.leave.to)) + kv('المدة', r.leave.duration) + kv('السبب', r.leave.reason)
+          : kv('نوع التصحيح', r.fp.type) + kv('تاريخ البصمة', C.dateAr(r.fp.date)) + kv('الوقت الصحيح', C.timeAr(r.fp.time)) + kv('السبب', r.fp.reason)}</div></div></div>
+      <div class="card"><div class="card-h">الاعتمادات</div><div class="card-b"><div class="sgns">
+        ${sg('توقيع الموظف', { name: r.emp.name, sig: r.empSig, at: r.createdAt })}
+        ${sg('المدير المباشر', r.mgrSign, r.stage === 'manager' ? 'بانتظار التوقيع' : '')}
+        ${sg('رأس المال البشري', r.hrSign, r.stage === 'hr' ? 'بانتظار الاعتماد' : '')}
+        ${sg('الرئيس التنفيذي (استثناءات)', r.ceoSign, r.stage === 'ceo' ? 'بانتظار التوقيع' : '')}</div></div></div>
+      ${canSign ? `<form class="card noprint" id="sf" novalidate><div class="card-h">توقيع ${role}</div><div class="card-b"><div class="grid">
+          <label class="f full"><span>الاسم <span class="req">*</span></span><input id="s_name" value="${esc(who === 'm' ? r.mgr.name : '')}"></label>
+          <label class="f full">ملاحظة (اختياري)<input id="s_note"></label></div>
+          <div class="pad" style="margin-top:12px"><canvas id="sig" aria-label="مساحة التوقيع"></canvas><div class="row"><span class="hint">التوقيع مطلوب للاعتماد</span><button type="button" class="btn sm" id="clr">مسح</button></div></div>
+          <div class="err" id="err" role="alert"></div>
+          <div class="acts"><button class="btn pri" type="button" id="ok">اعتماد الطلب</button><button class="btn bad" type="button" id="no">رفض الطلب</button></div></div></form>` : ''}
+      <div class="acts noprint"><button class="btn" onclick="window.print()">طباعة أو حفظ PDF</button>${r.stage === 'manager' && !isNew && who !== 'm' ? '<button class="btn" id="toMgr">إرسال الطلب للمدير مرة ثانية</button>' : ''}<a class="btn" href="hr-request.html#">طلب جديد</a></div>`;
+    const $ = x => document.getElementById(x);
+    if ($('toMgr')) $('toMgr').onclick = mgrMail;
+    if ($('cpMgr')) $('cpMgr').onclick = async () => { if (await C.copy(C.links.mgr(id))) $('cpMgr').textContent = 'انسخ الرابط ✓'; };
+    if (canSign) {
+      const pad = C.sigPad($('sig'));
+      $('clr').onclick = () => pad.clear();
+      const decide = async ok => {
+        const name = $('s_name').value.trim(), err = $('err');
+        if (!name) { err.textContent = 'الرجاء كتابة الاسم.'; return; }
+        if (ok && pad.isEmpty()) { err.textContent = 'الرجاء التوقيع في مربع التوقيع.'; return; }
+        if (!ok && !$('s_note').value.trim()) { err.textContent = 'الرجاء كتابة سبب الرفض في الملاحظة.'; $('s_note').focus(); return; }
+        $('ok').disabled = $('no').disabled = true;
+        const now = Date.now(), key = who === 'm' ? 'mgrSign' : 'ceoSign';
+        const patch = { [key]: { name, sig: pad.data(), at: now, decision: ok ? 'approve' : 'reject', note: $('s_note').value.trim() },
+          stage: ok ? (who === 'm' ? 'hr' : 'done') : 'rejected', updatedAt: now,
+          log: [...(r.log || []), { t: now, a: (ok ? 'اعتمد ' : 'رفض ') + role, by: name }] };
+        try { await db.collection('hr_requests').doc(id).update(patch); pad.stop(); history.replaceState(null, '', '#r=' + id); view(id, ''); window.scrollTo({ top: 0 }); }
+        catch (x) { $('ok').disabled = $('no').disabled = false; err.textContent = x && x.code === 'permission-denied' ? 'ما انحفظ: الطلب انوقّع أو تغيّرت حالته قبل. الرجاء تحديث الصفحة.' : 'ما انحفظ التوقيع. الرجاء التأكد من الاتصال والمحاولة مرة ثانية.'; }
+      };
+      $('ok').onclick = () => decide(true); $('no').onclick = () => decide(false);
+    }
+  }
+
+  async function route() {
+    const { r, s } = H();
+    if (r) view(r, s); else newForm();
+  }
+  (async () => {
+    try { db = await C.boot(); } catch (e) { return stop('تعذّر تشغيل النموذج. الرجاء التأكد من الاتصال وتحديث الصفحة.', 'bad'); }
+    window.addEventListener('hashchange', route); route();
+  })();
+}
+</script>
+</body>
+</html>

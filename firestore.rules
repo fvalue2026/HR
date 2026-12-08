@@ -92,5 +92,46 @@ service cloud.firestore {
       allow read: if isTeam();
       allow write: if isOwner();
     }
+    // ===== مزايا الموظفين: التدريب =====
+    // البرامج ومتدربينها وإيميلاتهم: للفريق فقط
+    match /tr_programs/{id} {
+      allow read, write: if isTeam();
+    }
+    // نسخة البرنامج اللي يقراها رابط التقييم: العنوان وأسماء المتدربين بدون إيميلات، ويُقرأ بالرابط فقط (بدون سرد)
+    match /tr_public/{token} {
+      allow get: if signedIn();
+      allow list, write: if isTeam();
+    }
+    // التقييمات: الموظف يرسل تقييمه مرة وحدة من الرابط ما دام البرنامج مفتوح واسمه في القائمة، والفريق يقرأ ويعدل
+    match /tr_responses/{id} {
+      allow read, update, delete: if isTeam();
+      allow create: if isTeam() || (signedIn()
+        && request.resource.data.keys().hasOnly(['programId', 'traineeId', 'name', 'ratings', 'trainer', 'improve', 'other', 'sig', 'at', 'src', 'token'])
+        && request.resource.data.src == 'online'
+        && id == request.resource.data.programId + '__' + request.resource.data.traineeId
+        && request.resource.data.ratings is map
+        && request.resource.data.sig is string && request.resource.data.sig.size() < 300000
+        && get(/databases/$(database)/documents/tr_public/$(request.resource.data.token)).data.open == true
+        && get(/databases/$(database)/documents/tr_public/$(request.resource.data.token)).data.programId == request.resource.data.programId
+        && request.resource.data.traineeId in get(/databases/$(database)/documents/tr_public/$(request.resource.data.token)).data.ids);
+    }
+
+    // ===== مزايا الموظفين: طلبات الاستئذان وتصحيح البصمة =====
+    // الموظف يقدّم، ويفتح طلبه برابطه (المعرّف طويل وعشوائي، وما فيه سرد). المدير يوقّع وهو بانتظاره، والرئيس التنفيذي يوقّع وهو بانتظاره. والباقي للفريق
+    match /hr_requests/{id} {
+      allow list: if isTeam();
+      allow get: if signedIn();
+      allow create: if isTeam() || (signedIn()
+        && id.size() >= 20
+        && request.resource.data.stage == 'manager'
+        && !('mgrSign' in request.resource.data) && !('hrSign' in request.resource.data) && !('ceoSign' in request.resource.data)
+        && request.resource.data.empSig is string && request.resource.data.empSig.size() < 300000);
+      allow update: if isTeam()
+        || (signedIn() && resource.data.stage == 'manager' && request.resource.data.stage in ['hr', 'rejected']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mgrSign', 'stage', 'log', 'updatedAt']))
+        || (signedIn() && resource.data.stage == 'ceo' && request.resource.data.stage in ['done', 'rejected']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ceoSign', 'stage', 'log', 'updatedAt']));
+      allow delete: if isOwner();
+    }
   }
 }

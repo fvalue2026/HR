@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقييم البرنامج التدريبي — قيمة المالية</title>
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ben-form.css?v=1">
+<style>
+.q{padding:12px 0;border-bottom:1px dashed var(--border)}.q:last-child{border-bottom:0}
+.q-t{font-weight:600}.q-t small{display:block;color:var(--muted);font-weight:400;font-size:12.5px}
+.lv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.lv label{display:flex;align-items:center;justify-content:center;text-align:center;border:1.5px solid var(--border);border-radius:11px;min-height:44px;padding:4px;font-size:14px;cursor:pointer}
+.lv input{position:absolute;opacity:0;width:1px;height:1px}
+.lv label:has(input:checked){background:var(--purple);border-color:var(--purple);color:#fff}
+.lv label:has(input:focus-visible){outline:2px solid var(--purple);outline-offset:2px}
+.sec{font-size:13px;font-weight:700;color:var(--muted);margin-top:6px}
+.q.miss .q-t{color:var(--danger)}
+@media(max-width:420px){.lv label{font-size:12.5px}}
+</style>
+</head>
+<body>
+<header class="hd"><div class="hd-in"><span class="hd-logo"><img src="logo.png" alt="قيمة المالية"></span>
+  <div><h1 id="pt">تقييم البرنامج التدريبي</h1><p id="ps">Training Program Assessment</p></div></div></header>
+<main class="wrap" id="app"><div class="card"><div class="card-b">جاري التحميل…</div></div></main>
+<p class="foot">قيمة المالية · رأس المال البشري</p>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="ben-common.js?v=1"></script>
+<script>
+{
+  const C = window.BC, esc = C.esc, app = document.getElementById('app');
+  const token = (location.hash.match(/t=([a-z0-9]+)/) || [])[1] || '';
+  const done = k => { try { return localStorage.getItem('vc-eval-' + k); } catch (e) { return null; } };
+  const markDone = (k, v) => { try { localStorage.setItem('vc-eval-' + k, v); } catch (e) {} };
+  const stop = (html, cls = 'info') => { app.innerHTML = `<div class="card"><div class="card-b"><div class="msg ${cls}" style="margin:0">${html}</div></div></div>`; };
+
+  async function main() {
+    if (!token) return stop('الرابط ناقص. الرجاء فتح الرابط كامل كما وصل في الإيميل.', 'bad');
+    let db, pub;
+    try { db = await C.boot(); const s = await db.collection('tr_public').doc(token).get(); pub = s.exists ? s.data() : null; }
+    catch (e) { return stop('تعذّر فتح النموذج. الرجاء التأكد من الاتصال وتحديث الصفحة.', 'bad'); }
+    if (!pub) return stop('الرابط غير صحيح أو البرنامج انحذف. الرجاء التواصل مع رأس المال البشري.', 'bad');
+    document.getElementById('pt').textContent = 'تقييم برنامج: ' + pub.title;
+    document.getElementById('ps').textContent = [pub.trainer && 'المدرب: ' + pub.trainer, pub.date && C.dateAr(pub.date)].filter(Boolean).join(' · ') || 'Training Program Assessment';
+    if (!pub.open) return stop('استقبال التقييمات لهذا البرنامج مغلق. للملاحظات الرجاء التواصل مع رأس المال البشري.');
+    const prev = done(token);
+    const names = pub.names || [];
+    const qRow = q => `<div class="q" data-k="${q.k}"><div class="q-t" id="l_${q.k}">${esc(q.ar)}<small dir="ltr">${esc(q.en)}</small></div>
+      <div class="lv" role="radiogroup" aria-labelledby="l_${q.k}">${C.LEVELS.map((l, i) => `<label><input type="radio" name="${q.k}" value="${i + 1}">${l}</label>`).join('')}</div></div>`;
+    app.innerHTML = `${prev ? `<div class="msg ok">تقييمك لهالبرنامج انرسل قبل من هالجهاز. شكرًا لك.</div>` : ''}
+      <form id="frm" novalidate>
+      <div class="card"><div class="card-h">البيانات</div><div class="card-b"><div class="grid">
+        <label class="f full"><span>الاسم <span class="req">*</span></span><select id="who" required><option value="">اختيار الاسم من القائمة</option>${names.map(n => `<option value="${esc(n.id)}">${esc(n.name)}</option>`).join('')}</select>
+          <span class="hint">إذا الاسم مو في القائمة، الرجاء التواصل مع رأس المال البشري.</span></label>
+        <label class="f full">اسم المدرب<input id="tr" value="${esc(pub.trainer || '')}"></label></div></div></div>
+      <div class="card"><div class="card-h">التقييم <small>تقييم واحد لكل بند</small></div><div class="card-b">
+        <div class="sec">تقييم البرنامج · Course</div>${C.QS.slice(0, 4).map(qRow).join('')}
+        <div class="sec" style="margin-top:14px">تقييم المدرب · Trainer</div>${C.QS.slice(4).map(qRow).join('')}</div></div>
+      <div class="card"><div class="card-h">الملاحظات</div><div class="card-b"><div class="grid">
+        <label class="f full">ما الذي يمكن تحسينه في البرنامج؟<textarea id="im"></textarea></label>
+        <label class="f full">ملاحظات أخرى<textarea id="ot"></textarea></label></div></div></div>
+      <div class="card"><div class="card-h">التوقيع <span class="req" style="color:var(--danger)">*</span></div><div class="card-b pad">
+        <canvas id="sig" aria-label="مساحة التوقيع"></canvas>
+        <div class="row"><span class="hint">التوقيع بالإصبع أو بالفأرة داخل المربع</span><button type="button" class="btn sm" id="clr">مسح</button></div></div></div>
+      <div class="err" id="err" role="alert"></div>
+      <div class="acts"><button class="btn pri" id="send" type="submit">إرسال التقييم</button></div>
+      </form>`;
+    const pad = C.sigPad(document.getElementById('sig'));
+    document.getElementById('clr').onclick = () => pad.clear();
+    document.getElementById('frm').addEventListener('change', e => { const q = e.target.closest('.q'); if (q) q.classList.remove('miss'); });
+    document.getElementById('frm').onsubmit = async e => {
+      e.preventDefault();
+      const err = document.getElementById('err'), who = document.getElementById('who').value;
+      const ratings = {}, miss = [];
+      C.QS.forEach(q => { const c = document.querySelector(`input[name="${q.k}"]:checked`); if (c) ratings[q.k] = +c.value; else miss.push(q.k); });
+      document.querySelectorAll('.q').forEach(el => el.classList.toggle('miss', miss.includes(el.dataset.k)));
+      if (!who) { err.textContent = 'الرجاء اختيار الاسم من القائمة.'; document.getElementById('who').focus(); return; }
+      if (miss.length) { err.textContent = `باقي ${miss.length === 1 ? 'بند واحد' : miss.length === 2 ? 'بندين' : miss.length + ' بنود'} بدون تقييم.`; document.querySelector('.q.miss input').focus(); return; }
+      if (pad.isEmpty()) { err.textContent = 'الرجاء التوقيع في مربع التوقيع.'; return; }
+      err.textContent = '';
+      const btn = document.getElementById('send'); btn.disabled = true; btn.textContent = 'جاري الإرسال…';
+      const n = names.find(x => x.id === who);
+      const doc = { programId: pub.programId, traineeId: who, name: n ? n.name : '', ratings, trainer: document.getElementById('tr').value.trim().slice(0, 120),
+        improve: document.getElementById('im').value.trim().slice(0, 2000), other: document.getElementById('ot').value.trim().slice(0, 2000), sig: pad.data(), at: Date.now(), src: 'online', token };
+      try {
+        await db.collection('tr_responses').doc(pub.programId + '__' + who).set(doc);
+        markDone(token, who); pad.stop();
+        app.innerHTML = `<div class="card"><div class="big"><div class="ic">✓</div><h2>وصلنا تقييمك، شكرًا ${esc((n ? n.name : '').split(' ')[0])}</h2><p class="hint">رأيك يساعدنا نطوّر البرامج الجاية.</p></div></div>`;
+        window.scrollTo({ top: 0 });
+      } catch (x) {
+        btn.disabled = false; btn.textContent = 'إرسال التقييم';
+        err.textContent = x && x.code === 'permission-denied' ? 'ما انرسل: يا إن التقييم لهالاسم وصلنا قبل، يا إن استقبال التقييمات انقفل.' : 'ما انرسل التقييم. الرجاء التأكد من الاتصال والمحاولة مرة ثانية.';
+      }
+    };
+  }
+  main();
+}
+</script>
+</body>
+</html>

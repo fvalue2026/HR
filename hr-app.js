@@ -458,6 +458,9 @@ const NAV = [
     { k: 'proc', l: 'لوحة المشتريات', i: 'chart', d: 'الطلبات والأوامر والصرف' },
     { k: 'kpi', l: 'مؤشرات الأداء', i: 'target', d: 'المؤشرات الأربعة' },
     { href: 'index.html#requests', l: 'مكتب المشتريات', i: 'cart' }] },
+  { g: 'ben', l: 'مزايا الموظفين', items: [   // صفحاتها في benefits.js
+    { k: 'ben-training', l: 'التدريب', i: 'target', d: 'البرامج ونتائج التقييم' },
+    { k: 'ben-requests', l: 'طلبات الموظفين', i: 'doc', d: 'الاستئذان وتصحيح البصمة' }] },
   { g: 'fin', l: 'المالية', items: [
     { k: 'cust', l: 'العهدة', i: 'wallet', d: 'الرصيد والحركات' }] },
   { g: 'sys', l: 'النظام', items: [
@@ -619,6 +622,7 @@ PAGES.home = {
     const noReq = D.ic_events.filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 && !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id));
     if (noReq.length) alerts.push(['warn', `${noReq.length} فعالية خلال أسبوعين بدون طلب شراء: ${noReq.slice(0, 3).map(e => e.name).join('، ')}`, 'ic-events']);
     if (X && X.ready()) alerts.unshift(...X.alerts());
+    if (window.BEN) try { alerts.unshift(...window.BEN.alerts()); } catch (e) {}   // مزايا الموظفين
     return heroHtml(feat) + head(`ملخص ${y}`, 'التواصل الداخلي والمشتريات والعهدة في مكان واحد. كل تكلفة تُحتسب مرة واحدة.',
       `<button class="btn" data-act="rep">${ico('file')}تقرير الشهر</button><button class="btn" data-act="newPR">${ico('cart')}طلب شراء تواصل</button><button class="btn pri" data-act="newIC">${ico('plus')}طلب صرف</button>`) +
       (empty ? `<div class="banner info">${ico('upload')}<span>بيانات التواصل الداخلي لم تُنقل بعد. انقليها من <a href="#sys-backup">النسخ الاحتياطي</a> بملف النسخة من النظام السابق.</span></div>` : '') +
@@ -1443,8 +1447,13 @@ window.HR = {
     for (const c of Object.keys(COLS)) S.unsub.push(db.collection(c).onSnapshot(s => { D[c] = s.docs.map(d => ({ ...d.data(), id: d.id })); mark(c); }, fail(c)));
     S.unsub.push(db.collection('audit').orderBy('at', 'desc').limit(500).onSnapshot(s => { D.audit = s.docs.map(d => ({ ...d.data(), id: d.id })); schedule(); }, () => {}));
     S.unsub.push(db.doc('hrConfig/settings').onSnapshot(s => { S.settings = s.exists ? { ...DEF_SETTINGS, ...s.data() } : { ...DEF_SETTINGS }; mark('cfg:s'); }, fail('cfg:s')));
+    if (window.BEN) try { window.BEN.start(db); } catch (e) { console.warn('ben', e); }   // مزايا الموظفين: اشتراكاتها مستقلة عشان ما تأخر تحميل اللوحة
   },
-  stop() { S.unsub.forEach(f => { try { f(); } catch (e) {} }); S.unsub = []; S.ready = false; S.slow = false; S.loaded = new Set(); Object.keys(COLS).forEach(k => { D[k] = []; }); D.audit = []; },
+  stop() { if (window.BEN) try { window.BEN.stop(); } catch (e) {}
+    S.unsub.forEach(f => { try { f(); } catch (e) {} }); S.unsub = []; S.ready = false; S.slow = false; S.loaded = new Set(); Object.keys(COLS).forEach(k => { D[k] = []; }); D.audit = []; },
   render() { if (S.ready) schedule(); }
 };
+/* أدوات اللوحة للصفحات الإضافية (benefits.js) */
+window.HRX = { S, D, PAGES, $, $$, esc, num, fmt, pct, today, nowISO, newId, dateAr, yOf, head, stat, table, hbars, ico, chip: stChip, openModal, closeModal, confirmBox, toast,
+  onAct, bindFilters, F, setF, search, sel, match, schedule, render: () => render(), lsGet, lsSet, who: u => who(u), can: s => can(s) };
 })();
