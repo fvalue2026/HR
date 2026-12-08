@@ -66,7 +66,14 @@ async function saveProgram(p) {
   b.set(B.db.collection('tr_public').doc(p.token), pubOf(p));
   await b.commit();
 }
-const scoreChip = v => v == null ? '<span class="chip mut">لا تقييمات</span>' : `<span class="chip ${v >= 4 ? 'good' : v >= 3 ? 'warn' : 'bad'}">${f2(v)} / 5</span>`;
+
+/* شريط أرقام واحد بدل المربعات */
+const strip = items => `<div class="bn-strip">${items.map(([v, l, sub]) => `<div><b class="num">${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`).join('')}</div>`;
+/* مؤشر من 5 بخمس نقاط */
+const meter = v => v == null ? '<span class="hint">لا تقييمات</span>'
+  : `<span class="bn-mtr" title="${f2(v)} من 5">${[1, 2, 3, 4, 5].map(i => `<i class="${v >= i - 0.25 ? 'on' : v >= i - 0.75 ? 'half' : ''}"></i>`).join('')}<b class="num">${f2(v)}</b></span>`;
+const LV_C = ['#D9534F', '#F0B35A', '#B9A6EE', '#7A5BD0', '#3E2C82'];   // ضعيف ← ممتاز
+const legend = () => `<div class="bn-leg">${LEVELS.map((l, i) => `<span><i style="background:${LV_C[i]}"></i>${l}</span>`).reverse().join('')}</div>`;
 
 function listView() {
   const list = D.tr_programs.filter(inYear).sort((a, b) => String(b.date || '9').localeCompare(String(a.date || '9')));
@@ -75,29 +82,25 @@ function listView() {
   const allVals = all.flatMap(x => x.s.rs.flatMap(r => QS.map(q => r.ratings && r.ratings[q.k]).filter(isNum)));
   const hours = list.reduce((a, p) => a + num(p.hours) * (p.trainees || []).length, 0), cost = list.reduce((a, p) => a + num(p.cost), 0);
   const imp = S.isOwner ? `<button class="btn" data-act="imp">${ico('upload')}استيراد بيانات الصفحة القديمة</button>` : '';
-  return head('التدريب · ' + S.year, 'البرامج التدريبية ونتائج تقييم المتدربين لكل برنامج', `${imp}<button class="btn pri" data-act="new">${ico('plus')}برنامج جديد</button>`) + rulesBanner() +
-    `<div class="grid g4">
-      ${stat({ icon: 'target', val: list.length, lbl: 'البرامج التدريبية', delta: list.filter(p => p.status !== 'closed').length + ' مفتوحة للتقييم' })}
-      ${stat({ icon: 'users', val: tot, lbl: 'المتدربون', delta: hours ? fmt(hours, 1) + ' ساعة تدريب' : 'أضيفي ساعات كل برنامج لحساب ساعات التدريب' })}
-      ${stat({ icon: 'check', val: tot ? Math.round(sub / tot * 100) : 0, unit: '%', lbl: 'نسبة تسليم التقييم', delta: `${sub} من ${tot}` })}
-      ${stat({ icon: 'chart', val: f2(avg(allVals)), unit: '/ 5', lbl: 'متوسط التقييم', delta: cost ? 'التكلفة ' + fmt(cost) + ' ريال' : '' })}
-    </div>
-    ${all.length ? `<div class="grid bn-cards mt">${all.map(({ p, s }) => `<button class="card bn-card" data-open="${esc(p.id)}">
-        <div class="bn-ct"><b>${esc(p.title)}</b>${p.status === 'closed' ? '<span class="chip mut">مغلق</span>' : '<span class="chip good">مفتوح للتقييم</span>'}</div>
-        <div class="hint">${esc([p.trainer, p.provider, p.date ? X.dateAr(p.date) : ''].filter(Boolean).join(' · ') || '—')}</div>
-        <div class="bn-cm"><div><span class="num bn-big">${f2(s.overall)}</span><small> / 5</small><div class="hint">متوسط التقييم</div></div>
-          <div><span class="num bn-big">${s.submitted}</span><small> / ${s.total}</small><div class="hint">سلّموا التقييم</div></div></div>
-        <div class="bar"><i style="width:${s.total ? (s.submitted / s.total * 100).toFixed(1) : 0}%"></i></div></button>`).join('')}</div>`
-      : `<section class="card mt"><div class="empty">ما فيه برامج تدريبية في ${S.year}. أضيفي برنامج جديد، أو استوردي بيانات الصفحة القديمة.</div></section>`}`;
+  return head('التدريب · ' + S.year, 'اضغطي على اسم البرنامج لعرض نتائج تقييمه', `${imp}<button class="btn pri" data-act="new">${ico('plus')}برنامج جديد</button>`) + rulesBanner() +
+    strip([[list.length, 'برنامج تدريبي', list.filter(p => p.status !== 'closed').length + ' مفتوح للتقييم'], [tot, 'متدرب', hours ? fmt(hours, 1) + ' ساعة تدريب' : ''],
+      [(tot ? Math.round(sub / tot * 100) : 0) + '%', 'سلّموا التقييم', `${sub} من ${tot}`], [f2(avg(allVals)), 'متوسط التقييم من 5', cost ? 'التكلفة ' + fmt(cost) + ' ريال' : '']]) +
+    (all.length ? `<section class="card mt"><ol class="bn-plist">${all.map(({ p, s }) => `<li><button class="bn-prow" data-open="${esc(p.id)}">
+        <span class="bn-pn"><b>${esc(p.title)}</b><small class="hint">${esc([p.trainer, p.provider, p.date ? X.dateAr(p.date) : ''].filter(Boolean).join(' · ') || '—')}</small></span>
+        <span class="bn-pp"><span class="bar"><i style="width:${s.total ? (s.submitted / s.total * 100).toFixed(1) : 0}%"></i></span><small class="hint">${s.submitted} من ${s.total} سلّموا</small></span>
+        <span class="bn-ps">${meter(s.overall)}</span>
+        <span class="bn-pt">${p.status === 'closed' ? '<span class="chip mut">مغلق</span>' : '<span class="chip good">مفتوح</span>'}<span class="bn-go" aria-hidden="true">‹</span></span></button></li>`).join('')}</ol></section>`
+      : `<section class="card mt"><div class="empty">ما فيه برامج تدريبية في ${S.year}. أضيفي برنامج جديد، أو استوردي بيانات الصفحة القديمة.</div></section>`);
 }
 
 function progView(p) {
-  const s = pstats(p), open = p.status !== 'closed', max = Math.max(1, ...s.q.map(x => x.n));
-  const qRow = x => `<div class="bn-q ${s.top && x.k === s.top.k ? 'hi' : ''} ${s.low && x.k === s.low.k ? 'lo' : ''}">
-      <span>${esc(x.ar)}<small class="hint" dir="ltr">${esc(x.en)}</small></span>
-      <div class="bar" title="${x.dist.map((n, i) => LEVELS[i] + ': ' + n).join(' · ')}"><i style="width:${x.avg == null ? 0 : (x.avg / 5 * 100).toFixed(1)}%"></i></div>
-      <b class="num">${f2(x.avg)}</b></div>`;
-  const notes = (l, t) => l.length ? `<h4 class="bn-h4">${t}</h4><ul class="bn-notes">${l.map(n => `<li>${esc(n.t)}</li>`).join('')}</ul>` : '';
+  const s = pstats(p), open = p.status !== 'closed';
+  const qRow = x => { const n = x.dist.reduce((a, b) => a + b, 0);
+    return `<div class="bn-q ${s.top && x.k === s.top.k ? 'hi' : ''} ${s.low && x.k === s.low.k ? 'lo' : ''}">
+      <span>${esc(x.ar)}${s.top && x.k === s.top.k ? ' <span class="chip good">الأعلى</span>' : ''}${s.low && x.k === s.low.k ? ' <span class="chip bad">الأقل</span>' : ''}<small class="hint" dir="ltr">${esc(x.en)}</small></span>
+      <div class="bn-stk" role="img" aria-label="${esc(x.ar + ': ' + x.dist.map((c, i) => LEVELS[i] + ' ' + c).reverse().join('، '))}">${n ? x.dist.map((c, i) => c ? `<i style="width:${(c / n * 100).toFixed(2)}%;background:${LV_C[i]}" title="${LEVELS[i]}: ${c}">${c / n >= 0.12 ? c : ''}</i>` : '').reverse().join('') : ''}</div>
+      <b class="num">${f2(x.avg)}</b></div>`; };
+  const notes = (l, t) => l.length ? `<h4 class="bn-h4">${t} <span class="hint">(${l.length})</span></h4><ul class="bn-notes">${l.map(n => `<li>${esc(n.t)}</li>`).join('')}</ul>` : '';
   const rows = s.tr.map(t => { const r = s.rs.find(x => x.traineeId === t.id); const v = r ? avg(QS.map(q => r.ratings && r.ratings[q.k]).filter(isNum)) : null; return { ...t, r, v }; })
     .sort((a, b) => (a.r ? 1 : 0) - (b.r ? 1 : 0) || a.name.localeCompare(b.name, 'ar'));
   const extra = s.rs.filter(r => !s.tr.some(t => t.id === r.traineeId));
@@ -110,28 +113,20 @@ function progView(p) {
        <button class="btn" data-act="edit">${ico('edit')}تعديل</button>
        <button class="btn" data-act="toggle">${open ? 'إغلاق التقييم' : 'فتح التقييم'}</button>`) + rulesBanner() +
     (open ? '' : '<div class="banner info"><span>استقبال التقييمات مغلق لهذا البرنامج. الرابط يعرض للموظف إن التقييم مغلق.</span></div>') +
-    `<div class="grid g4">
-      ${stat({ icon: 'users', val: s.total, lbl: 'المتدربون', delta: s.total - s.submitted ? `${s.total - s.submitted} ما سلّموا` : 'سلّم الجميع' })}
-      ${stat({ icon: 'check', val: s.total ? Math.round(s.submitted / s.total * 100) : 0, unit: '%', lbl: 'نسبة التسليم', delta: `${s.submitted} من ${s.total}` })}
-      ${stat({ icon: 'chart', val: f2(s.overall), unit: '/ 5', lbl: 'المتوسط العام', delta: s.overall == null ? '' : LEVELS[Math.max(0, Math.round(s.overall) - 1)] })}
-      ${stat({ icon: 'target', val: f2(s.prog), unit: '/ 5', lbl: 'تقييم البرنامج', delta: 'تقييم المدرب ' + f2(s.trainer) + ' / 5' })}
-    </div>
-    <div class="grid g21 mt">
-      <section class="card"><div class="card-h"><h3>متوسط كل سؤال</h3><small>من 5 · الأعلى بالأخضر والأقل بالوردي</small></div><div class="pad">
+    strip([[s.total, 'متدرب', s.total - s.submitted ? `${s.total - s.submitted} ما سلّموا` : 'سلّم الجميع'],
+      [(s.total ? Math.round(s.submitted / s.total * 100) : 0) + '%', 'نسبة التسليم', `${s.submitted} من ${s.total}`],
+      [f2(s.overall), 'المتوسط العام من 5', s.overall == null ? '' : LEVELS[Math.max(0, Math.round(s.overall) - 1)]],
+      [f2(s.prog), 'تقييم البرنامج', ''], [f2(s.trainer), 'تقييم المدرب', '']]) +
+    `<section class="card mt"><div class="card-h"><h3>نتائج التقييم</h3>${legend()}</div><div class="pad">
         <div class="bn-sec">تقييم البرنامج</div>${s.q.slice(0, 4).map(qRow).join('')}
         <div class="bn-sec">تقييم المدرب</div>${s.q.slice(4).map(qRow).join('')}</div></section>
-      <section class="card"><div class="card-h"><h3>أعلى وأقل بند</h3></div><div class="pad">
-        ${s.top ? `<div class="bn-tl good"><small>الأعلى</small><b>${esc(s.top.ar)}</b><span class="num">${f2(s.top.avg)} / 5</span></div>` : '<div class="empty">ما فيه تقييمات بعد</div>'}
-        ${s.low ? `<div class="bn-tl bad"><small>الأقل</small><b>${esc(s.low.ar)}</b><span class="num">${f2(s.low.avg)} / 5</span></div>` : ''}
-      </div></section>
-    </div>
-    <section class="card mt"><div class="card-h"><h3>ملاحظات المتدربين</h3><small>${s.improve.length + s.other.length} ملاحظة · بدون الأسماء، وبدون الردود الفاضية مثل «لا يوجد»</small></div><div class="pad">
+    <section class="card mt"><div class="card-h"><h3>ملاحظات المتدربين</h3><small>بدون الأسماء، وبدون الردود الفاضية مثل «لا يوجد»</small></div><div class="pad">
       ${notes(s.improve, 'ما يودون تحسينه') + notes(s.other, 'ملاحظات أخرى') || '<div class="empty">ما فيه ملاحظات</div>'}</div></section>
-    <section class="card mt"><div class="card-h"><h3>المتدربون</h3><small>اضغطي على المتدرب لعرض تقييمه أو إدخاله يدويًا</small></div>
+    <details class="card mt bn-det"><summary class="card-h"><h3>المتدربون <span class="hint">(${s.total})</span></h3><small>اضغطي على المتدرب لعرض تقييمه أو إدخاله يدويًا</small></summary>
       ${table([{ h: 'الاسم', v: t => `<b>${esc(t.name)}</b><div class="hint" dir="ltr" style="text-align:right">${esc(t.email || '')}</div>` },
         { h: 'التقييم', v: t => t.r ? `<span class="chip good">سلّم</span><div class="hint">${esc(srcL[t.r.src] || '')}${t.r.at ? ' · ' + esc(C.dateAr(new Date(t.r.at).toLocaleDateString('en-CA'))) : ''}</div>` : '<span class="chip warn">ما سلّم</span>' },
-        { h: 'المتوسط', v: t => t.r ? scoreChip(t.v) : '—', nw: 1 }], rows, { empty: 'ما فيه متدربين. أضيفيهم من «تعديل».', click: t => t.id })}
-      ${extra.length ? `<div class="pad hint">${extra.length} تقييم لمتدربين انشالوا من القائمة: ${extra.map(r => esc(r.name)).join('، ')}</div>` : ''}</section>`;
+        { h: 'المتوسط', v: t => t.r ? meter(t.v) : '—', nw: 1 }], rows, { empty: 'ما فيه متدربين. أضيفيهم من «تعديل».', click: t => t.id })}
+      ${extra.length ? `<div class="pad hint">${extra.length} تقييم لمتدربين انشالوا من القائمة: ${extra.map(r => esc(r.name)).join('، ')}</div>` : ''}</details>`;
 }
 
 PAGES['ben-training'] = {
@@ -401,19 +396,25 @@ function sendCeo(r) {
 
 /* ---------- التنسيق ---------- */
 const css = `
-.bn-cards{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
-.bn-card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:16px 18px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
-.bn-card:hover,.bn-card:focus-visible{border-color:var(--brand)}
-.bn-ct{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.bn-ct b{font-size:17px}
-.bn-cm{display:flex;gap:28px;margin-top:4px}.bn-big{font-size:28px;font-weight:700}
-.bn-card .bar,.bn-q .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.bn-card .bar i,.bn-q .bar i{display:block;height:100%;background:var(--brand);border-radius:99px}
+.bn-strip{display:flex;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:6px 0}
+.bn-strip>div{flex:1 1 150px;padding:12px 20px;display:flex;flex-direction:column;gap:1px;border-inline-start:1px solid var(--line)}.bn-strip>div:first-child{border-inline-start:0}
+.bn-strip b{font-size:28px;font-weight:700;line-height:1.15}.bn-strip span{font-size:14px;font-weight:500}.bn-strip small{font-size:12.5px;color:var(--muted)}
+.bn-plist{list-style:none;margin:0;padding:0}.bn-plist li+li{border-top:1px solid var(--line)}
+.bn-prow{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,1fr) auto;gap:18px;align-items:center;padding:14px 20px;cursor:pointer}
+.bn-prow:hover{background:var(--soft)}.bn-prow:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.bn-pn b{display:block;font-size:16px;color:var(--brand)}.bn-pp{display:flex;flex-direction:column;gap:4px}.bn-pt{display:flex;gap:10px;align-items:center}.bn-go{font-size:20px;color:var(--muted)}
+.bn-mtr{display:inline-flex;align-items:center;gap:3px}.bn-mtr i{width:10px;height:10px;border-radius:50%;background:var(--line)}.bn-mtr i.on{background:var(--brand)}.bn-mtr i.half{background:linear-gradient(90deg,var(--line) 50%,var(--brand) 50%)}.bn-mtr b{margin-inline-start:6px;font-size:14px}
+.bn-stk{display:flex;height:22px;border-radius:7px;overflow:hidden;background:var(--soft)}.bn-stk i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;color:#fff;font-weight:700}
+.bn-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}.bn-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
+.bn-det>summary{cursor:pointer;list-style:none}.bn-det>summary::-webkit-details-marker{display:none}.bn-det:not([open])>summary{border-bottom:0}
+.bn-det>summary h3::after{content:"＋";font-size:14px;color:var(--muted);margin-inline-start:6px}.bn-det[open]>summary h3::after{content:"−"}
+@media(max-width:700px){.bn-prow{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}.bn-pp{grid-column:1/-1}.bn-strip>div{flex-basis:45%;border-inline-start:0}}
+.bn-pp .bar{height:8px;min-width:0}
 .bn-back{margin-bottom:8px}
 .bn-sec{font-size:12.5px;font-weight:700;color:var(--muted);margin:12px 0 4px}.bn-sec:first-child{margin-top:0}
-.bn-q{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 46px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}
+.bn-q{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.3fr) 46px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line)}
 .bn-q span small{display:block;font-size:11px}.bn-q b{text-align:left}
-.bn-q.hi .bar i{background:var(--good)}.bn-q.lo .bar i{background:var(--bad)}
-.bn-tl{border-radius:12px;padding:12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:2px}
-.bn-tl.good{background:var(--nat-bg);color:var(--good)}.bn-tl.bad{background:var(--bad-bg);color:var(--bad)}.bn-tl b{color:var(--ink);font-size:15px}
+
 .bn-h4{margin:16px 0 8px;font-size:14.5px;display:flex;gap:8px;align-items:center}
 .bn-notes{margin:0;padding-inline-start:20px;display:grid;gap:6px}
 .bn-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
