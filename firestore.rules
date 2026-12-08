@@ -73,6 +73,16 @@ service cloud.firestore {
     match /{col}/{id} {
       allow read, write: if isTeam() && col in ['ic_budgets','ic_lines','ic_events','ic_requests','ic_employees','ic_templates','ic_issues','ic_archive','pr_requests','vendors'];
     }
+    // مستندات المشتريات (عروض الأسعار والفواتير والعقود): للفريق فقط، وتُقفل نهائيًا بعد توقيع المعتمد
+    match /docs/{id} {
+      allow read, create: if isTeam();
+      allow update, delete: if isTeam() && resource.data.locked != true;
+      match /parts/{n} {
+        allow read, create: if isTeam();
+        allow delete: if isTeam() && get(/databases/$(database)/documents/docs/$(id)).data.locked != true;
+      }
+    }
+
     // سجل التغييرات: الفريق يقرأ ويضيف فقط، ولا يُعدّل ولا يُحذف
     match /audit/{id} {
       allow read, create: if isTeam();

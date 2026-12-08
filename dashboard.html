@@ -14,7 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
-<script src="hr-app.js?v=7"></script>
+<script src="hr-app.js?v=8"></script>
 <link rel="stylesheet" href="hr-system.css?v=4">
 <style>
 /* مكونات لوحة القسم بتصميم النظام */
@@ -153,6 +153,7 @@ function subscribe(){
   sub('أوامر الشراء', D.db.collection('po'), 'pos');
   sub('العهد', D.db.collection('custody'), 'cus');
   sub('حركات العهدة', D.db.collection('custodyTx'), 'ctx');
+  D.unsub.push(D.db.collection('docs').onSnapshot(s => { D.docs=s.docs.map(d=>({id:d.id,...d.data()})); softRender(); }, ()=>{}));
   D.unsub.push(D.db.collection('agreements').onSnapshot(s => { D.ags=s.docs.map(d=>({id:d.id,...d.data()})); D.agErr=''; D.loaded.ags=true; softRender(); },
     e => { D.agErr='سجل الاتفاقيات يحتاج تحديث قواعد Firebase ('+(e&&e.code||'خطأ')+')'; D.loaded.ags=true; softRender(); }));
   D.unsub.push(D.db.doc('config/kpiHistory').onSnapshot(s => { D.hist = s.exists ? s.data() : null; softRender(); }, ()=>{}));
@@ -220,6 +221,12 @@ window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), cu
     if(late.length) out.push(['warn',`${late.length} أمر شراء له أكثر من 14 يوم بدون استلام: ${late.slice(0,4).map(o=>o.no).join('، ')}`,'proc']);
     const c=openCus(); if(c){ const k=cusCalc(c); if(k.ceiling && k.closing < k.ceiling*0.2) out.push(['bad',`رصيد ${c.name} ${money(k.closing)} ريال، أقل من 20% من السقف. وقت طلب التعويض (${money(k.need)} ريال)`,'cust']); }
     const bt=budgetTotals(); if(bt){ const act=actuals(2027); BUD_CATS.forEach(k=>{ const b=bt.rec[k]||0, a=act[k]||{po:0,cus:0}, u=a.po+a.cus; if(b && u/b>=0.8) out.push([u>b?'bad':'warn',`تصنيف «${k}» في ميزانية 2027 وصل ${(u/b*100).toFixed(0)}% (${int(u)} من ${int(b)} ريال)`,'bud']); }); }
+    const L=Date.parse('2026-12-08'), fresh=D.pos.filter(o=>o.status!=='cancelled' && (o.createdAt||0)>=L), docsOf=o=>(D.docs||[]).filter(d=>d.poId===o.id||(o.prId&&d.prId===o.prId&&!d.poId));
+    const noQ=fresh.filter(o=>!docsOf(o).some(d=>d.type==='عرض سعر')); if(noQ.length) out.push(['warn',`${noQ.length} أمر شراء بدون عرض سعر مرفق: ${noQ.slice(0,4).map(o=>o.no).join('، ')}`,'proc']);
+    const noSig=fresh.filter(o=>!o.signedAt); if(noSig.length) out.push(['warn',`${noSig.length} أمر شراء بانتظار توقيع المعتمد: ${noSig.slice(0,4).map(o=>o.no).join('، ')}`,'proc']);
+    const noInv=fresh.filter(o=>['received','closed'].includes(o.status) && !(o.inv||[]).length); if(noInv.length) out.push(['warn',`${noInv.length} أمر مستلم بدون فاتورة أو عرض سعر مسجّل للسداد`,'proc']);
+    const seen={}, dup=new Set(); D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.inv||[]).forEach(x=>{ const k=(o.vendorName||'')+'|'+String(x.no||'').trim(); if(!String(x.no||'').trim()) return; if(seen[k]&&seen[k]!==o.no) dup.add(String(x.no).trim()); seen[k]=o.no; }));
+    if(dup.size) out.push(['bad',`أرقام فواتير مكررة لنفس المورد: ${[...dup].slice(0,4).join('، ')}`,'proc']);
     return out; } };
 
 function vHome(){
@@ -268,6 +275,13 @@ function vProc(){
     <div class="kpi"><span class="l">أوامر قيد الانتظار</span><span class="v">${N(cnt(D.pos,'issued'))}</span></div>
     <div class="kpi hl"><span class="l">إجمالي المشتريات ${y}</span><span class="v">${N(int(pos.reduce((a,r)=>a+r.total,0)))}</span><span class="s">${N(pos.length)} طلب${nFile?` · ${N(nFile)} من ملف المتابعة و${N(pos.length-nFile)} من الموقع`:''} · شامل الضريبة</span></div>
   </div><div class="gap"></div>
+  ${(()=>{ const ps=activePOs().filter(o=>inYear(o.date,y)), sum=f=>ps.reduce((a,o)=>a+f(o),0);
+     const com=sum(o=>Number(o.total)||0), inv=sum(o=>(o.inv||[]).reduce((a,x)=>a+(Number(x.amount)||0),0)), paid=sum(o=>(o.inv||[]).filter(x=>x.paid).reduce((a,x)=>a+(Number(x.amount)||0),0));
+     return `<div class="card pad"><h2>الالتزام والفوترة والسداد · ${y}</h2><p class="sub">أوامر الموقع فقط · يتسجّل المفوتر والمدفوع من «الفوترة والسداد» داخل كل أمر في مكتب المشتريات</p>
+      <div class="grid k4"><div class="kpi"><span class="l">ملتزم به</span><span class="v">${N(int(com))}</span><span class="s">${N(ps.length)} أمر غير ملغى</span></div>
+      <div class="kpi"><span class="l">مفوتر</span><span class="v">${N(int(inv))}</span><span class="s">${com?Math.round(inv/com*100):0}% من الملتزم</span></div>
+      <div class="kpi"><span class="l">مدفوع</span><span class="v">${N(int(paid))}</span><span class="s">${com?Math.round(paid/com*100):0}% من الملتزم</span></div>
+      <div class="kpi"><span class="l">المتبقي للسداد</span><span class="v">${N(int(Math.max(0,com-paid)))}</span><span class="s">ملتزم به ولم يُدفع</span></div></div></div><div class="gap"></div>`; })()}
   <div class="grid k2">
     <div class="card pad"><h2>الصرف حسب الشهر</h2><p class="sub">${y} · ملف المتابعة + أوامر الموقع (بدون الملغاة)</p>
       <div class="mbars">${ms.map((v,i)=>`<div class="${i===cm?'cur':''}" title="${MONTHS[i]}: ${int(v)}"><i style="height:${v/mmax*100}%"></i><span>${MONTHS[i].slice(0,3)}</span></div>`).join('')}</div></div>
