@@ -14,7 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
-<script src="hr-app.js?v=13"></script>
+<script src="hr-app.js?v=14"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -415,9 +415,51 @@ function custReport(mm){
     ['التعويضات والمسترد', '', rTab(['التاريخ','النوع','الوصف','#المبلغ'], rp.concat(rc).map(t=>rRow(ymd(t.date), esc(TYPES[t.type]), esc(t.desc||''), [rM(t.amount)])))]
   ]);
 }
+/* ===== سجل أسعار الأصناف: من أصناف أوامر الشراء في الموقع (بدون الملغاة) ===== */
+const itemKey = d => vKey(String(d||'').split(/\s[—–-]\s/)[0]);
+function priceLog(){
+  const m = new Map();
+  D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.items||[]).forEach(i=>{ const price=Number(i.price)||0, k=itemKey(i.desc); if(!price || k.length<2) return;
+    let e=m.get(k); if(!e){ e={k, names:new Map(), buys:[]}; m.set(k,e); }
+    const n=String(i.desc).split(/\s[—–-]\s/)[0].trim(); e.names.set(n,(e.names.get(n)||0)+1);
+    e.buys.push({price, qty:Number(i.qty)||0, unit:i.unit||'', vendor:o.vendorName||'—', date:ymd(o.date), no:o.no, id:o.id}); }));
+  return [...m.values()].map(e=>{ const b=e.buys.sort((x,y)=>y.date.localeCompare(x.date)||y.no.localeCompare(x.no)), last=b[0];
+    const min=b.reduce((a,x)=>x.price<a.price?x:a,b[0]), max=b.reduce((a,x)=>x.price>a.price?x:a,b[0]), avg=b.reduce((a,x)=>a+x.price,0)/b.length;
+    return {k:e.k, name:[...e.names.entries()].sort((a,c)=>c[1]-a[1])[0][0], unit:(b.find(x=>x.unit)||{}).unit||'', buys:b, n:b.length, last, prev:b[1]||null, min, max, avg,
+      vendors:[...new Set(b.map(x=>x.vendor))], chg:b[1]?(last.price-b[1].price)/b[1].price*100:null}; });
+}
+function vPrices(){
+  const all=priceLog(), sort=D.prSort||'last', sel=D.prSel && all.find(x=>x.k===D.prSel);
+  const S3={last:(a,b)=>b.last.date.localeCompare(a.last.date), n:(a,b)=>b.n-a.n, chg:(a,b)=>(b.chg??-1e9)-(a.chg??-1e9), name:(a,b)=>a.name.localeCompare(b.name,'ar')};
+  const list=all.slice().sort(S3[sort]||S3.last), up=all.filter(x=>x.chg!=null&&x.chg>10);
+  const chg = x => x.chg==null ? '<span class="note">شراء واحد</span>' : Math.abs(x.chg)<0.5 ? '<span class="chip mut">نفس السعر</span>'
+    : `<span class="chip ${x.chg>10?'bad':x.chg>0?'warn':'good'}">${x.chg>0?'▲':'▼'} ${N(Math.abs(Math.round(x.chg*10)/10)+'%')}</span>`;
+  const strip = `<div class="bn-strip">
+    <div><b class="num">${N(all.length)}</b><span>صنف له سعر مسجل</span><small>من ${plA(new Set(all.flatMap(x=>x.buys.map(b=>b.id))).size,'أمر شراء','أمرين','أوامر شراء')}</small></div>
+    <div><b class="num">${N(all.filter(x=>x.n>1).length)}</b><span>صنف انشرى أكثر من مرة</span><small>عشان تقارنين السعر</small></div>
+    <div><b class="num">${N(up.length)}</b><span>صنف ارتفع سعره أكثر من 10%</span><small>${up.length?esc(up.slice(0,2).map(x=>x.name).join('، ')):'آخر شراء مقارنة بالسابق'}</small></div>
+    <div><b class="num">${N(all.filter(x=>x.vendors.length>1).length)}</b><span>صنف من أكثر من مورد</span><small>تقدرين تقارنين بينهم</small></div></div>`;
+  const row = x => `<tr class="vd-row${sel&&sel.k===x.k?' on':''}" data-pitem="${esc(x.k)}" data-n="${esc(x.k+' '+vKey(x.vendors.join(' ')))}" tabindex="0">
+    <td><b>${esc(x.name)}</b>${x.unit?`<div class="note">${esc(x.unit)}</div>`:''}</td>
+    <td class="n"><b>${N(money(x.last.price))}</b><div class="note">${esc(x.last.vendor)} · ${N(x.last.date)}</div></td>
+    <td class="n">${N(money(x.min.price))}${x.n>1?`<div class="note">${esc(x.min.vendor)}</div>`:''}</td>
+    <td class="n">${N(money(x.avg))}</td><td class="n">${N(x.n)}</td><td>${chg(x)}</td></tr>`;
+  const det = sel ? `<div class="card pad" id="pr-det" style="margin-top:14px"><div class="tools"><div><h2 style="margin:0">${esc(sel.name)}</h2>
+      <p class="sub" style="margin:2px 0 0">${plA(sel.n,'شراء واحد','شراءين','مرات شراء')} · أقل سعر ${N(money(sel.min.price))} من ${esc(sel.min.vendor)} · أعلى سعر ${N(money(sel.max.price))} من ${esc(sel.max.vendor)}</p></div>
+      <span class="right"><button class="btn" id="pr-x">إغلاق</button></span></div>
+    <div class="tw"><table><tr><th>التاريخ</th><th>الأمر</th><th>المورد</th><th class="n">الكمية</th><th class="n">سعر الوحدة</th><th>مقارنة بالمتوسط</th></tr>
+    ${sel.buys.map(b=>{ const d=sel.avg?(b.price-sel.avg)/sel.avg*100:0; return `<tr><td>${N(b.date)}</td><td><b>${esc(b.no)}</b></td><td>${esc(b.vendor)}</td><td class="n">${N(b.qty)} ${esc(b.unit)}</td><td class="n"><b>${N(money(b.price))}</b></td>
+      <td>${sel.n<2||Math.abs(d)<0.5?'—':`<span class="chip ${d>10?'bad':d>0?'warn':'good'}">${d>0?'أعلى':'أقل'} ${N(Math.abs(Math.round(d))+'%')}</span>`}</td></tr>`; }).join('')}</table></div></div>` : '';
+  return strip + `<div class="card pad" style="margin-top:14px"><div class="tools"><div><h2 style="margin:0">الأصناف</h2>
+      <p class="sub" style="margin:2px 0 0">سعر الوحدة من أوامر الشراء في الموقع. الصنف نفسه يتجمع لو اختلفت كتابته بالهمزات أو التاء المربوطة. اضغطي على الصنف لعرض كل مرات شرائه.</p></div>
+      <span class="right" style="display:flex;gap:8px;flex-wrap:wrap"><input id="pr-q" class="inp" type="search" placeholder="بحث بالصنف أو المورد" style="min-width:200px">
+      <select id="pr-sort" class="inp">${[['last','الأحدث شراء'],['chg','الأكثر ارتفاعًا'],['n','الأكثر شراء'],['name','الاسم']].map(([k,l])=>`<option value="${k}" ${sort===k?'selected':''}>${l}</option>`).join('')}</select></span></div>
+    ${list.length?`<div class="tw"><table class="vd"><tr><th>الصنف</th><th class="n">آخر سعر</th><th class="n">أقل سعر</th><th class="n">المتوسط</th><th class="n">مرات الشراء</th><th>التغير عن الشراء السابق</th></tr>${list.map(row).join('')}</table></div>`
+      : '<div class="empty">ما فيه أصناف لها سعر في أوامر الشراء بعد. أول ما تصدر أوامر شراء من الموقع بسعر الوحدة، تطلع هنا.</div>'}</div>` + det;
+}
 /* ===== الربط مع نظام الموارد البشرية (hr-app.js): هو يرسم القائمة والصفحات، وهذه تعطيه صفحات المشتريات والعهدة والميزانية ===== */
 function render(){ if (window.HR) HR.render(); }
-window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), vend:()=>vVend(), cust:()=>vCust(), bud:()=>vBud()}, bind:()=>bind(),
+window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), vend:()=>vVend(), prices:()=>vPrices(), cust:()=>vCust(), bud:()=>vBud()}, bind:()=>bind(),
   ready:()=>['prs','pos','cus','ctx','budget'].every(k=>D.loaded[k]) || !!D.err,
   custody:()=>{ const c=openCus(); return c?{name:c.name,balance:cusCalc(c).closing}:null; },
   logout:()=>D.auth.signOut(), poRows:y=>poRows(y), report:(kind,mm)=>kind==='cust'?custReport(mm):procReport(mm),
@@ -765,6 +807,12 @@ function bind(){
   document.querySelectorAll('[data-vend]').forEach(r=>{ const go=()=>{ D.vendSel = D.vendSel===r.dataset.vend ? '' : r.dataset.vend; render(); setTimeout(()=>{ const d=$('#vd-det'); if(d) d.scrollIntoView({behavior:'smooth',block:'start'}); },60); };
     r.onclick=go; r.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }; });
   on('#vd-x','onclick',()=>{ D.vendSel=''; render(); });
+  // سجل الأسعار
+  document.querySelectorAll('[data-pitem]').forEach(r=>{ const go=()=>{ D.prSel = D.prSel===r.dataset.pitem ? '' : r.dataset.pitem; render(); setTimeout(()=>{ const d=$('#pr-det'); if(d) d.scrollIntoView({behavior:'smooth',block:'start'}); },60); };
+    r.onclick=go; r.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }; });
+  on('#pr-x','onclick',()=>{ D.prSel=''; render(); });
+  on('#pr-sort','onchange',e=>{ D.prSort=e.target.value; render(); });
+  on('#pr-q','oninput',e=>{ const q=vKey(e.target.value); document.querySelectorAll('tr[data-pitem]').forEach(r=>{ r.hidden = !!q && !r.dataset.n.includes(q); }); });
   on('#vd-sort','onchange',e=>{ D.vendSort=e.target.value; render(); });
   on('#vd-q','oninput',e=>{ const q=vKey(e.target.value); document.querySelectorAll('tr.vd-row').forEach(r=>{ r.hidden = !!q && !r.dataset.n.includes(q); }); });
   document.querySelectorAll('.f-cat').forEach(s=>s.onchange=async()=>{ const o=D.pos.find(x=>x.id===s.dataset.po); if(!o) return;
