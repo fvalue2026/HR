@@ -585,8 +585,9 @@ const DPAGE = {
 const dashBody = k => { const X = DASH(); if (!X) return ''; X.D.year = X.D.ky = S.year;
   return (X.D.err ? `<div class="warnbox" style="margin-bottom:14px">${esc(X.D.err)}</div>` : '') + (X.ready() ? X.views[k]() : '<div class="empty">جارٍ تحميل البيانات…</div>'); };
 for (const [k, [t, sub, yr]] of Object.entries(DPAGE)) PAGES[k] = {
-  html() { return head(t + (yr ? ' · ' + S.year : ''), sub, k === 'proc' ? `<a class="btn" href="index.html#requests">${ico('cart')}فتح مكتب المشتريات</a>` : '') + dashBody(k); },
-  mount(root) { const X = DASH(); if (X && X.ready()) { X.bind(); kicons(root, k); } }
+  html() { const rb = (k === 'proc' || k === 'cust') ? `<button class="btn" id="mrep">${ico('file')}${k === 'cust' ? 'تقرير العهدة الشهري' : 'التقرير الشهري'}</button>` : '';
+    return head(t + (yr ? ' · ' + S.year : ''), sub, rb + (k === 'proc' ? `<a class="btn" href="index.html#requests">${ico('cart')}فتح مكتب المشتريات</a>` : '')) + dashBody(k); },
+  mount(root) { const X = DASH(); if (X && X.ready()) { X.bind(); kicons(root, k); } const r = $('#mrep', root); if (r) r.onclick = () => monthRepDlg(k === 'cust' ? 'cust' : 'proc'); }
 };
 
 /* =====================================================================
@@ -1395,6 +1396,19 @@ function reportDlg() {
   openModal('تقرير الشهر', `<label class="f">الشهر<input class="inp" type="month" id="rpM" value="${m0}"></label><p class="hint">ملف واحد للطباعة أو الحفظ PDF فيه: مؤشرات الأداء، وصرف المشتريات، والعهدة، وميزانية 2027، والتواصل الداخلي.</p>`,
     `<span></span><span class="actions"><button class="btn" data-close>إلغاء</button><button class="btn pri" id="rpGo">${ico('download')}تنزيل التقرير</button></span>`,
     m => { $('#rpGo', m).onclick = () => { const v = $('#rpM', m).value || m0; closeModal(); saveFile(`تقرير-القسم-${v}.html`, monthReport(v)); }; });
+}
+/* التقارير الشهرية من لوحة المشتريات والعهدة: تنفتح في تبويب جديد للطباعة أو الحفظ PDF */
+function monthRepDlg(kind) {
+  const d = new Date(), m0 = (d.getDate() <= 7 ? new Date(d.getFullYear(), d.getMonth() - 1, 1) : d), mv = `${m0.getFullYear()}-${String(m0.getMonth() + 1).padStart(2, '0')}`;
+  openModal('التقرير الشهري', `<label class="f">الشهر<input class="inp" type="month" id="mrM" value="${mv}"></label>
+    <div class="f" style="margin-top:12px">التقرير<div class="seg" id="mrK" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+      <label class="btn"><input type="radio" name="mrk" value="proc" ${kind !== 'cust' ? 'checked' : ''}> تقرير المشتريات</label>
+      <label class="btn"><input type="radio" name="mrk" value="cust" ${kind === 'cust' ? 'checked' : ''}> تقرير العهدة</label></div></div>
+    <p class="hint">ينفتح في تبويب جديد، ومنه تطبعينه أو تحفظينه PDF.</p>`,
+    `<span></span><span class="actions"><button class="btn" data-close>إلغاء</button><button class="btn pri" id="mrGo">${ico('file')}فتح التقرير</button></span>`,
+    m => { $('#mrGo', m).onclick = () => { const X = DASH(); if (!X) return; const v = $('#mrM', m).value || mv, kk = ($('input[name=mrk]:checked', m) || {}).value || kind;
+      const html = X.report(kk, v), name = `${kk === 'cust' ? 'تقرير-العهدة' : 'تقرير-المشتريات'}-${v}.html`, url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      const w = window.open(url, '_blank'); if (!w) saveFile(name, html); setTimeout(() => URL.revokeObjectURL(url), 60000); closeModal(); }; });
 }
 function monthReport(mm) {
   const X = DASH(), y = Number(mm.slice(0, 4)), mi = Number(mm.slice(5, 7)) - 1, inM = d => String(d || '').slice(0, 7) === mm, label = `${MONTHS[mi]} ${y}`;
