@@ -54,14 +54,14 @@ function stats(hires) {
   return { rs, q, sat: sat.length ? sat.reduce((a, b) => a + b, 0) / sat.length : null, dist, allA, allY, weak,
     notes: rs.map(r => String(r.comment || '').trim()).filter(t => t && !C.TRIVIAL.test(t)) };
 }
-const A_C = { y: '#3E2C82', p: '#F0B35A', n: '#D9534F' };
-const S_C = ['#D9534F', '#F0B35A', '#C9C3D6', '#7A5BD0', '#3E2C82'];
+const A_C = { y: '#442182', p: '#B9A6EE', n: '#C8327A' };   // ألوان الهوية: بنفسجي، لافندر، وردي داكن
+const S_C = ['#C8327A', '#E7A3BF', '#D9D2E6', '#A58BE0', '#442182'];   // غير راضي تماما ← راضي تماما
 const strip = items => `<div class="bn-strip">${items.map(([v, l, sub]) => `<div><b class="num">${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`).join('')}</div>`;
 /* دائرة: أجزاء [عدد، لون] وفي الوسط الرقم */
 const donut = (parts, center, sub, label, big) => { const r = 38, c = 2 * Math.PI * r, n = parts.reduce((a, p) => a + p[0], 0); let off = 0;
   const segs = n ? parts.map(([v, col]) => { if (!v) return ''; const len = v / n * c, gap = v === n ? 0 : 1.2;
-    const el = `<circle r="${r}" cx="50" cy="50" fill="none" stroke="${col}" stroke-width="10" stroke-dasharray="${Math.max(0, len - gap)} ${c - Math.max(0, len - gap)}" stroke-dashoffset="${-off}"/>`; off += len; return el; }).join('') : '';
-  return `<svg viewBox="0 0 100 100" class="on-dn${big ? ' big' : ''}" role="img" aria-label="${esc(label)}"><g transform="rotate(-90 50 50)"><circle r="${r}" cx="50" cy="50" fill="none" stroke="var(--line)" stroke-width="10"/>${segs}</g>
+    const el = `<circle r="${r}" cx="50" cy="50" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="butt" stroke-dasharray="${Math.max(0, len - gap)} ${c - Math.max(0, len - gap)}" stroke-dashoffset="${-off}"/>`; off += len; return el; }).join('') : '';
+  return `<svg viewBox="0 0 100 100" class="on-dn${big ? ' big' : ''}" role="img" aria-label="${esc(label)}"><g transform="rotate(-90 50 50)"><circle r="${r}" cx="50" cy="50" fill="none" stroke="var(--on-track)" stroke-width="7"/>${segs}</g>
     <text x="50" y="${sub ? 50 : 56}" text-anchor="middle" class="v">${center}</text>${sub ? `<text x="50" y="66" text-anchor="middle" class="s">${sub}</text>` : ''}</svg>`; };
 const stk = (parts, label) => { const n = parts.reduce((a, p) => a + p[0], 0);
   return `<div class="bn-stk" role="img" aria-label="${esc(label)}">${n ? parts.map(([c, col, l]) => c ? `<i style="width:${(c / n * 100).toFixed(2)}%;background:${col}" title="${esc(l)}: ${c}">${c / n >= 0.12 ? c : ''}</i>` : '').join('') : ''}</div>`; };
@@ -83,10 +83,10 @@ PAGES['ben-onboarding'] = {
       `<section class="card mt"><div class="card-h"><h3>نتائج الاستبيان</h3><div class="bn-leg">${OA.map(([k, l]) => `<span><i style="background:${A_C[k]}"></i>${l}</span>`).join('')}</div></div><div class="pad">
         ${done ? `<div class="on-hero">${donut(S_C.map((col, i) => [s.dist[i], col]).reverse(), f2(s.sat), 'من 5', 'الرضا العام ' + f2(s.sat) + ' من 5', 1)}
             <div class="on-hero-t"><b>الرضا العام عن تجربة الانضمام</b><span class="hint">${plural(done)}</span>
-              <ul class="on-dist">${OSAT.map((l, i) => [l, s.dist[i], S_C[i]]).reverse().map(([l, c, col]) => `<li><i style="background:${col}"></i>${esc(l)}<b class="num">${c}</b></li>`).join('')}</ul></div></div>
+              <ul class="on-dist">${OSAT.map((l, i) => [l, s.dist[i], S_C[i]]).reverse().filter(x => x[1]).map(([l, c, col]) => `<li><i style="background:${col}"></i>${esc(l)}<b class="num">${c}</b></li>`).join('')}</ul></div></div>
           <div class="on-grid">${s.q.map(x => { const lo = s.weak[0] && x.k === s.weak[0].k;
-            return `<div class="on-c ${lo ? 'lo' : ''}" title="${esc(x.ar)}">${donut(OA.map(([k]) => [x.c[k], A_C[k]]), x.full == null ? '–' : Math.round(x.full * 100) + '%', '', x.s + ': ' + OA.map(([k, l]) => l + ' ' + x.c[k]).join('، '))}
-              <b>${esc(x.s)}</b>${lo ? '<span class="chip bad">الأقل</span>' : ''}<small class="hint">${OA.map(([k, l]) => x.c[k] ? `${l} ${x.c[k]}` : '').filter(Boolean).join(' · ') || '—'}</small></div>`; }).join('')}</div>`
+            return `<div class="on-c ${lo ? 'lo' : ''}" title="${esc(x.ar)}" tabindex="0">${donut(OA.map(([k]) => [x.c[k], A_C[k]]), x.full == null ? '–' : Math.round(x.full * 100) + '%', '', x.s + ': ' + OA.map(([k, l]) => l + ' ' + x.c[k]).join('، '))}
+              <b>${esc(x.s)}</b>${lo ? '<span class="on-tag">الأقل</span>' : ''}<small class="hint">${OA.map(([k, l]) => x.c[k] ? `${l} ${x.c[k]}` : '').filter(Boolean).join(' · ') || '—'}</small></div>`; }).join('')}</div>`
           : `<div class="empty">ما وصلت ردود في ${S.year} بعد.</div>`}</div></section>
       <section class="card mt"><div class="card-h"><h3>ملاحظات الموظفين</h3><small>بدون الأسماء</small></div><div class="pad">
         ${s.notes.length ? `<ul class="bn-notes">${s.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<div class="empty">ما فيه ملاحظات</div>'}</div></section>
@@ -202,12 +202,18 @@ function importDlg() {
 }
 
 const st = document.createElement('style');
-st.textContent = `.on-dn{width:100px;height:100px;flex:none}.on-dn.big{width:150px;height:150px}.on-dn text{font-family:inherit;fill:var(--ink)}.on-dn .v{font-size:19px;font-weight:700}.on-dn .s{font-size:9px;fill:var(--muted)}
-.on-hero{display:flex;gap:24px;align-items:center;flex-wrap:wrap;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}.on-hero-t{display:flex;flex-direction:column;gap:4px;min-width:200px}.on-hero-t>b{font-size:16px}
-.on-dist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;font-size:13.5px}.on-dist li{display:flex;align-items:center;gap:8px}.on-dist i{width:10px;height:10px;border-radius:50%}.on-dist b{margin-inline-start:auto;min-width:24px;text-align:left}
+st.textContent = `:root{--on-track:#EFEBF6}[data-theme=dark]{--on-track:rgba(255,255,255,.08)}
+.on-dn{width:96px;height:96px;flex:none;transition:transform .2s ease}.on-dn.big{width:140px;height:140px}.on-dn text{font-family:inherit;fill:var(--ink)}.on-dn .v{font-size:16px;font-weight:700}.on-dn .s{font-size:8.5px;fill:var(--muted)}
+.on-hero{display:flex;gap:28px;align-items:center;flex-wrap:wrap;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}.on-hero-t{display:flex;flex-direction:column;gap:4px;min-width:200px}.on-hero-t>b{font-size:16px}
+.on-hero:hover .on-dn.big{transform:scale(1.05)}
+.on-dist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.on-dist li{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;background:var(--soft);border-radius:99px;padding:4px 12px}.on-dist i{width:9px;height:9px;border-radius:50%}.on-dist b{font-weight:700}
 .on-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-.on-c{border:1px solid var(--line);border-radius:14px;padding:16px 12px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;background:var(--card)}
-.on-c>b{font-size:13.5px;line-height:1.4}.on-c small{font-size:12px}.on-c.lo{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad) inset}
+.on-c{border:1px solid var(--line);border-radius:14px;padding:16px 12px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;background:var(--card);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;outline:0}
+.on-c>b{font-size:13.5px;line-height:1.4}.on-c small{font-size:12px}
+.on-c:hover,.on-c:focus-visible{transform:translateY(-4px) scale(1.04);box-shadow:0 14px 28px -14px rgba(68,33,130,.4);border-color:var(--brand-100,#ECE6F7);position:relative;z-index:1}
+.on-c:hover .on-dn,.on-c:focus-visible .on-dn{transform:scale(1.08)}.on-c:focus-visible{border-color:var(--brand)}
+.on-c.lo{background:var(--soft)}.on-tag{font-size:11.5px;font-weight:600;color:var(--brand);background:var(--brand-100,#ECE6F7);border-radius:99px;padding:1px 10px}
+@media(prefers-reduced-motion:reduce){.on-c,.on-dn{transition:none}.on-c:hover,.on-c:focus-visible{transform:none}.on-c:hover .on-dn,.on-hero:hover .on-dn.big{transform:none}}
 .on-rg{grid-template-columns:minmax(0,1fr) repeat(3,78px)}.bn-q.lo>span:first-child{color:var(--bad)}
 .banner .btn.sm{margin:2px}@media(max-width:600px){.on-rg{grid-template-columns:minmax(0,1fr) repeat(3,48px)}}`;
 document.head.appendChild(st);
