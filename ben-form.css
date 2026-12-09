@@ -5,7 +5,7 @@
   --purple:var(--brand);--border:var(--line);--text:var(--ink);--purple-pale:var(--brand-100)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;background:var(--bg);color:var(--ink);font-size:15.5px;line-height:1.65;direction:rtl;-webkit-font-smoothing:antialiased;padding:24px 14px 28px}
+body{font-family:'Almarai',Tahoma,sans-serif;background:var(--bg);color:var(--ink);font-size:15.5px;line-height:1.65;direction:rtl;-webkit-font-smoothing:antialiased;padding:24px 14px 28px}
 button,input,select,textarea{font-family:inherit;color:inherit;font-size:16px}
 /* رأس الورقة */
 .hd{max-width:880px;margin:0 auto;background:#fff;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;padding:22px 26px 18px;position:relative}
