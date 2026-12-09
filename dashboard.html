@@ -14,9 +14,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
-<script src="hr-app.js?v=11"></script>
-<script src="ben-common.js?v=1"></script>
-<script src="benefits.js?v=2"></script>
+<script src="hr-app.js?v=12"></script>
+<script src="ben-common.js?v=2"></script>
+<script src="benefits.js?v=3"></script>
+<script src="onboarding.js?v=1"></script>
 <link rel="stylesheet" href="hr-system.css?v=4">
 <style>
 /* مكونات لوحة القسم بتصميم النظام */
@@ -117,6 +118,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const money = n => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const int = n => Math.round(Number(n||0)).toLocaleString('en-US');
 const N = v => `<span class="num">${v}</span>`;
+const deptN = d => { const s=String(d||'').trim(); return /رأس\s*المال\s*البشري|الموارد\s*البشري[ةه]|^hr$|human\s*(capital|resources)/i.test(s) ? 'الموارد البشرية' : s; };   // رأس المال البشري = الموارد البشرية
+const normDept = x => { if (x && x.dept) x.dept = deptN(x.dept); return x; };
 const today = () => new Date().toISOString().slice(0,10);
 const xd = v => { const d = XLSX.SSF.parse_date_code(v); return d ? `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}` : ''; };
 const ymd = v => { if(!v) return ''; if (typeof v==='number') return new Date(v).toISOString().slice(0,10); if (v instanceof Date) return v.toISOString().slice(0,10); return String(v).slice(0,10); };
@@ -157,14 +160,14 @@ function renderLogin(msg){
 function subscribe(){
   const onErr = name => e => { D.err = 'ما عندك صلاحية على بيانات '+name+' ('+(e&&e.code||'خطأ')+'). تأكدي إن إيميلك مضاف في قواعد Firebase.'; render(); };
   const sub = (name, ref, key, map) => D.unsub.push(ref.onSnapshot(s => { D[key]=s.docs.map(d=>map?map(d):({id:d.id,...d.data()})); D.loaded[key]=true; softRender(); }, onErr(name)));
-  sub('طلبات الشراء', D.db.collection('pr'), 'prs');
-  sub('أوامر الشراء', D.db.collection('po'), 'pos');
+  sub('طلبات الشراء', D.db.collection('pr'), 'prs', d=>normDept({id:d.id,...d.data()}));
+  sub('أوامر الشراء', D.db.collection('po'), 'pos', d=>normDept({id:d.id,...d.data()}));
   sub('العهد', D.db.collection('custody'), 'cus');
   sub('حركات العهدة', D.db.collection('custodyTx'), 'ctx');
   D.unsub.push(D.db.collection('docs').onSnapshot(s => { D.docs=s.docs.map(d=>({id:d.id,...d.data()})); softRender(); }, ()=>{}));
   D.unsub.push(D.db.collection('agreements').onSnapshot(s => { D.ags=s.docs.map(d=>({id:d.id,...d.data()})); D.agErr=''; D.loaded.ags=true; softRender(); },
     e => { D.agErr='سجل الاتفاقيات يحتاج تحديث قواعد Firebase ('+(e&&e.code||'خطأ')+')'; D.loaded.ags=true; softRender(); }));
-  D.unsub.push(D.db.doc('config/kpiHistory').onSnapshot(s => { D.hist = s.exists ? s.data() : null; softRender(); }, ()=>{}));
+  D.unsub.push(D.db.doc('config/kpiHistory').onSnapshot(s => { D.hist = s.exists ? s.data() : null; if (D.hist && Array.isArray(D.hist.rows)) D.hist.rows = D.hist.rows.map(r=>normDept({...r})); softRender(); }, ()=>{}));
   D.unsub.push(D.db.doc('config/budget2027').onSnapshot(s => { D.budget = s.exists ? s.data() : null; D.loaded.budget=true; softRender(); }, onErr('الميزانية')));
 }
 
@@ -720,7 +723,7 @@ async function importHistory(f){
     if (c.date<0||c.comp<0||c.defect<0||c.onTime<0) { toast('الملف ناقصه أعمدة المؤشرات'); return; }
     const out = [];
     for (const r of rows.slice(hi+1)) { const date = cellDate(r[c.date]); if (!date) continue;
-      out.push({date, dept:String(r[c.dept]||''), vendor:String(r[c.vendor]||''), desc:String(r[c.desc]||'').slice(0,120), exp:cellDate(r[c.exp]), act:cellDate(r[c.act]),
+      out.push({date, dept:deptN(r[c.dept]), vendor:String(r[c.vendor]||''), desc:String(r[c.desc]||'').slice(0,120), exp:cellDate(r[c.exp]), act:cellDate(r[c.act]),
         onTime:yesNo(r[c.onTime]), defect:yesNo(r[c.defect]), comp:yesNo(r[c.comp]), total:Number(r[c.total])||0}); }
     if (!out.length) { toast('ما لقيت طلبات في الملف'); return; }
     const cut = out.map(r=>r.date).sort().slice(-1)[0];

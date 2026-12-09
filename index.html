@@ -513,7 +513,9 @@ body.capturing{padding:0!important}
 /* ===== الثوابت (من النماذج الأصلية) ===== */
 const VAT_RATE = 0.15;
 const UNITS_PR = ['حبة','جهاز','علبة','وحدة','خدمة','أخرى'];
-const DEPTS_PO = ['الإدارة التنفيذية','رأس المال البشري','المالية','المشتريات','تقنية المعلومات','العمليات','الالتزام والمخاطر','التسويق','خدمة العملاء','الشؤون القانونية'];
+const deptN = d => { const s=String(d||'').trim(); return /رأس\s*المال\s*البشري|الموارد\s*البشري[ةه]|^hr$|human\s*(capital|resources)/i.test(s) ? 'الموارد البشرية' : s; };   // رأس المال البشري = الموارد البشرية
+const normDept = x => { if (x && x.dept) x.dept = deptN(x.dept); return x; };
+const DEPTS_PO = ['الإدارة التنفيذية','الموارد البشرية','المالية','المشتريات','تقنية المعلومات','العمليات','الالتزام والمخاطر','التسويق','خدمة العملاء','الشؤون القانونية'];
 const PAY_TERMS = ['فوري عند الاستلام','30 يوم','45 يوم','60 يوم','دفعة مقدمة 50%'];
 const DELIV_METHODS = ['توصيل للمقر','استلام من المورد','شحن دولي'];
 const PO_CATS = ['التشغيل اليومي','المرافق والاتصالات','التقنية والاشتراكات','بدلات وخدمات الموظفين','الرسوم الحكومية والمهنية','الضيافة الرسمية','الهوية والمطبوعات','الأصول والأجهزة (غير متكرر)','أخرى / خارج الميزانية','التواصل الداخلي'];
@@ -599,7 +601,7 @@ function subscribe(){
   let q = S.db.collection('pr');
   q = S.admin ? q : q.where('requesterId','==',S.uid);   // بدون orderBy عشان ما تختفي الطلبات اللي ما فيها createdAt
   unsubs.push(q.onSnapshot(snap=>{
-    const list = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0));
+    const list = snap.docs.map(d=>normDept({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0));
     const prevNew = S.prs.filter(p=>p.status==='new').length;
     S.prs = list; S.loaded.pr = true; S.err='';
     const nowNew = list.filter(p=>p.status==='new').length;
@@ -608,7 +610,7 @@ function subscribe(){
   }, onErr));
   // بدون orderBy: الأوامر المنقولة من Google Sheets ما فيها createdAt وكانت تختفي من القائمة
   if (S.admin) unsubs.push(S.db.collection('po').onSnapshot(snap=>{
-    S.pos = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0)); S.loaded.po = true; render(); openFromQuery();
+    S.pos = snap.docs.map(d=>normDept({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0)); S.loaded.po = true; render(); openFromQuery();
   }, onErr));
   if (typeof subscribeDocs === 'function') subscribeDocs();
   if (typeof subscribeP2 === 'function') subscribeP2();   // المرحلة الثانية: قائمة الموردين لتعبئة أمر الشراء
@@ -793,7 +795,7 @@ function bind(){
 async function submitPR(){
   const d = S.draft;
   document.querySelectorAll('.field.error').forEach(f=>f.classList.remove('error'));
-  const name=d.name.trim(), dept=d.dept.trim(), purpose=d.purpose.trim();
+  const name=d.name.trim(), dept=deptN(d.dept), purpose=d.purpose.trim();
   const items = d.items.filter(i=>i.name.trim()).map(i=>({name:i.name.trim(),qty:Number(i.qty)||1,unit:i.unit||'',note:(i.note||'').trim()}));
   let ok = true;
   if(!name){ $('#f-name').classList.add('error'); ok=false; }

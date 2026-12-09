@@ -116,6 +116,30 @@ service cloud.firestore {
         && request.resource.data.traineeId in get(/databases/$(database)/documents/tr_public/$(request.resource.data.token)).data.ids);
     }
 
+    // ===== مزايا الموظفين: الانضمام (Onboarding) =====
+    // الموظفون الجدد وإيميلاتهم: للفريق فقط
+    match /onb_hires/{id} {
+      allow read, write: if isTeam();
+    }
+    // اللي يقراه رابط الاستبيان: الاسم فقط، ويُقرأ بالرابط بدون سرد
+    match /onb_public/{token} {
+      allow get: if signedIn();
+      allow list, write: if isTeam();
+    }
+    // الردود: الموظف يرسل ردّه مرة وحدة من رابطه، والفريق يقرأ ويعدل
+    match /onb_responses/{id} {
+      allow read, update, delete: if isTeam();
+      allow create: if isTeam() || (signedIn()
+        && request.resource.data.keys().hasOnly(['hireId', 'name', 'answers', 'overall', 'comment', 'at', 'src', 'token'])
+        && request.resource.data.src == 'online'
+        && id == request.resource.data.hireId
+        && request.resource.data.answers is map
+        && request.resource.data.overall is int && request.resource.data.overall >= 1 && request.resource.data.overall <= 5
+        && request.resource.data.comment is string && request.resource.data.comment.size() <= 2000
+        && get(/databases/$(database)/documents/onb_public/$(request.resource.data.token)).data.open == true
+        && get(/databases/$(database)/documents/onb_public/$(request.resource.data.token)).data.hireId == id);
+    }
+
     // ===== مزايا الموظفين: طلبات الاستئذان وتصحيح البصمة =====
     // الموظف يقدّم، ويفتح طلبه برابطه (المعرّف طويل وعشوائي، وما فيه سرد). المدير يوقّع وهو بانتظاره، والرئيس التنفيذي يوقّع وهو بانتظاره. والباقي للفريق
     match /hr_requests/{id} {

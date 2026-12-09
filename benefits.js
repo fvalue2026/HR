@@ -147,7 +147,7 @@ PAGES['ben-training'] = {
         const bcc = s.tr.filter(t => !s.done.has(t.id) && t.email).map(t => t.email);
         if (!bcc.length) { toast('كل المتدربين اللي لهم إيميل سلّموا التقييم'); return; }
         const copied = C.mail({ bcc, subject: `تقييم البرنامج التدريبي: ${p.title}`,
-          body: `السلام عليكم،\n\nنشكر لكم حضور برنامج «${p.title}». نأمل منكم تعبئة نموذج تقييم البرنامج من الرابط التالي، ولا يستغرق أكثر من دقيقتين:\n\n${C.links.evalForm(p.token)}\n\nشاكرين لكم وقتكم،\nرأس المال البشري` });
+          body: `السلام عليكم،\n\nنشكر لكم حضور برنامج «${p.title}». نأمل منكم تعبئة نموذج تقييم البرنامج من الرابط التالي، ولا يستغرق أكثر من دقيقتين:\n\n${C.links.evalForm(p.token)}\n\nشاكرين لكم وقتكم،\nالموارد البشرية` });
         toast(copied ? 'انفتح الإيميل، والإيميلات انسخت: الصقيها في خانة BCC' : `انفتح الإيميل لـ ${bcc.length} متدرب في BCC`);
       },
       toggle: async () => { const p = cur(); if (!p) return; const n = { ...p, status: p.status === 'closed' ? 'open' : 'closed', updatedAt: nowISO() };
@@ -378,7 +378,7 @@ function reqDlg(r) {
     };
     if ($('#hr_ok', m)) { $('#hr_ok', m).onclick = () => decide(true); $('#hr_no', m).onclick = () => decide(false); }
     if ($('#rq_m', m)) $('#rq_m', m).onclick = () => C.mail({ to: r.mgr.email, subject: `اعتماد طلب ${r.reqType} — ${r.emp.name}`,
-      body: `السلام عليكم ${r.mgr.name}،\n\nفيه طلب ${r.reqType} من ${r.emp.name} بانتظار توقيعكم. افتح الرابط وراجع الطلب ثم اعتمده أو ارفضه:\n\n${C.links.mgr(r.id)}\n\nرأس المال البشري` });
+      body: `السلام عليكم ${r.mgr.name}،\n\nفيه طلب ${r.reqType} من ${r.emp.name} بانتظار توقيعكم. افتح الرابط وراجع الطلب ثم اعتمده أو ارفضه:\n\n${C.links.mgr(r.id)}\n\nالموارد البشرية` });
     if ($('#rq_c', m)) $('#rq_c', m).onclick = () => sendCeo(r);
     if ($('#rq_rm', m)) $('#rq_rm', m).onclick = async () => { if (await confirmBox('حذف هذا الطلب نهائيًا؟', 'حذف') && await write(() => B.db.collection('hr_requests').doc(r.id).delete(), 'انحذف الطلب')) closeModal(); };
   });
@@ -390,7 +390,7 @@ function sendCeo(r) {
     '<button class="btn" id="ce_cp">نسخ الرابط</button><button class="btn pri" id="ce_go">فتح الإيميل</button>', m => {
       $('#ce_cp', m).onclick = async () => { if (await C.copy(C.links.ceo(r.id))) toast('انسخ الرابط'); };
       $('#ce_go', m).onclick = () => { const to = $('#ce_m', m).value.trim(); X.lsSet('vc-ben-ceo', to);
-        C.mail({ to, subject: `اعتماد استثناء: طلب ${r.reqType} — ${r.emp.name}`, body: `السلام عليكم،\n\nطلب ${r.reqType} من ${r.emp.name} يحتاج اعتمادكم كاستثناء، بعد اعتماد المدير المباشر والموارد البشرية:\n\n${C.links.ceo(r.id)}\n\nرأس المال البشري` }); };
+        C.mail({ to, subject: `اعتماد استثناء: طلب ${r.reqType} — ${r.emp.name}`, body: `السلام عليكم،\n\nطلب ${r.reqType} من ${r.emp.name} يحتاج اعتمادكم كاستثناء، بعد اعتماد المدير المباشر والموارد البشرية:\n\n${C.links.ceo(r.id)}\n\nالموارد البشرية` }); };
     });
 }
 

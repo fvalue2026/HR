@@ -19,7 +19,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="ben-common.js?v=1"></script>
+<script src="ben-common.js?v=2"></script>
 <script>
 {
   const C = window.BC, esc = C.esc, app = document.getElementById('app');
@@ -125,7 +125,7 @@
       <div class="card"><div class="card-h">الاعتمادات</div><div class="card-b"><div class="sgns">
         ${sg('توقيع الموظف', { name: r.emp.name, sig: r.empSig, at: r.createdAt })}
         ${sg('المدير المباشر', r.mgrSign, r.stage === 'manager' ? 'بانتظار التوقيع' : '')}
-        ${sg('رأس المال البشري', r.hrSign, r.stage === 'hr' ? 'بانتظار الاعتماد' : '')}
+        ${sg('الموارد البشرية', r.hrSign, r.stage === 'hr' ? 'بانتظار الاعتماد' : '')}
         ${sg('الرئيس التنفيذي (استثناءات)', r.ceoSign, r.stage === 'ceo' ? 'بانتظار التوقيع' : '')}</div></div></div>
       ${canSign ? `<form class="card noprint" id="sf" novalidate><div class="card-h">توقيع ${role}</div><div class="card-b"><div class="grid">
           <label class="f full"><span>الاسم <span class="req">*</span></span><input id="s_name" value="${esc(who === 'm' ? r.mgr.name : '')}"></label>
