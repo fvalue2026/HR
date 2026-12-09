@@ -14,7 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
-<script src="hr-app.js?v=9"></script>
+<script src="hr-app.js?v=10"></script>
 <script src="ben-common.js?v=1"></script>
 <script src="benefits.js?v=2"></script>
 <link rel="stylesheet" href="hr-system.css?v=4">
@@ -81,6 +81,8 @@
 .gauge .gt{color:var(--muted);font-size:12.5px}.gauge .gd{color:var(--muted);font-size:12.5px;line-height:1.7;min-height:40px}
 .kst{display:inline-block;padding:2px 11px;border-radius:99px;font-size:12px;font-weight:700}
 .kst.ok{background:var(--nat-bg);color:var(--good)}.kst.bad{background:color-mix(in srgb,var(--pink) 14%,transparent);color:var(--pink)}.kst.na{background:var(--soft);color:var(--muted)}
+.bn-strip b .num{font:inherit}.vd-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.vd-tools .inp{width:auto;min-width:170px}
+tr.vd-row{cursor:pointer}tr.vd-row:hover,tr.vd-row.on{background:var(--soft)}tr.vd-row:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}table.vd td{vertical-align:top}
 td.kc{text-align:center;font-weight:700}td.kc.ok{color:var(--good)}td.kc.bad{color:var(--pink)}td.kc.na{color:var(--muted);font-weight:400}
 </style>
 </head>
@@ -125,8 +127,8 @@ const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:new Dat
   loaded:{}, err:'', sel:null, edit:null, unsub:[], ags:[], agErr:'', agEdit:null, hist:null, km:new Date().toISOString().slice(0,7), ky:new Date().getFullYear() };
 
 (function init(){
-  window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi'].includes(h)){ D.tab=h; render(); } });
-  const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi'].includes(h)) D.tab=h;
+  window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi','vend'].includes(h)){ D.tab=h; render(); } });
+  const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi','vend'].includes(h)) D.tab=h;
   try { firebase.initializeApp(FIREBASE_CONFIG); D.db=firebase.firestore(); D.auth=firebase.auth(); }
   catch(e){ $('#app').innerHTML='<div class="login"><b>تعذّر الاتصال بقاعدة البيانات</b></div>'; return; }
   D.auth.onAuthStateChanged(u => {
@@ -210,9 +212,88 @@ function softRender(){
   render();
 }
 document.addEventListener('focusout', () => setTimeout(()=>{ if (D.pending) { const ae=document.activeElement; if(!(ae&&ae.closest&&(ae.closest('#txf')||ae.closest('#agf')||ae.closest('#layer')))) { D.pending=false; render(); } } }, 0));
+/* ===== أداء الموردين: من أوامر الموقع وسجل ملف المتابعة، حسب السنة المختارة ===== */
+const vKey = v => normV(String(v||'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي'));   // الأفق والافق مورد واحد
+const plA = (n,one,two,many) => n===1 ? one : n===2 ? two : (n>=3&&n<=10) ? N(n)+' '+many : N(n)+' '+one;
+const dayDiff = (a,b) => Math.round((Date.parse(ymd(b))-Date.parse(ymd(a)))/864e5);
+function vendStats(Y){
+  const m = new Map(), get = name => { const k=vKey(name); if(k.length<2) return null;
+    let e=m.get(k); if(!e){ e={k, names:new Map(), orders:[]}; m.set(k,e); }
+    const n=String(name).trim(); e.names.set(n,(e.names.get(n)||0)+1); return e; };
+  D.pos.filter(o=>o.status!=='cancelled' && live(o) && inP(o.date,Y)).forEach(o=>{ const e=get(o.vendorName); if(!e) return; const r=o.receipt;
+    e.orders.push({src:'site', id:o.id, no:o.no, date:ymd(o.date), total:Number(o.total)||0, dept:o.dept||'', exp:o.delivery?ymd(o.delivery):'', act:r?ymd(r.date):'',
+      rec:!!r, def:r?(!r.qtyOk||!r.specOk):null, onTime:(r&&o.delivery)?(!!r.qtyOk && ymd(r.date)<=ymd(o.delivery)):null, note:r?(r.note||''):'', status:o.status}); });
+  histRows().filter(r=>inP(r.date,Y)).forEach(r=>{ const e=get(r.vendor); if(!e) return;
+    e.orders.push({src:'file', no:'', date:ymd(r.date), total:Number(r.total)||0, dept:r.dept||'', exp:r.exp?ymd(r.exp):'', act:r.act?ymd(r.act):'', desc:r.desc||'',
+      rec:!!r.act || r.defect!=null || r.onTime!=null, def:r.defect==null?null:!!r.defect, onTime:r.onTime==null?null:!!r.onTime, note:''}); });
+  const t = today();
+  return [...m.values()].map(e=>{
+    const o=e.orders, rec=o.filter(x=>x.rec), dK=rec.filter(x=>x.def!=null), tK=rec.filter(x=>x.onTime!=null), lead=rec.filter(x=>x.act&&x.date).map(x=>dayDiff(x.date,x.act)).filter(x=>x>=0);
+    const name=[...e.names.entries()].sort((a,b)=>b[1]-a[1])[0][0];
+    const on=pctOf(tK.filter(x=>x.onTime).length,tK.length), def=pctOf(dK.filter(x=>x.def).length,dK.length);
+    const ag=D.ags.find(a=>{ const av=vKey(a.vendor); return av.length>=3 && (av.includes(e.k)||e.k.includes(av)) && (!a.endDate || ymd(a.endDate)<=ymd(a.signDate) || ymd(a.endDate)>=t); });
+    const late=o.filter(x=>x.src==='site' && x.status==='issued' && x.exp && x.exp<t);
+    let grade=null;
+    if (rec.length>=2 && (on!=null||def!=null)) { const okOn=on==null||on>=85, okDef=def==null||def<=5; grade = okOn&&okDef ? 'ok' : (!okOn&&!okDef) ? 'bad' : 'mid'; }
+    return {k:e.k, name, alias:[...e.names.keys()].filter(n=>n!==name), orders:o.sort((a,b)=>b.date.localeCompare(a.date)), n:o.length, total:o.reduce((a,x)=>a+x.total,0),
+      last:o.reduce((a,x)=>x.date>a?x.date:a,''), rec:rec.length, on, nOn:tK.length, def, nDef:dK.length, lead:lead.length?lead.reduce((a,b)=>a+b,0)/lead.length:null, ag, late, grade};
+  });
+}
+const GRADE = {ok:['ممتاز','good'], mid:['جيد','warn'], bad:['يحتاج متابعة','bad']};
+const pctTxt = v => v==null ? '—' : (Math.round(v*10)/10)+'%';
+function vVend(){
+  const Y=String(D.year), all=vendStats(Y), sort=D.vendSort||'total';
+  const S2={total:(a,b)=>b.total-a.total, n:(a,b)=>b.n-a.n, on:(a,b)=>(a.on??101)-(b.on??101), def:(a,b)=>(b.def??-1)-(a.def??-1), name:(a,b)=>a.name.localeCompare(b.name,'ar')};
+  const list=all.slice().sort(S2[sort]||S2.total);
+  const recAll=all.reduce((a,v)=>a+v.nOn,0), onAll=all.reduce((a,v)=>a+(v.on==null?0:v.on*v.nOn/100),0), dAll=all.reduce((a,v)=>a+v.nDef,0), defAll=all.reduce((a,v)=>a+(v.def==null?0:v.def*v.nDef/100),0);
+  const sel = D.vendSel && all.find(v=>v.k===D.vendSel);
+  const strip = `<div class="bn-strip">
+    <div><b class="num">${N(all.length)}</b><span>الموردين اللي تعاملنا معهم</span><small>${N(all.filter(v=>v.ag).length)} منهم عندهم اتفاقية توريد سارية</small></div>
+    <div><b class="num">${N(int(all.reduce((a,v)=>a+v.total,0)))}</b><span>مجموع التعامل، ريال</span><small>بدون الأوامر الملغاة · شامل الضريبة</small></div>
+    <div><b class="num">${N(pctTxt(pctOf(onAll,recAll)))}</b><span>التسليم في الموعد</span><small>من ${plA(recAll,'طلب مستلم','طلبين مستلمين','طلبات مستلمة')} لها موعد</small></div>
+    <div><b class="num">${N(pctTxt(pctOf(defAll,dAll)))}</b><span>نسبة العيوب</span><small>${(n=>n?plA(n,'مورد واحد','موردين','موردين')+' يحتاج'+(n>1?'ون':'')+' متابعة':'ما فيه مورد يحتاج متابعة')(all.filter(v=>v.grade==='bad').length)}</small></div></div>`;
+  const row = v => `<tr class="vd-row${sel&&sel.k===v.k?' on':''}" data-vend="${esc(v.k)}" data-n="${esc(vKey(v.name+' '+v.alias.join(' ')))}" tabindex="0">
+    <td><b>${esc(v.name)}</b>${v.alias.length?`<div class="note">يُكتب أيضًا: ${esc(v.alias.join('، '))}</div>`:''}</td>
+    <td class="n">${N(v.n)}</td><td class="n">${N(int(v.total))}</td><td class="n">${N(v.last||'—')}</td>
+    <td class="n">${N(pctTxt(v.on))}</td><td class="n">${N(pctTxt(v.def))}</td><td class="n">${v.lead==null?'—':N(Math.round(v.lead))+' يوم'}</td>
+    <td>${v.ag?'<span class="chip good">سارية</span>':'<span class="chip mut">—</span>'}</td>
+    <td>${v.grade?`<span class="chip ${GRADE[v.grade][1]}">${GRADE[v.grade][0]}</span>`:'<span class="note">أقل من طلبين مستلمين</span>'}${v.late.length?` <span class="chip bad">${N(v.late.length)} متأخر</span>`:''}</td></tr>`;
+  const det = sel ? `<div class="card pad" id="vd-det" style="margin-top:14px"><div class="tools"><div><h2 style="margin:0">${esc(sel.name)}</h2>
+      <p class="sub" style="margin:2px 0 0">${[sel.ag?`اتفاقية توريد سارية: ${esc(sel.ag.subject||'')} من ${N(ymd(sel.ag.signDate))}${sel.ag.endDate?' إلى '+N(ymd(sel.ag.endDate)):''}`:'ما عنده اتفاقية توريد سارية', `استلمنا ${N(sel.rec)} من ${N(sel.n)}`].join(' · ')}</p></div>
+      <span class="right"><button class="btn" id="vd-x">إغلاق</button></span></div>
+    <div class="tw"><table><tr><th>التاريخ</th><th>الأمر</th><th>الإدارة</th><th class="n">المبلغ</th><th>التسليم المطلوب</th><th>الاستلام</th><th>النتيجة</th></tr>
+    ${sel.orders.map(x=>{ const lateD = x.act&&x.exp ? dayDiff(x.exp,x.act) : null;
+      const res = !x.rec ? (x.src==='site'&&x.status==='issued'&&x.exp&&x.exp<today() ? `<span class="chip bad">متأخر ${N(dayDiff(x.exp,today()))} يوم</span>` : '<span class="chip mut">ما استلم</span>')
+        : [x.def?'<span class="chip bad">فيه عيب</span>':'', x.onTime===false?`<span class="chip warn">${lateD>0?'تأخر '+N(lateD)+' يوم':'الكمية ناقصة'}</span>`:'', x.onTime?'<span class="chip good">في الموعد</span>':'', x.onTime==null&&!x.def?'<span class="chip mut">بدون موعد</span>':''].filter(Boolean).join(' ');
+      return `<tr><td>${N(x.date)}</td><td>${x.src==='site'?`<b>${esc(x.no)}</b>`:`<span class="note">ملف المتابعة${x.desc?' · '+esc(x.desc.slice(0,50)):''}</span>`}</td><td>${esc(x.dept||'—')}</td><td class="n">${N(money(x.total))}</td>
+        <td>${N(x.exp||'—')}</td><td>${N(x.act||'—')}${x.note?`<div class="note">${esc(x.note)}</div>`:''}</td><td>${res}</td></tr>`; }).join('')}</table></div></div>` : '';
+  return strip + `<div class="card pad" style="margin-top:14px"><div class="tools"><div><h2 style="margin:0">الموردون · ${esc(Y)}</h2>
+      <p class="sub" style="margin:2px 0 0">ممتاز: التسليم في الموعد 85% أو أكثر والعيوب 5% أو أقل، ويحتاج متابعة: قصّر في الاثنين. يطلع التقييم بعد طلبين مستلمين على الأقل.</p></div>
+      <span class="right vd-tools"><input class="inp" id="vd-q" type="search" placeholder="بحث باسم المورد" style="min-width:180px">
+      <select class="inp" id="vd-sort" aria-label="الترتيب">${[['total','الأعلى تعاملًا'],['n','الأكثر أوامر'],['on','الأقل التزامًا بالموعد'],['def','الأكثر عيوبًا'],['name','الاسم']].map(([v,l])=>`<option value="${v}" ${sort===v?'selected':''}>${l}</option>`).join('')}</select></span></div>
+    ${list.length?`<div class="tw"><table class="vd"><tr><th>المورد</th><th class="n">الأوامر</th><th class="n">التعامل، ريال</th><th class="n">آخر أمر</th><th class="n">في الموعد</th><th class="n">العيوب</th><th class="n">مدة التوريد</th><th>اتفاقية</th><th>التقييم</th></tr>
+    ${list.map(row).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${esc(Y)}</div>`}</div>` + det;
+}
+/* متوسط مدة الدورة من المسار الزمني (بيانات الموقع فقط) */
+function cycleStats(Y){
+  const pr = D.prs.filter(p=>inP(p.date,Y) && p.createdAt);
+  const s1 = pr.filter(p=>p.decidedAt && ['approved','ordered'].includes(p.status)).map(p=>dayDiff(p.createdAt,p.decidedAt));
+  const pos = D.pos.filter(o=>o.status!=='cancelled' && live(o) && inP(o.date,Y));
+  const s2 = pos.map(o=>{ const p=o.prId&&D.prs.find(x=>x.id===o.prId); return p&&p.decidedAt&&o.createdAt ? dayDiff(p.decidedAt,o.createdAt) : null; }).filter(x=>x!=null&&x>=0);
+  const s3 = pos.filter(o=>o.receipt&&o.receipt.date).map(o=>dayDiff(o.date,o.receipt.date)).filter(x=>x>=0);
+  const s4 = pos.map(o=>{ const p=o.prId&&D.prs.find(x=>x.id===o.prId); return p&&p.createdAt&&o.receipt&&o.receipt.date ? dayDiff(p.createdAt,o.receipt.date) : null; }).filter(x=>x!=null&&x>=0);
+  const a = l => l.length ? l.reduce((x,y)=>x+y,0)/l.length : null;
+  return [['من الطلب للاعتماد',s1],['من الاعتماد لأمر الشراء',s2],['من الأمر للاستلام',s3],['الدورة كاملة: من الطلب للاستلام',s4]].map(([l,v])=>({l,avg:a(v),n:v.length,max:v.length?Math.max(...v):null}));
+}
+const dTxt = v => v==null ? '—' : v<0.5 ? 'نفس اليوم' : (Math.round(v*10)/10)+' يوم';
+function cycleCard(Y){
+  const c = cycleStats(Y);
+  return `<div class="card pad" style="margin-top:14px"><h2>متوسط مدة الدورة · ${esc(Y)}</h2><p class="sub">من المسار الزمني لطلبات الموقع، مو من مؤشراتك الأربعة. يوضح وين يتأخر الشغل.</p>
+    <div class="bn-strip" style="box-shadow:none;margin-top:8px">${c.map(x=>`<div><b class="num">${N(dTxt(x.avg))}</b><span>${esc(x.l)}</span><small>${x.n?`${plA(x.n,'طلب واحد','طلبين','طلبات')} · الأطول ${dTxt(x.max)}`:'ما فيه بيانات'}</small></div>`).join('')}</div></div>`;
+}
 /* ===== الربط مع نظام الموارد البشرية (hr-app.js): هو يرسم القائمة والصفحات، وهذه تعطيه صفحات المشتريات والعهدة والميزانية ===== */
 function render(){ if (window.HR) HR.render(); }
-window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), cust:()=>vCust(), bud:()=>vBud()}, bind:()=>bind(),
+window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), vend:()=>vVend(), cust:()=>vCust(), bud:()=>vBud()}, bind:()=>bind(),
   ready:()=>['prs','pos','cus','ctx','budget'].every(k=>D.loaded[k]) || !!D.err,
   custody:()=>{ const c=openCus(); return c?{name:c.name,balance:cusCalc(c).closing}:null; },
   logout:()=>D.auth.signOut(), poRows:y=>poRows(y),
@@ -462,7 +543,7 @@ function vKpi(){
   return `<div class="card pad" style="margin-bottom:14px;padding:14px 18px"><div class="tools"><div><b>السجل التاريخي</b>
     <p class="note" style="margin:2px 0 0">${D.hist?`${N(histRows().length)} طلب من «${esc(D.hist.file||'ملف المتابعة')}» حتى ${N(D.hist.cutoff)}، والموقع يُحسب بعده · آخر استيراد ${N(ymd(D.hist.importedAt))}`:'ما انستورد بعد. المؤشرات الحين من الموقع فقط.'}</p></div>
     ${D.owner?`<span class="right"><button class="btn" id="h-imp">${D.hist?'تحديث السجل من ملف المتابعة':'استيراد السجل التاريخي من ملف المتابعة'}</button><input type="file" id="h-file" accept=".xlsx" class="hidden"></span>`:''}</div></div>
-  <div class="grid k4">${cards}</div><div class="gap"></div>
+  <div class="grid k4">${cards}</div>${cycleCard(Y)}<div class="gap"></div>
   ${(missDel||noRec)?`<div class="warnbox" style="margin-bottom:14px">${noRec?`${N(noRec)} أمر مستلم بدون بيانات استلام، ما يدخل في المؤشر 2 و3. تقدرين تسجلينها من «تسجيل بيانات الاستلام» داخل الأمر في مكتب المشتريات. `:''}${missDel?`${N(missDel)} أمر بدون تاريخ استلام مطلوب، ما يدخل في مؤشر دقة التسليم.`:''}</div>`:''}
   <div class="card pad"><h2>تفصيل الأشهر · ${Y}</h2><p class="sub">نتيجة كل شهر لحاله، والعدادات فوق تجمع السنة كاملة. الأخضر محقق والوردي غير محقق. الاتفاقيات تراكمية من بداية السنة</p>
    <div class="tw"><table><tr><th>الشهر</th>${K_DEF.map(d=>`<th style="text-align:center">${esc(d.name)}</th>`).join('')}</tr>
@@ -551,6 +632,12 @@ function bind(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ location.hash=b.dataset.tab; });
   document.querySelectorAll('[data-yr]').forEach(b=>b.onclick=()=>{ D.year=D.ky=+b.dataset.yr; render(); });
   on('#menuB','onclick',()=>$('#side').classList.toggle('open'));
+  // أداء الموردين
+  document.querySelectorAll('[data-vend]').forEach(r=>{ const go=()=>{ D.vendSel = D.vendSel===r.dataset.vend ? '' : r.dataset.vend; render(); setTimeout(()=>{ const d=$('#vd-det'); if(d) d.scrollIntoView({behavior:'smooth',block:'start'}); },60); };
+    r.onclick=go; r.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }; });
+  on('#vd-x','onclick',()=>{ D.vendSel=''; render(); });
+  on('#vd-sort','onchange',e=>{ D.vendSort=e.target.value; render(); });
+  on('#vd-q','oninput',e=>{ const q=vKey(e.target.value); document.querySelectorAll('tr.vd-row').forEach(r=>{ r.hidden = !!q && !r.dataset.n.includes(q); }); });
   document.querySelectorAll('.f-cat').forEach(s=>s.onchange=async()=>{ const o=D.pos.find(x=>x.id===s.dataset.po); if(!o) return;
     try{ await D.db.doc('po/'+o.id).update({cat:s.value,log:[...(o.log||[]),{t:Date.now(),by:actor(),a:'صنّف الأمر: '+(s.value||'بدون')}]}); toast('انحفظ التصنيف'); }catch(e){ toast('تعذّر الحفظ ('+(e.code||'')+')'); } });
   document.querySelectorAll('[data-cus]').forEach(b=>b.onclick=()=>{ D.sel=b.dataset.cus; D.edit=null; render(); });
