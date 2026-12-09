@@ -461,7 +461,7 @@ const NAV = [
     { href: 'index.html#requests', l: 'مكتب المشتريات', i: 'cart' }] },
   { g: 'ben', l: 'مزايا الموظفين', items: [   // صفحاتها في benefits.js
     { k: 'ben-training', l: 'التدريب', i: 'target', d: 'البرامج ونتائج التقييم' },
-    { k: 'ben-onboarding', l: 'الانضمام', i: 'users', d: 'تجربة الموظفين الجدد ورضاهم' },
+    { k: 'ben-onboarding', l: 'Onboarding', i: 'users', d: 'تجربة الموظفين الجدد ورضاهم' },
     { k: 'ben-requests', l: 'طلبات الموظفين', i: 'doc', d: 'الاستئذان وتصحيح البصمة' }] },
   { g: 'fin', l: 'المالية', items: [
     { k: 'cust', l: 'العهدة', i: 'wallet', d: 'الرصيد والحركات' }] },
