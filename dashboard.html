@@ -14,7 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
-<script src="hr-app.js?v=10"></script>
+<script src="hr-app.js?v=11"></script>
 <script src="ben-common.js?v=1"></script>
 <script src="benefits.js?v=2"></script>
 <link rel="stylesheet" href="hr-system.css?v=4">
@@ -84,6 +84,9 @@
 .bn-strip b .num{font:inherit}.vd-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.vd-tools .inp{width:auto;min-width:170px}
 tr.vd-row{cursor:pointer}tr.vd-row:hover,tr.vd-row.on{background:var(--soft)}tr.vd-row:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}table.vd td{vertical-align:top}
 td.kc{text-align:center;font-weight:700}td.kc.ok{color:var(--good)}td.kc.bad{color:var(--pink)}td.kc.na{color:var(--muted);font-weight:400}
+.agx{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600;margin-inline-start:6px;white-space:nowrap}
+.agx.bad{background:#FDECEA;color:#B42318}.agx.warn{background:#FFF4DF;color:#9A5B00}.agx.old{background:rgba(109,103,132,.12);color:var(--muted,#6D6784)}
+tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91,0,.05)}
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=1">
 </head>
@@ -292,12 +295,129 @@ function cycleCard(Y){
   return `<div class="card pad" style="margin-top:14px"><h2>متوسط مدة الدورة · ${esc(Y)}</h2><p class="sub">من المسار الزمني لطلبات الموقع، مو من مؤشراتك الأربعة. يوضح وين يتأخر الشغل.</p>
     <div class="bn-strip" style="box-shadow:none;margin-top:8px">${c.map(x=>`<div><b class="num">${N(dTxt(x.avg))}</b><span>${esc(x.l)}</span><small>${x.n?`${plA(x.n,'طلب واحد','طلبين','طلبات')} · الأطول ${dTxt(x.max)}`:'ما فيه بيانات'}</small></div>`).join('')}</div></div>`;
 }
+/* ===== انتهاء اتفاقيات التوريد: تنبيه قبل 60 و30 يوم، والمنتهية آخر 30 يوم. الاتفاقية المجددة (نفس المورد بانتهاء أبعد) ما تنبه ===== */
+const dayW = n => n===1?'يوم':n===2?'يومين':(n>=3&&n<=10)?n+' أيام':n+' يوم';
+function agExpiry(a){
+  const s=ymd(a.signDate), e=ymd(a.endDate); if(!e || (s && e<=s)) return null;
+  const k=vKey(a.vendor); if(D.ags.some(b=>b!==a && vKey(b.vendor)===k && (ymd(b.endDate)>e || (!b.endDate && ymd(b.signDate)>=s)))) return null;
+  const d=dayDiff(today(),e);
+  if(d<-30) return {d,lv:'old',t:'منتهية'};
+  if(d<0) return {d,lv:'bad',t:`انتهت قبل ${dayW(-d)}`};
+  if(d===0) return {d,lv:'bad',t:'تنتهي اليوم'};
+  if(d<=30) return {d,lv:'bad',t:`تنتهي خلال ${dayW(d)}`};
+  if(d<=60) return {d,lv:'warn',t:`تنتهي خلال ${dayW(d)}`};
+  return {d,lv:'ok'};
+}
+const agSoon = () => D.ags.map(a=>({a,x:agExpiry(a)})).filter(r=>r.x && (r.x.lv==='bad'||r.x.lv==='warn')).sort((p,q)=>p.x.d-q.x.d);
+
+/* ===== التقارير الشهرية: المشتريات، والعهدة منفصل. صفحة تنفتح في تبويب جديد وتنطبع أو تنحفظ PDF ===== */
+const lateNewPRs = () => { const d0=t=>{ const x=new Date(t); x.setHours(0,0,0,0); return x.getTime(); };
+  return D.prs.filter(p=>{ if(p.status!=='new'||p.onHold) return false; const t=Math.max(p.createdAt||0,p.resumedAt||0)||Date.parse(ymd(p.date)); return t && Math.round((d0(Date.now())-d0(t))/864e5)>3; }); };
+const rM = n => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const rI = n => Math.round(Number(n||0)).toLocaleString('en-US');
+const rDays = v => v==null ? '—' : v<0.5 ? 'نفس اليوم' : (Math.round(v*10)/10)+' يوم';
+function repDoc(title, en, label, sections){
+  const logo = new URL('logo-po.png', location.href).href, made = new Date().toLocaleDateString('ar-SA-u-nu-latn-ca-gregory',{day:'numeric',month:'long',year:'numeric'});
+  const body = sections.filter(Boolean).map((x,i)=>`<section${x[3]?' class="long"':''}><h2><i>${i+1}</i>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}</h2><div class="sb">${x[2]}</div></section>`).join('');
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)} — ${esc(label)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#F7F6FA;color:#1B1530;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:13.5px;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{max-width:900px;margin:24px auto;background:#fff;border:1px solid #E7E3EF;border-radius:16px;box-shadow:0 14px 34px -14px rgba(40,20,90,.2);overflow:hidden}
+.rh{display:grid;grid-template-columns:150px 1fr 170px;gap:16px;align-items:center;padding:22px 26px;border-bottom:1px solid #E7E3EF}
+.rh img{max-width:150px;max-height:44px;object-fit:contain}.rh .c{text-align:center}.rh h1{margin:0;color:#442182;font-size:21px}.rh p{margin:2px 0 0;color:#6D6784;font-size:12px;direction:ltr}
+.meta{border:1.5px solid #442182;border-radius:10px;padding:7px 12px;text-align:center}.meta small{display:block;color:#6D6784;font-size:11.5px}.meta b{color:#442182;font-size:15px}
+section{margin:16px 22px;border:1px solid #E7E3EF;border-radius:12px;overflow:hidden;break-inside:avoid}
+section.long{break-inside:auto}section.long h2{break-after:avoid}tr{break-inside:avoid}
+section h2{margin:0;padding:9px 14px;background:#F6F3FC;border-bottom:1px solid #E7E3EF;color:#442182;font-size:14px;display:flex;align-items:center;gap:9px}
+section h2 i{font-style:normal;width:22px;height:22px;border-radius:50%;background:#442182;color:#fff;font-size:12px;display:inline-grid;place-items:center}
+section h2 small{margin-inline-start:auto;color:#6D6784;font-weight:500;font-size:11.5px}.sb{padding:12px 14px}
+.boxes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.box{border:1px solid #E7E3EF;border-radius:10px;padding:10px 12px}.box.hl{background:#442182;border-color:#442182;color:#fff}
+.box .l{font-size:12px;color:#6D6784}.box.hl .l,.box.hl .s{color:#E4DCF5}.box .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}.box .s{font-size:11.5px;color:#6D6784}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{background:#FAF9FC;color:#6D6784;font-weight:600;text-align:right;padding:7px 9px;border-bottom:1px solid #E7E3EF}
+td{padding:7px 9px;border-bottom:1px solid #F0EDF5;vertical-align:top}tr:last-child td{border-bottom:0}td.n,th.n{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sub td{background:#F6F3FC;font-weight:700;color:#442182}tr.tot td{border-top:1.5px solid #442182;font-weight:700}
+.bar{height:8px;background:#F0EDF5;border-radius:99px;overflow:hidden;min-width:90px}.bar i{display:block;height:100%;background:#5A35A8;border-radius:99px}
+.ok{color:#18794E;font-weight:700}.bad{color:#B42318;font-weight:700}.warn{color:#9A5B00;font-weight:700}.mut{color:#6D6784}
+.chip{display:inline-block;border-radius:99px;padding:0 9px;font-size:11.5px;font-weight:600;background:#ECE6F7;color:#442182}.chip.bad{background:#FDECEA;color:#B42318}.chip.warn{background:#FFF4DF;color:#9A5B00}.chip.ok{background:#E8F5EE;color:#18794E}
+.empty{color:#6D6784;padding:4px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}h3{margin:0 0 6px;font-size:13px;color:#3D3655}
+footer{display:flex;justify-content:space-between;padding:12px 26px;border-top:1px solid #E7E3EF;background:#FAF9FC;color:#6D6784;font-size:11.5px;margin-top:6px}
+.pb{text-align:center;margin:0 0 26px}.pb button{font:inherit;font-weight:600;background:#442182;color:#fff;border:0;border-radius:10px;padding:10px 22px;cursor:pointer}
+@media print{body{background:#fff}.sheet{margin:0;border:0;box-shadow:none;max-width:none}.pb{display:none}section{margin:12px 0}.rh,footer{padding-inline:4px}@page{size:A4;margin:12mm}}
+</style></head><body><div class="sheet">
+<header class="rh"><img src="${logo}" alt="قيمة المالية"><div class="c"><h1>${esc(title)}</h1><p>${esc(en)} · Value Capital</p></div><div class="meta"><small>الفترة</small><b>${esc(label)}</b></div></header>
+${body}
+<footer><span>${esc(title)} — قيمة المالية · أُعدّ ${esc(made)}</span><span dir="ltr">Value Capital · Internal Use Only</span></footer></div>
+<div class="pb"><button onclick="print()">طباعة أو حفظ PDF</button></div></body></html>`;
+}
+const rBox = (l,v,s='',hl=false) => `<div class="box${hl?' hl':''}"><div class="l">${esc(l)}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
+const rTab = (cols, rows, foot) => rows.length ? `<table><tr>${cols.map(c=>`<th${/^#/.test(c)?' class="n"':''}>${esc(c.replace(/^#/,''))}</th>`).join('')}</tr>${rows.join('')}${foot||''}</table>` : '<div class="empty">لا يوجد</div>';
+const rRow = (...c) => `<tr>${c.map(x=>Array.isArray(x)?`<td class="n">${x[0]}</td>`:`<td>${x}</td>`).join('')}</tr>`;
+
+function procReport(mm){
+  const y = mm.slice(0,4), label = monthLabel(mm), t = today();
+  const prM = D.prs.filter(p=>inP(p.date,mm)), cnt = k => prM.filter(p=>p.status===k).length;
+  const posM = D.pos.filter(o=>o.status!=='cancelled' && inP(o.date,mm)).sort((a,b)=>ymd(a.date).localeCompare(ymd(b.date)));
+  const rows = poRows(+y).filter(r=>inP(r.date,mm)), tot = rows.reduce((a,r)=>a+r.total,0), nFile = rows.filter(r=>r.src==='file').length;
+  const byDept = {}; rows.forEach(r=>{ byDept[r.dept]=(byDept[r.dept]||0)+r.total; });
+  const depts = Object.entries(byDept).sort((a,b)=>b[1]-a[1]), dmax = depts.length?depts[0][1]:1;
+  const cyc = cycleStats(mm), full = cyc[3];
+  const vs = vendStats(mm).sort((a,b)=>b.total-a.total).slice(0,5);
+  const kM = kpiCalc(mm), kY = kpiCalc(y), kv = k => [k.k1,k.k2,k.k3,k.k4];
+  const lateNew = lateNewPRs(), lateDel = D.pos.filter(o=>o.status==='issued' && o.delivery && ymd(o.delivery)<t);
+  const lateM = D.pos.filter(o=>o.status!=='cancelled' && o.receipt && inP(o.receipt.date,mm) && o.delivery && ymd(o.receipt.date)>ymd(o.delivery));
+  const sum = f => posM.reduce((a,o)=>a+f(o),0), com = sum(o=>Number(o.total)||0), inv = sum(o=>(o.inv||[]).reduce((a,x)=>a+(Number(x.amount)||0),0)), paid = sum(o=>(o.inv||[]).filter(x=>x.paid).reduce((a,x)=>a+(Number(x.amount)||0),0));
+  const soon = agSoon();
+  return repDoc('تقرير المشتريات الشهري','Monthly Procurement Report',label,[
+    ['الملخص', '', `<div class="boxes">${rBox('إجمالي المشتريات', rI(tot), `ريال · ${plW(rows.length,'طلب')}${nFile?` (${nFile} من ملف المتابعة)`:''}`, true)}
+      ${rBox('طلبات الشراء', prM.length, `جديد ${cnt('new')} · معتمد ${cnt('approved')} · صدر أمر ${cnt('ordered')} · مرفوض ${cnt('rejected')}`)}
+      ${rBox('أوامر الشراء الصادرة', posM.length, `بقيمة ${rI(com)} ريال`)}
+      ${rBox('متوسط الدورة كاملة', rDays(full.avg), full.n?`من الطلب للاستلام · ${plW(full.n,'طلب')}`:'لا توجد طلبات مكتملة')}</div>`],
+    ['المصروف حسب الإدارة', 'ملف المتابعة + أوامر الموقع، شامل الضريبة', rTab(['الإدارة','','#القيمة','#النسبة'], depts.map(([k,v])=>rRow(esc(k), `<div class="bar"><i style="width:${(v/dmax*100).toFixed(1)}%"></i></div>`, [rI(v)], [tot?(v/tot*100).toFixed(1)+'%':'—'])),
+      depts.length>1?`<tr class="tot"><td>الإجمالي</td><td></td><td class="n">${rI(tot)}</td><td class="n">100%</td></tr>`:'')],
+    ['أكثر الموردين تعاملًا', 'حسب القيمة', rTab(['المورد','#عدد الطلبات','#القيمة','#التسليم في الموعد','اتفاقية توريد'], vs.map(v=>rRow(esc(v.name), [v.n], [rI(v.total)], [v.on==null?'—':(Math.round(v.on*10)/10)+'%'], v.ag?'<span class="chip ok">سارية</span>':'—')))],
+    ['مؤشرات الأداء', 'نتيجة الشهر والتراكمي من بداية السنة', rTab(['المؤشر','المستهدف','#'+label,'#تراكمي '+y], K_DEF.map((d,i)=>{ const a=kv(kM)[i], b=kv(kY)[i];
+      return rRow(esc(d.name), esc(d.tgt.replace('المستهدف ','')), [`<span class="${kState(i,a)}">${esc(kFmt(i,a))}</span>`], [`<span class="${kState(i,b)}">${esc(kFmt(i,b))}</span>`]); }))],
+    ['مدة الدورة', 'متوسط الأيام لطلبات الموقع في الشهر', rTab(['المرحلة','#المتوسط','#الأطول','#عدد الطلبات'], cyc.map(c=>rRow(esc(c.l), [rDays(c.avg)], [c.max==null?'—':rDays(c.max)], [c.n])))],
+    ['المتأخر', 'الطلبات والأوامر المفتوحة حتى تاريخ إعداد التقرير، وتأخر التسليم خلال الشهر',
+      `<div class="two"><div><h3>طلبات بدون رد أكثر من 3 أيام</h3>${rTab(['الطلب','الإدارة','#من'], lateNew.map(p=>rRow(esc(p.no), esc(p.dept||''), [dayW(daysSince(p.createdAt||p.date))])))}</div>
+      <div><h3>أوامر تجاوزت موعد التسليم ولم تُستلم</h3>${rTab(['الأمر','المورد','#متأخر'], lateDel.map(o=>rRow(esc(o.no), esc(o.vendorName||''), [dayW(dayDiff(o.delivery,t))])))}</div></div>
+      <h3 style="margin-top:12px">تسليم متأخر خلال ${esc(label)}</h3>${rTab(['الأمر','المورد','الموعد','الاستلام','#التأخير'], lateM.map(o=>rRow(esc(o.no), esc(o.vendorName||''), ymd(o.delivery), ymd(o.receipt.date), [dayW(dayDiff(o.delivery,o.receipt.date))])))}`],
+    ['الفوترة والسداد', 'لأوامر الشهر', `<div class="boxes">${rBox('ملتزم به', rI(com), plW(posM.length,'أمر'))}${rBox('مفوتر', rI(inv), com?Math.round(inv/com*100)+'% من الملتزم':'')}${rBox('مدفوع', rI(paid), com?Math.round(paid/com*100)+'% من الملتزم':'')}${rBox('المتبقي للسداد', rI(Math.max(0,com-paid)))}</div>`],
+    soon.length ? ['اتفاقيات توريد تنتهي قريبًا', 'خلال 60 يوم أو انتهت ولم تُجدد', rTab(['المورد','الموضوع','تاريخ الانتهاء','الحالة'], soon.map(r=>rRow(esc(r.a.vendor), esc(r.a.subject||''), ymd(r.a.endDate), `<span class="chip ${r.x.lv}">${esc(r.x.t)}</span>`)))] : null,
+    ['أوامر الشراء الصادرة', label, rTab(['الأمر','التاريخ','المورد','الإدارة','التصنيف','#القيمة','الحالة'], posM.map(o=>rRow(`<b>${esc(o.no)}</b>`, ymd(o.date), esc(o.vendorName||''), esc(o.dept||''), esc(o.cat||'—'), [rM(o.total)], esc(PO_ST[o.status]||o.status))),
+      posM.length>1?`<tr class="tot"><td colspan="5">الإجمالي</td><td class="n">${rM(com)}</td><td></td></tr>`:''), true]
+  ]);
+}
+const PLW = {'طلب':['طلب واحد','طلبين','طلبات','طلب'], 'أمر':['أمر واحد','أمرين','أوامر','أمر'], 'فاتورة':['فاتورة واحدة','فاتورتين','فواتير','فاتورة']};
+const plW = (n,w) => { const f=PLW[w]; return n===1?f[0]:n===2?f[1]:(n>=3&&n<=10)?`${n} ${f[2]}`:`${n} ${f[3]}`; };
+
+function custReport(mm){
+  const label = monthLabel(mm), cName = id => (D.cus.find(c=>c.id===id)||{}).name||'';
+  const tx = D.ctx.filter(t=>inP(t.date,mm)).sort((a,b)=>ymd(a.date).localeCompare(ymd(b.date)) || (a.createdAt||0)-(b.createdAt||0));
+  const of = k => tx.filter(t=>t.type===k), s = l => l.reduce((a,t)=>a+(Number(t.amount)||0),0);
+  const ex = of('exp'), fi = of('fin'), rp = of('rep'), rc = of('rec'), sp = ex.concat(fi), spT = s(sp);
+  const multi = new Set(tx.map(t=>t.custodyId)).size > 1;
+  const cats = {}; sp.forEach(t=>{ const k=t.cat||'متنوعات'; (cats[k]=cats[k]||[]).push(t); });
+  const cl = Object.entries(cats).map(([k,l])=>({k,l,v:s(l),e:s(l.filter(t=>t.type==='exp')),f:s(l.filter(t=>t.type==='fin'))})).sort((a,b)=>b.v-a.v);
+  const c = openCus(), k = c && cusCalc(c);
+  return repDoc('تقرير العهدة الشهري','Monthly Petty Cash Report',label,[
+    ['الملخص', '', `<div class="boxes">${rBox('مصروفات العهدة', rM(s(ex)), `ريال · ${plW(ex.length,'فاتورة')}`, true)}${rBox('بنود على المالية', rM(s(fi)), 'تُسترد من المالية')}
+      ${rBox('التعويضات المستلمة', rM(s(rp)), rc.length?`ومسترد من المالية ${rM(s(rc))}`:'')}${k?rBox('رصيد '+c.name, rM(k.closing), `من سقف ${rI(k.ceiling)} · المطلوب تعويضه ${rM(k.need)}`):rBox('العهدة الحالية','—','لا توجد عهدة مفتوحة')}</div>`],
+    ['المصروف حسب التصنيف', 'مصروفات العهدة + البنود على المالية', rTab(['التصنيف','#عدد الفواتير','#من العهدة','#على المالية','#الإجمالي','#النسبة'], cl.map(r=>rRow(esc(r.k), [r.l.length], [rM(r.e)], [rM(r.f)], [`<b>${rM(r.v)}</b>`], [spT?(r.v/spT*100).toFixed(1)+'%':'—'])),
+      cl.length>1?`<tr class="tot"><td>الإجمالي</td><td class="n">${sp.length}</td><td class="n">${rM(s(ex))}</td><td class="n">${rM(s(fi))}</td><td class="n">${rM(spT)}</td><td class="n">100%</td></tr>`:'')],
+    ['الفواتير حسب التصنيف', 'كل تصنيف مع فواتيره', cl.length ? `<table><tr><th>التاريخ</th><th>الوصف</th><th>رقم الفاتورة</th><th>النوع</th>${multi?'<th>العهدة</th>':''}<th class="n">المبلغ</th></tr>
+      ${cl.map(r=>`<tr class="sub"><td colspan="${multi?5:4}">${esc(r.k)} · ${plW(r.l.length,'فاتورة')}</td><td class="n">${rM(r.v)}</td></tr>`+r.l.map(t=>rRow(ymd(t.date), esc(t.desc||''), esc(t.invoice||'—'), t.type==='fin'?'<span class="chip warn">على المالية</span>':'عهدة', ...(multi?[esc(cName(t.custodyId))]:[]), [rM(t.amount)])).join('')).join('')}
+      <tr class="tot"><td colspan="${multi?5:4}">الإجمالي</td><td class="n">${rM(spT)}</td></tr></table>` : '<div class="empty">لا توجد مصروفات في هذا الشهر</div>', true],
+    ['التعويضات والمسترد', '', rTab(['التاريخ','النوع','الوصف','#المبلغ'], rp.concat(rc).map(t=>rRow(ymd(t.date), esc(TYPES[t.type]), esc(t.desc||''), [rM(t.amount)])))]
+  ]);
+}
 /* ===== الربط مع نظام الموارد البشرية (hr-app.js): هو يرسم القائمة والصفحات، وهذه تعطيه صفحات المشتريات والعهدة والميزانية ===== */
 function render(){ if (window.HR) HR.render(); }
 window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), vend:()=>vVend(), cust:()=>vCust(), bud:()=>vBud()}, bind:()=>bind(),
   ready:()=>['prs','pos','cus','ctx','budget'].every(k=>D.loaded[k]) || !!D.err,
   custody:()=>{ const c=openCus(); return c?{name:c.name,balance:cusCalc(c).closing}:null; },
-  logout:()=>D.auth.signOut(), poRows:y=>poRows(y),
+  logout:()=>D.auth.signOut(), poRows:y=>poRows(y), report:(kind,mm)=>kind==='cust'?custReport(mm):procReport(mm),
   kpi:m=>{ const k=kpiCalc(m); return {vals:[k.k1,k.k2,k.k3,k.k4], k}; }, get K_DEF(){ return K_DEF; }, kFmt:(i,v)=>kFmt(i,v), kState:(i,v)=>kState(i,v),
   cusCalc:c=>cusCalc(c), openCus:()=>openCus(), budgetTotals:()=>budgetTotals(), actuals:y=>actuals(y), BUD_CATS, PR_ST, PO_ST,
   alerts:()=>{ const out=[];
@@ -315,6 +435,11 @@ window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), ve
     const noInv=fresh.filter(o=>['received','closed'].includes(o.status) && !(o.inv||[]).length); if(noInv.length) out.push(['warn',`${noInv.length} أمر مستلم بدون فاتورة أو عرض سعر مسجّل للسداد`,'proc']);
     const seen={}, dup=new Set(); D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.inv||[]).forEach(x=>{ const k=(o.vendorName||'')+'|'+String(x.no||'').trim(); if(!String(x.no||'').trim()) return; if(seen[k]&&seen[k]!==o.no) dup.add(String(x.no).trim()); seen[k]=o.no; }));
     if(dup.size) out.push(['bad',`أرقام فواتير مكررة لنفس المورد: ${[...dup].slice(0,4).join('، ')}`,'proc']);
+    const soon=agSoon(), list=l=>l.slice(0,4).map(r=>`${r.a.vendor} (${ymd(r.a.endDate)})`).join('، ');
+    const exA=soon.filter(r=>r.x.d<0), a30=soon.filter(r=>r.x.d>=0&&r.x.lv==='bad'), a60=soon.filter(r=>r.x.lv==='warn');
+    if(exA.length) out.push(['bad',`${exA.length===1?'اتفاقية توريد انتهت':exA.length+' اتفاقيات توريد انتهت'} ولم تُجدد: ${list(exA)}`,'kpi']);
+    if(a30.length) out.push(['bad',`${a30.length===1?'اتفاقية توريد تنتهي':a30.length+' اتفاقيات توريد تنتهي'} خلال 30 يوم: ${list(a30)}`,'kpi']);
+    if(a60.length) out.push(['warn',`${a60.length===1?'اتفاقية توريد تنتهي':a60.length+' اتفاقيات توريد تنتهي'} خلال 60 يوم: ${list(a60)}`,'kpi']);
     return out; } };
 
 function vHome(){
@@ -575,9 +700,9 @@ function vKpi(){
      <div class="df" style="flex-direction:row;gap:8px"><button class="btn pri" id="a-save">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn" id="a-cancel">إلغاء</button>':''}</div>
    </div><div class="gap"></div>
    ${ags.length?`<div class="tw"><table><tr><th>المورد</th><th>الموضوع</th><th>تاريخ التوقيع</th><th>تاريخ الانتهاء</th><th>الملف</th><th></th></tr>
-   ${ags.map(a=>`<tr><td><b>${esc(a.vendor)}</b></td><td>${esc(a.subject||'')}</td><td>${N(ymd(a.signDate))}</td><td>${a.endDate?N(ymd(a.endDate)):'—'}</td>
+   ${ags.map(a=>{ const x=agExpiry(a), lv=x&&x.lv!=='ok'?x.lv:''; return `<tr class="${lv&&lv!=='old'?'ag-'+lv:''}"><td><b>${esc(a.vendor)}</b></td><td>${esc(a.subject||'')}</td><td>${N(ymd(a.signDate))}</td><td>${a.endDate?N(ymd(a.endDate)):'—'}${lv?`<span class="agx ${lv}">${esc(x.t)}</span>`:''}</td>
      <td>${/^https?:\/\//.test(a.link||'')?`<a href="${esc(a.link)}" target="_blank" rel="noopener">فتح</a>`:'—'}</td>
-     <td class="n"><button class="btn sm" data-agedit="${esc(a.id)}">تعديل</button> ${D.owner?`<button class="btn sm bad" data-agdel="${esc(a.id)}">حذف</button>`:''}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه اتفاقيات مسجلة بعد</div>'}`}
+     <td class="n"><button class="btn sm" data-agedit="${esc(a.id)}">تعديل</button> ${D.owner?`<button class="btn sm bad" data-agdel="${esc(a.id)}">حذف</button>`:''}</td></tr>`; }).join('')}</table></div>`:'<div class="empty">ما فيه اتفاقيات مسجلة بعد</div>'}`}
   </div>`;
 }
 const cellDate = v => v==null||v==='' ? '' : typeof v==='number' ? xd(v) : v instanceof Date ? v.toISOString().slice(0,10) : (/^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0,10) : '');
