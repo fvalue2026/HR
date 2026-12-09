@@ -494,6 +494,7 @@ body.capturing{padding:0!important}
 .ack{display:flex;gap:10px;align-items:flex-start;background:#EFEBFB;border-radius:12px;padding:12px 14px;margin:10px 0;font-weight:700;font-size:14px;cursor:pointer}.ack input{width:20px;height:20px;margin-top:2px}
 .row{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
 @media print{.dxbox,.dxv{display:none!important}}
+.p-hint{font-size:11.5px;color:#6D6784;margin-top:3px;line-height:1.5}.p-hint:empty{display:none}.p-hint .ph-bad{color:#B42318}.p-hint .ph-ok{color:#18794E}
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=2">
 </head>
@@ -1001,10 +1002,22 @@ function startPO(p){
   updateOverlay();
 }
 const opts = (list,sel,withBlank=true) => (withBlank?'<option value="">اختر...</option>':'')+list.map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('');
+/* سجل الأسعار داخل أمر الشراء: آخر سعر وأقل سعر للصنف من الأوامر السابقة، وتنبيه لو السعر أعلى بأكثر من 10% */
+const pKey = d => String(d||'').split(/\s[—–-]\s/)[0].toLowerCase().replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\([^)]*\)/g,'').replace(/[^\p{L}\p{N}]+/gu,'');
+function priceHint(it){
+  if (!S.admin) return '';
+  const k=pKey(it.desc); if (k.length<2) return '';
+  const cur=(S.poDraft&&S.poDraft.no)||'', b=[];
+  (S.pos||[]).filter(o=>o.status!=='cancelled' && o.no!==cur).forEach(o=>(o.items||[]).forEach(i=>{ const p=Number(i.price)||0; if(p && pKey(i.desc)===k) b.push({p, v:o.vendorName||'—', d:String(o.date||'').slice(0,10)}); }));
+  if (!b.length) return '';
+  b.sort((x,y)=>y.d.localeCompare(x.d)); const last=b[0], min=b.reduce((a,x)=>x.p<a.p?x:a,b[0]), p=Number(it.price)||0;
+  const warn = p && p>last.p*1.1 ? `<b class="ph-bad">أعلى بـ${Math.round((p-last.p)/last.p*100)}% من آخر سعر</b>` : p && p<min.p ? '<b class="ph-ok">أقل سعر لهالصنف</b>' : '';
+  return `آخر سعر ${money(last.p)} من ${esc(last.v)} (${fmtDate(last.d)})${b.length>1&&min!==last?` · الأقل ${money(min.p)} من ${esc(min.v)}`:''}${warn?' · '+warn:''}`;
+}
 function poItemRows(items){
   return items.map((it,i)=>{ const t=(Number(it.qty)||0)*(Number(it.price)||0); return `<tr data-i="${i}">
    <td class="rnum">${i+1}</td>
-   <td><input type="text" data-f="desc" placeholder="اسم الصنف أو وصفه" value="${esc(it.desc)}"></td>
+   <td><input type="text" data-f="desc" placeholder="اسم الصنف أو وصفه" value="${esc(it.desc)}"><div class="p-hint" id="ph-${i}">${priceHint(it)}</div></td>
    <td><input type="number" data-f="qty" min="0.01" step="0.01" value="${esc(it.qty)}"></td>
    <td><input type="text" data-f="unit" placeholder="حبة / جهاز / خدمة" value="${esc(it.unit)}"></td>
    <td><input type="number" data-f="price" min="0" step="0.01" placeholder="0.00" value="${esc(it.price)}"></td>
@@ -1072,7 +1085,8 @@ function bindPoForm(){
     const k=e.target.dataset.k; if (k) { d[k]=e.target.value; if(k==='discountPct') refreshPOTotals(); return; }
     if (e.target.dataset.sn!==undefined) { d.sigs[+e.target.dataset.sn].name=e.target.value; return; }
     if (e.target.dataset.sd!==undefined) { d.sigs[+e.target.dataset.sd].date=e.target.value; return; }
-    const tr=e.target.closest('tr[data-i]'); if(tr&&e.target.dataset.f){ const it=d.items[+tr.dataset.i]; it[e.target.dataset.f]=e.target.value; tr.querySelector('.td-total').textContent=money((Number(it.qty)||0)*(Number(it.price)||0)); refreshPOTotals(); }
+    const tr=e.target.closest('tr[data-i]'); if(tr&&e.target.dataset.f){ const it=d.items[+tr.dataset.i]; it[e.target.dataset.f]=e.target.value; tr.querySelector('.td-total').textContent=money((Number(it.qty)||0)*(Number(it.price)||0)); refreshPOTotals();
+      if (e.target.dataset.f==='desc'||e.target.dataset.f==='price') { const h=document.getElementById('ph-'+tr.dataset.i); if(h) h.innerHTML=priceHint(it); } }
   });
   box.addEventListener('change', e=>{ const k=e.target.dataset.k; if(k) d[k]=e.target.value; });
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.del; if(d.items.length===1) d.items[0]=blankPOItem(); else d.items.splice(i,1); reopen(); });
