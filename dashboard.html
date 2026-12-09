@@ -603,9 +603,9 @@ async function importHistory(f){
     let agAdded = 0; const sa = wb.Sheets['الاتفاقيات'];
     if (sa) { const ar = XLSX.utils.sheet_to_json(sa,{header:1,raw:true}), ai = ar.findIndex(r=>r.some(x=>String(x||'').trim()==='اسم المورد'));
       if (ai>=0) { const AH = ar[ai].map(x=>String(x||'').trim()), ac = n => AH.findIndex(h=>h.startsWith(n));
-        const have = new Set(D.ags.map(a=>(a.vendor||'').trim()+'|'+ymd(a.signDate)));
+        const have = new Set(D.ags.map(a=>vKey(a.vendor)+'|'+ymd(a.signDate)));   // نفس المورد ولو اختلفت الكتابة أو فيه وصف بين قوسين
         for (const r of ar.slice(ai+1)) { const vendor=String(r[ac('اسم المورد')]||'').trim(), signDate=cellDate(r[ac('تاريخ التوقيع')]); if(!vendor||!signDate) continue;
-          if (have.has(vendor+'|'+signDate)) continue;
+          const k = vKey(vendor)+'|'+signDate; if (have.has(k)) continue; have.add(k);
           try { await D.db.collection('agreements').add({vendor,subject:String(r[ac('النوع')]||''),signDate,endDate:cellDate(r[ac('تاريخ الانتهاء')]),link:'',note:String(r[ac('ملاحظات')]||''),imported:true,createdAt:Date.now(),createdBy:actor()}); agAdded++; have.add(vendor+'|'+signDate); }
           catch(e){ toast('الاتفاقيات تحتاج تحديث قواعد Firebase'); break; } } } }
     if (!confirm(`استيراد ${out.length} طلب من الملف حتى ${cut}؟ أي سجل تاريخي سابق ينستبدل، والموقع يُحسب بعد ${cut}.`)) return;
