@@ -2,65 +2,69 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // صاحبة النظام (إيميل المشتريات أو إيميل الموارد البشرية): لها كل شي، ومنه حذف حركات العهدة وإقفال العهدة
-    function isOwner() {
-      return request.auth != null
-        && request.auth.token.email in ['procurement@valuecapital.sa', 'hr@valuecapital.sa'];
-    }
-    // فريق القسم: يضيفون ويعدلون ويعتمدون. فاطمة ومرح وعفراء
-    function isTeam() {
-      return request.auth != null
-        && request.auth.token.email in ['procurement@valuecapital.sa', 'hr@valuecapital.sa', 'marah@valuecapital.sa', 'aalnafisah@valuecapital.sa'];
-    }
+    // ⚠️ نفس القوائم في access.js. أي تغيير هنا ينعاد هناك.
+    function em() { return request.auth != null && ('email' in request.auth.token) && request.auth.token.email is string ? request.auth.token.email.lower() : ''; }
+    // الفريق: يدخل ويشوف كل الأقسام
+    function isTeam() { return em() in ['falamri@valuecapital.sa', 'marah@valuecapital.sa', 'aalnafisah@valuecapital.sa']; }
+    // المالك: الإعدادات والاستيراد، وحذف حركات العهدة وإقفالها
+    function isOwner() { return em() in ['falamri@valuecapital.sa', 'marah@valuecapital.sa']; }
+    // التعديل حسب القسم
+    function canProc() { return em() in ['falamri@valuecapital.sa', 'marah@valuecapital.sa']; }      // المشتريات
+    function canCust() { return em() in ['falamri@valuecapital.sa', 'marah@valuecapital.sa']; }      // العهدة
+    function canIC()   { return em() in ['marah@valuecapital.sa', 'aalnafisah@valuecapital.sa']; }   // التواصل الداخلي
+    function canBen()  { return em() in ['marah@valuecapital.sa', 'falamri@valuecapital.sa']; }      // مزايا الموظفين
     function signedIn() { return request.auth != null; }
 
     // طلبات الشراء: أي موظف يقدّم طلبه، والفريق يعتمد ويدير
     match /pr/{id} {
       allow read:   if isTeam() || (signedIn() && resource.data.requesterId == request.auth.uid);
-      allow create: if isTeam() || (signedIn()
+      allow create: if canProc() || (signedIn()
                         && request.resource.data.requesterId == request.auth.uid
                         && request.resource.data.status == 'new');
-      allow update: if isTeam();
-      allow delete: if isTeam() || (signedIn()
+      allow update: if canProc();
+      allow delete: if canProc() || (signedIn()
                         && resource.data.requesterId == request.auth.uid
                         && resource.data.status == 'new');
     }
 
     // أوامر الشراء: بعد التوقيع لا تتغير الأصناف والإجمالي والتوقيع، ويبقى تغيير الحالة والتصنيف
     match /po/{id} {
-      allow read, create: if isTeam();
-      allow update: if isTeam() && (!('signedAt' in resource.data)
+      allow read: if isTeam();
+      allow create: if canProc();
+      allow update: if canProc() && (!('signedAt' in resource.data)
                         || (request.resource.data.items == resource.data.items
                             && request.resource.data.total == resource.data.total
                             && request.resource.data.sigs == resource.data.sigs
                             && request.resource.data.signedAt == resource.data.signedAt));
-      allow delete: if isTeam() && !('signedAt' in resource.data);
+      allow delete: if canProc() && !('signedAt' in resource.data);
     }
 
     // العهد: الفريق يضيف ويعدل، والإقفال والحذف لصاحبة النظام فقط
     match /custody/{id} {
-      allow read, create: if isTeam();
-      allow update: if isOwner()
-                    || (isTeam() && request.resource.data.status == resource.data.status
+      allow read: if isTeam();
+      allow create: if canCust();
+      allow update: if (isOwner() && canCust())
+                    || (canCust() && request.resource.data.status == resource.data.status
                                  && resource.data.status == 'open');
-      allow delete: if isOwner();
+      allow delete: if isOwner() && canCust();
     }
 
     // حركات العهدة: الفريق يضيف ويعدل ما دامت العهدة مفتوحة، والحذف لصاحبة النظام فقط
     match /custodyTx/{id} {
       allow read: if isTeam();
-      allow create: if isOwner() || (isTeam()
+      allow create: if (isOwner() && canCust()) || (canCust()
                     && get(/databases/$(database)/documents/custody/$(request.resource.data.custodyId)).data.status == 'open');
-      allow update: if isOwner() || (isTeam()
+      allow update: if (isOwner() && canCust()) || (canCust()
                     && get(/databases/$(database)/documents/custody/$(resource.data.custodyId)).data.status == 'open'
                     && request.resource.data.custodyId == resource.data.custodyId);
-      allow delete: if isOwner();
+      allow delete: if isOwner() && canCust();
     }
 
     // اتفاقيات التوريد (لمؤشر الأداء الرابع): الفريق يضيف ويعدل، والحذف لصاحبة النظام فقط
     match /agreements/{id} {
-      allow read, create, update: if isTeam();
-      allow delete: if isOwner();
+      allow read: if isTeam();
+      allow create, update: if canProc();
+      allow delete: if isOwner() && canProc();
     }
 
     // الإعدادات (ميزانية 2027): الفريق يقرأ، وصاحبة النظام تحدّث
@@ -71,15 +75,19 @@ service cloud.firestore {
 
     // نظام الموارد البشرية (التواصل الداخلي): الفريق يقرأ ويضيف ويعدل ويحذف
     match /{col}/{id} {
-      allow read, write: if isTeam() && col in ['ic_budgets','ic_lines','ic_events','ic_requests','ic_employees','ic_templates','ic_issues','ic_archive','pr_requests','vendors'];
+      allow read: if isTeam() && col in ['ic_budgets','ic_lines','ic_events','ic_requests','ic_employees','ic_templates','ic_issues','ic_archive','pr_requests','vendors'];
+      allow write: if (canIC() && col in ['ic_budgets','ic_lines','ic_events','ic_requests','ic_employees','ic_templates','ic_issues','ic_archive','pr_requests','vendors'])
+                   || (canProc() && col == 'vendors');   // الموردين مشتركين مع أوامر الشراء
     }
     // مستندات المشتريات (عروض الأسعار والفواتير والعقود): للفريق فقط، وتُقفل نهائيًا بعد توقيع المعتمد
     match /docs/{id} {
-      allow read, create: if isTeam();
-      allow update, delete: if isTeam() && resource.data.locked != true;
+      allow read: if isTeam();
+      allow create: if canProc();
+      allow update, delete: if canProc() && resource.data.locked != true;
       match /parts/{n} {
-        allow read, create: if isTeam();
-        allow delete: if isTeam() && get(/databases/$(database)/documents/docs/$(id)).data.locked != true;
+        allow read: if isTeam();
+        allow create: if canProc();
+        allow delete: if canProc() && get(/databases/$(database)/documents/docs/$(id)).data.locked != true;
       }
     }
 
@@ -90,22 +98,25 @@ service cloud.firestore {
     // إعدادات التواصل الداخلي: الفريق يقرأ، وصاحبة النظام تحدّث
     match /hrConfig/{id} {
       allow read: if isTeam();
-      allow write: if isOwner();
+      allow write: if isOwner() || canIC();
     }
     // ===== مزايا الموظفين: التدريب =====
     // البرامج ومتدربينها وإيميلاتهم: للفريق فقط
     match /tr_programs/{id} {
-      allow read, write: if isTeam();
+      allow read: if isTeam();
+      allow write: if canBen();
     }
     // نسخة البرنامج اللي يقراها رابط التقييم: العنوان وأسماء المتدربين بدون إيميلات، ويُقرأ بالرابط فقط (بدون سرد)
     match /tr_public/{token} {
       allow get: if signedIn();
-      allow list, write: if isTeam();
+      allow list: if isTeam();
+      allow write: if canBen();
     }
     // التقييمات: الموظف يرسل تقييمه مرة وحدة من الرابط ما دام البرنامج مفتوح واسمه في القائمة، والفريق يقرأ ويعدل
     match /tr_responses/{id} {
-      allow read, update, delete: if isTeam();
-      allow create: if isTeam() || (signedIn()
+      allow read: if isTeam();
+      allow update, delete: if canBen();
+      allow create: if canBen() || (signedIn()
         && request.resource.data.keys().hasOnly(['programId', 'traineeId', 'name', 'ratings', 'trainer', 'improve', 'other', 'sig', 'at', 'src', 'token'])
         && request.resource.data.src == 'online'
         && id == request.resource.data.programId + '__' + request.resource.data.traineeId
@@ -119,17 +130,20 @@ service cloud.firestore {
     // ===== مزايا الموظفين: الانضمام (Onboarding) =====
     // الموظفون الجدد وإيميلاتهم: للفريق فقط
     match /onb_hires/{id} {
-      allow read, write: if isTeam();
+      allow read: if isTeam();
+      allow write: if canBen();
     }
     // اللي يقراه رابط الاستبيان: الاسم فقط، ويُقرأ بالرابط بدون سرد
     match /onb_public/{token} {
       allow get: if signedIn();
-      allow list, write: if isTeam();
+      allow list: if isTeam();
+      allow write: if canBen();
     }
     // الردود: الموظف يرسل ردّه مرة وحدة من رابطه، والفريق يقرأ ويعدل
     match /onb_responses/{id} {
-      allow read, update, delete: if isTeam();
-      allow create: if isTeam() || (signedIn()
+      allow read: if isTeam();
+      allow update, delete: if canBen();
+      allow create: if canBen() || (signedIn()
         && request.resource.data.keys().hasOnly(['hireId', 'name', 'answers', 'overall', 'comment', 'at', 'src', 'token'])
         && request.resource.data.src == 'online'
         && id == request.resource.data.hireId
@@ -145,12 +159,12 @@ service cloud.firestore {
     match /hr_requests/{id} {
       allow list: if isTeam();
       allow get: if signedIn();
-      allow create: if isTeam() || (signedIn()
+      allow create: if canBen() || (signedIn()
         && id.size() >= 20
         && request.resource.data.stage == 'manager'
         && !('mgrSign' in request.resource.data) && !('hrSign' in request.resource.data) && !('ceoSign' in request.resource.data)
         && request.resource.data.empSig is string && request.resource.data.empSig.size() < 300000);
-      allow update: if isTeam()
+      allow update: if canBen()
         || (signedIn() && resource.data.stage == 'manager' && request.resource.data.stage in ['hr', 'rejected']
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mgrSign', 'stage', 'log', 'updatedAt']))
         || (signedIn() && resource.data.stage == 'ceo' && request.resource.data.stage in ['done', 'rejected']

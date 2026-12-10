@@ -14,7 +14,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
-<script src="hr-app.js?v=22"></script>
+<script src="access.js?v=1"></script>
+<script src="hr-app.js?v=23"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -89,7 +90,7 @@ td.kc{text-align:center;font-weight:700}td.kc.ok{color:var(--good)}td.kc.bad{col
 .agx.bad{background:#FDECEA;color:#B42318}.agx.warn{background:#FFF4DF;color:#9A5B00}.agx.old{background:rgba(109,103,132,.12);color:var(--muted,#6D6784)}
 tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91,0,.05)}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=2">
+<link rel="stylesheet" href="vc-theme.css?v=3">
 </head>
 <body>
 <div id="app"></div>
@@ -98,7 +99,7 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script>
 /* ===== الثوابت ===== */
-const OWNERS = ['procurement@valuecapital.sa', 'hr@valuecapital.sa'];
+const OWNERS = (window.VC_ACCESS||{owners:[]}).owners;   // من access.js
 const CATS = ['أغراض بوفيه','رسوم النظافة','بدل بنزين','قرطاسية','صيانة','حكومية عامة','غرفة التجارة','مدد','ضيافة مجلس الإدارة','أصول','بدل تنقل','متنوعات','التواصل الداخلي'];
 const CATS_EN = ['Cafeteria Exp.','Cleaning Charges','Fuel Allowance','Stationery','Repair & Maint.','Gov. Exp. General','Gov. Exp. Chamber','Gov. Exp. Mudad','Board Meeting','Capex','Messenger Exp.','Miscellaneous','Internal Communication'];
 const TYPES = {exp:'مصروف عهدة',fin:'مصروف على المالية',rep:'تعويض مستلم',rec:'مسترد من المالية'};
@@ -141,6 +142,7 @@ const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:new Dat
   D.auth.onAuthStateChanged(u => {
     D.unsub.forEach(f=>f()); D.unsub=[];
     if (!u || u.isAnonymous) { D.user=null; if (window.HR) HR.stop(); renderLogin(); return; }
+    if (window.VC_ACCESS && !VC_ACCESS.isTeam(u.email)) { D.user=null; if (window.HR) HR.stop(); D.auth.signOut(); renderLogin('هذا الحساب مو ضمن فريق القسم. لو تحتاجين دخول كلمي مالك النظام.'); return; }
     D.user=u; D.owner=OWNERS.includes((u.email||'').toLowerCase()); subscribe(); HR.start(D.db, u);
   });
 })();
