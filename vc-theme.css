@@ -26,8 +26,8 @@ body{background:var(--vc-bg)!important;color:var(--vc-ink);font-size:14.5px;-web
 /* ---------- القائمة الجانبية (نفس الشكل في الصفحتين) ---------- */
 .side,body.adm header{background:var(--vc-card)!important;border-right:0!important;border-left:1px solid var(--vc-line)!important}
 .brandbox,body.adm header .top{display:flex;align-items:center;gap:12px;padding:20px 18px 16px!important;border-bottom:1px solid var(--vc-line2)!important;background:transparent!important}
-.brandbox img,body.adm .brand-logo img{height:40px!important;width:auto;border-radius:10px;border:1px solid var(--vc-line);background:#fff;padding:3px}
-body.adm .brand-logo{background:transparent!important;box-shadow:none!important;padding:0!important;border:0!important}
+.brandbox img,.brand-logo img{height:40px!important;width:auto;display:block;object-fit:contain;border:0!important;border-radius:0!important;background:transparent!important;padding:0!important;box-shadow:none!important}
+.brand-logo{background:transparent!important;box-shadow:none!important;padding:0!important;border:0!important;border-radius:0!important}
 body.adm .brand{flex-direction:row!important;align-items:center!important;gap:12px!important}
 .brandbox b,body.adm .top h1{font-size:15.5px!important;font-weight:700!important;color:var(--vc-ink)!important;margin:0!important;line-height:1.3}
 .brandbox small,body.adm .top p{font-size:12px!important;color:var(--vc-muted)!important;margin:2px 0 0!important;opacity:1!important}
@@ -117,7 +117,7 @@ tr:hover td,tr.click:hover td{background:var(--vc-hover)!important}
 .step-num{background:var(--vc-brand)!important;box-shadow:none!important}
 .header-center h1{color:var(--vc-brand)!important}
 .header-meta{border:1.5px solid var(--vc-brand)!important;border-radius:10px!important;transform:none!important}
-.logo-wrap{box-shadow:none!important;border:1px solid var(--vc-line)!important;border-radius:10px!important}
+.logo-wrap{background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:0!important}
 
 /* ---------- عرض فقط: القسم اللي ما يعدّل فيه المستخدم (الحماية الفعلية في قواعد Firebase) ---------- */
 .vc-ro-bar{margin-bottom:14px}
@@ -303,12 +303,12 @@ body.vc-ro > #main::before{content:"عرض فقط: التعديل في المش�
 .vc-splash{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:var(--vc-bg);opacity:0;transition:opacity .25s ease}
 .vc-splash.on{opacity:1}
 .vc-splash.out{opacity:0;pointer-events:none}
-.vc-splash-card{display:flex;flex-direction:column;align-items:center;text-align:center;transform:translateY(8px);transition:transform .35s ease}
+.vc-splash-card{display:flex;flex-direction:column;align-items:center;text-align:center;background:transparent;border:0;box-shadow:none;transform:translateY(8px);transition:transform .35s ease}
 .vc-splash.on .vc-splash-card{transform:none}
 .vc-splash-mark{position:relative;width:132px;height:132px;display:grid;place-items:center;margin-bottom:16px}
 .vc-splash-ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--vc-brand-100);border-top-color:var(--vc-brand);animation:vcSplashRing .9s linear infinite}
 .vc-splash-v{position:relative;width:92px;height:54px;overflow:hidden;animation:vcSplashFlip .85s cubic-bezier(.2,.7,.25,1) both;transform-origin:center}
-.vc-splash-v img{position:absolute;top:-8px;left:-92px;width:184px;height:auto;max-width:none}
+.vc-splash-v img{position:absolute;top:-8px;left:-92px;width:184px;height:auto;max-width:none;background:transparent;border:0;box-shadow:none}
 .vc-splash-name{font-size:24px;font-weight:700;color:var(--vc-ink);line-height:1.3}
 .vc-splash-sub{font-size:12.5px;color:var(--vc-muted);margin-top:4px}
 .vc-splash-light .vc-splash-mark{width:104px;height:104px}
