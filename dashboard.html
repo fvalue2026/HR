@@ -15,10 +15,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=4"></script>
-<script src="hr-app.js?v=25"></script>
+<script src="hr-app.js?v=26"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
+<script src="deptcost.js?v=1"></script>
 <link rel="stylesheet" href="hr-system.css?v=4">
 <style>
 /* مكونات لوحة القسم بتصميم النظام */
@@ -91,6 +92,7 @@ td.kc{text-align:center;font-weight:700}td.kc.ok{color:var(--good)}td.kc.bad{col
 tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91,0,.05)}
 .lg-forgot{background:none;border:0;padding:4px;color:var(--brand,#442182);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .okbox{background:#E8F5EE;color:#18794E;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.6}
+.ic-link[hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=3">
 </head>
@@ -602,6 +604,9 @@ function vCust(){
      <div class="df"><label>التاريخ</label><input type="date" id="t-date" value="${esc(ymd(fv.date))}"></div>
      <div class="df"><label>النوع</label><select id="t-type">${Object.entries(TYPES).map(([kk,l])=>`<option value="${kk}" ${fv.type===kk?'selected':''}>${l}</option>`).join('')}</select></div>
      <div class="df"><label>التصنيف</label><select id="t-cat">${CATS.map(x=>`<option ${fv.cat===x?'selected':''}>${x}</option>`).join('')}</select></div>
+     <div class="df span3 ic-link" id="t-icrow" ${fv.cat===IC_CAT&&(fv.type==='exp'||fv.type==='fin')?'':'hidden'}><label>ربط بالتواصل الداخلي <span class="note">(اختياري: البند والفعالية، والمبلغ ينحسب في ميزانيتهم تلقائيًا)</span></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="t-icline" style="flex:1;min-width:200px"><option value="">البند: حسب تاريخ الحركة</option>${icLineOpts(fv.icLineId)}</select>
+      <select id="t-icev" style="flex:1;min-width:200px"><option value="">بدون فعالية</option>${icEventOpts(fv.icEventId)}</select></div></div>
      <div class="df span3"><label>الوصف</label><input id="t-desc" value="${esc(fv.desc)}" placeholder="مثال: العثيم، نعناع وزنجبيل"></div>
      <div class="df"><label>المبلغ</label><input id="t-amt" type="number" step="0.01" min="0" value="${esc(fv.amount)}"></div>
      <div class="df"><label>رقم الفاتورة (اختياري)</label><input id="t-inv" value="${esc(fv.invoice||'')}"></div>
@@ -610,7 +615,7 @@ function vCust(){
    <div class="card pad"><h2>الحركات</h2><p class="sub">${N(k.tx.length)} حركة${!isOpen?' · العهدة مقفلة، التعديل لصاحبة النظام فقط':''}</p>
     ${Object.keys(k.byCat).length?`<div class="cats" style="margin-bottom:12px">${Object.entries(k.byCat).sort((a,b)=>b[1]-a[1]).map(([x,v])=>`<span>${esc(x)}<b>${N(money(v))}</b></span>`).join('')}</div>`:''}
     ${k.tx.length?`<div class="tw"><table><tr><th>التاريخ</th><th>الوصف</th><th>النوع</th><th>التصنيف</th><th>الفاتورة</th><th class="n">المبلغ</th><th></th></tr>
-    ${k.tx.map(t=>`<tr><td>${N(ymd(t.date))}</td><td>${esc(t.desc)}</td><td>${TYPES[t.type]||esc(t.type)}</td><td>${t.type==='exp'||t.type==='fin'?esc(t.cat||''):'—'}</td><td>${esc(t.invoice||'')}</td>
+    ${k.tx.map(t=>`<tr><td>${N(ymd(t.date))}</td><td>${esc(t.desc)}</td><td>${TYPES[t.type]||esc(t.type)}</td><td>${t.type==='exp'||t.type==='fin'?esc(t.cat||''):'—'}${t.icLink&&t.cat===IC_CAT?' <span class="chip occ" title="تطلع في مصروفات التواصل الداخلي وتنحسب في ميزانيتهم">مربوطة</span>':''}</td><td>${esc(t.invoice||'')}</td>
       <td class="n">${N(money(t.amount))}</td><td class="n">${canEdit?`<button class="btn sm" data-edit="${esc(t.id)}">تعديل</button>`:''} ${D.owner?`<button class="btn sm bad" data-del="${esc(t.id)}">حذف</button>`:''}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه حركات بعد</div>'}
    </div></div></div>`;
 }
@@ -849,6 +854,8 @@ function bind(){
     try{ await D.db.doc('custodyTx/'+b.dataset.del).delete(); toast('انحذفت الحركة'); }catch(e){ toast('تعذّر الحذف ('+(e.code||'')+')'); } });
   on('#t-cancel','onclick',()=>{ D.edit=null; render(); });
   on('#t-save','onclick',saveTx);
+  const icRow=()=>{ const r=$('#t-icrow'); if(!r) return; const ty=$('#t-type').value; r.hidden = !($('#t-cat').value===IC_CAT && (ty==='exp'||ty==='fin')); };
+  on('#t-cat','onchange',icRow); on('#t-type','onchange',icRow);
   on('#a-save','onclick',saveAg);
   on('#h-imp','onclick',()=>$('#h-file').click());
   on('#h-file','onchange',e=>importHistory(e.target.files[0]));
@@ -863,6 +870,10 @@ async function saveTx(){
   if (!desc) { toast('اكتبي الوصف'); return; }
   if (!(amt>0)) { toast('اكتبي المبلغ'); return; }
   const doc = { custodyId:D.sel, date:$('#t-date').value||today(), type, cat:(type==='exp'||type==='fin')?$('#t-cat').value:'', desc, amount:Math.round(amt*100)/100, invoice:$('#t-inv').value.trim() };
+  /* ربط بالتواصل الداخلي: الحركة تطلع في مصروفاتهم وتنحسب في ميزانيتهم (مرة وحدة، من هنا بس) */
+  if (doc.cat===IC_CAT) { const ln=$('#t-icline')?$('#t-icline').value:'', L=icData()?icData().ic_lines.find(x=>x.id===ln):null;
+    Object.assign(doc, {icLink:true, icLineId:ln, icBudgetId:L?L.budgetId||'':'', icEventId:$('#t-icev')?$('#t-icev').value:''}); }
+  else if (D.edit && D.edit.id && (D.ctx.find(t=>t.id===D.edit.id)||{}).icLink) Object.assign(doc, {icLink:false, icLineId:'', icBudgetId:'', icEventId:''});
   try {
     if (D.edit && D.edit.id) { await D.db.doc('custodyTx/'+D.edit.id).update({...doc, editedAt:Date.now(), editedBy:actor()}); toast('انحفظ التعديل'); }
     else { await D.db.collection('custodyTx').add({...doc, createdAt:Date.now(), createdBy:actor()}); toast('انضافت الحركة'); }
@@ -870,6 +881,15 @@ async function saveTx(){
   } catch(e){ toast('تعذّر الحفظ ('+(e.code||'')+')'); }
 }
 
+/* بيانات التواصل الداخلي (من hr-app) لربط حركات العهدة */
+const IC_CAT = 'التواصل الداخلي';
+const icData = () => window.HRX && HRX.D ? HRX.D : null;
+function icLineOpts(sel){ const X=icData(); if(!X) return ''; const bName=id=>(X.ic_budgets.find(b=>b.id===id)||{}).label||(X.ic_budgets.find(b=>b.id===id)||{}).year||'';
+  return X.ic_lines.slice().sort((a,b)=>String(bName(b.budgetId)).localeCompare(String(bName(a.budgetId)))||String(a.name).localeCompare(String(b.name),'ar'))
+    .map(l=>`<option value="${esc(l.id)}" ${l.id===sel?'selected':''}>${esc(l.name||'')}${bName(l.budgetId)?' · '+esc(bName(l.budgetId)):''}</option>`).join(''); }
+function icEventOpts(sel){ const X=icData(); if(!X) return '';
+  return X.ic_events.filter(e=>e.status!=='cancelled').slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))
+    .map(e=>`<option value="${esc(e.id)}" ${e.id===sel?'selected':''}>${esc(e.name||'')}${e.date?' · '+esc(String(e.date).slice(0,10)):''}</option>`).join(''); }
 function cusDialog(c){
   const last = openCus();
   const v = c || {name:'عهدة '+MONTHS[new Date().getMonth()]+' '+new Date().getFullYear(), ceiling:7000, opening: last?Math.round(cusCalc(last).closing*100)/100:7000};

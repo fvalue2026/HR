@@ -1,0 +1,206 @@
+/* =====================================================================
+   مركز الموارد البشرية — التقارير ‹تكاليف الإدارات›
+   يعرض تقرير «Department Cost Report» (ملف Excel) بنفس تفاصيله: تكلفة كل إدارة حسب 7 تصنيفات و19 بند،
+   في ثلاث جداول: (أ) المرتبطة بالموظفين، (ب) المصروفات العامة، (ج) الإجمالي، مع دليل التصنيفات.
+   البيانات: config/deptCost (Firebase فقط، ما تنحفظ في المستودع لأنها فيها رواتب). الرفع للمالك.
+   ===================================================================== */
+(function () {
+'use strict';
+const X = window.HRX;
+if (!X) return;
+const { S, PAGES, $, $$, esc, head, ico, openModal, closeModal, toast, onAct } = X;
+
+/* تعريب الأسماء (والإنجليزي يبقى تحت كمرجع للملف) */
+const AR = {
+  'Executive Management': 'الإدارة التنفيذية', 'Investment Banking': 'المصرفية الاستثمارية', 'Assets': 'إدارة الأصول',
+  'Operations & IT': 'العمليات وتقنية المعلومات', 'HR & Administration': 'الموارد البشرية والإدارية', 'Business Development & CRM': 'تطوير الأعمال وعلاقات العملاء',
+  'Compliance & AML': 'الالتزام ومكافحة غسل الأموال', 'Finance': 'المالية', 'Custody': 'الحفظ',
+  'Compensation & Payroll': 'التعويضات والرواتب', 'Government Expenses': 'المصروفات الحكومية', 'Employee Benefits': 'مزايا الموظفين',
+  'Systems & Technology': 'الأنظمة والتقنية', 'Internal Communication': 'التواصل الداخلي', 'Electricity & Phone Bills': 'الكهرباء والاتصالات',
+  'Petty Cash & Miscellaneous': 'العهدة والمتنوعات', 'End of Service': 'مكافأة نهاية الخدمة', 'Salaries & Bonus': 'الرواتب والمكافآت',
+  'Business Travel': 'سفر العمل', 'HRDF Support': 'دعم صندوق الموارد البشرية (هدف)', 'GOSI': 'التأمينات الاجتماعية', 'Iqama': 'الإقامة',
+  'MOL Expenses': 'رسوم وزارة الموارد البشرية', 'Other Government Fees': 'رسوم حكومية أخرى', 'Medical Insurance': 'التأمين الطبي', 'Tickets': 'التذاكر',
+  'Exit Re-entry Visa': 'تأشيرة الخروج والعودة', 'Portfolio': 'المحفظة', 'Training': 'التدريب', 'Electricity': 'الكهرباء', 'Phone Bills': 'فواتير الاتصالات',
+  'Petty Cash': 'العهدة النثرية', 'Miscellaneous': 'متنوعات'
+};
+const ar = t => AR[String(t || '').trim()] || String(t || '');
+const CC = ['#442182', '#6A46B8', '#9277D6', '#B9A6EE', '#C8327A', '#7D7891', '#D2C8E6'];   // ألوان التصنيفات السبعة (من الهوية)
+const n0 = v => Number(v) || 0;
+const fm = v => { const x = Math.round(n0(v)); return (x < 0 ? '−' : '') + Math.abs(x).toLocaleString('en-US'); };
+const pc = (a, b) => b ? (Math.round(a / b * 1000) / 10).toFixed(1) + '%' : '—';
+const st = { data: null, loaded: false, busy: false, err: '', year: '', view: 'C', open: '' };
+
+async function load() {
+  if (st.busy) return; st.busy = true;
+  try { const d = await S.db.collection('config').doc('deptCost').get(); st.data = d.exists ? d.data() : null; st.err = ''; }
+  catch (e) { st.err = (e && e.code) || 'error'; }
+  st.loaded = true; st.busy = false; X.schedule();
+}
+
+/* ===== قراءة ملف Excel: يتعرف على الأقسام A وB، ورؤوس التصنيفات والبنود، والإدارات، والملاحظات، ودليل التصنيفات ===== */
+function parseWB(wb) {
+  const XL = window.XLSX, sh = wb.Sheets[wb.SheetNames[0]], rows = XL.utils.sheet_to_json(sh, { header: 1, raw: true, defval: null });
+  const txt = v => v == null ? '' : String(v).trim();
+  const title = txt((rows[0] || [])[0]), year = (title.match(/20\d\d/) || [String(new Date().getFullYear())])[0];
+  const sec = {}; let cats = null, items = null;
+  for (let r = 0; r < rows.length; r++) {
+    const m = txt((rows[r] || [])[0]).match(/^([AB])\.\s*(.*)/); if (!m) continue;
+    const h = rows[r + 1] || [], it = rows[r + 2] || [];
+    const totC = h.findIndex(v => /^total$/i.test(txt(v)));
+    const lastC = totC > 0 ? totC - 1 : it.length - 1;
+    if (!cats) {
+      cats = []; items = [];
+      let cur = null;
+      for (let c = 1; c <= lastC; c++) {
+        if (txt(h[c])) { cur = { name: txt(h[c]), items: [] }; cats.push(cur); }
+        if (txt(it[c]) && cur) { cur.items.push(items.length); items.push({ name: txt(it[c]), col: c }); }
+      }
+    }
+    const depts = {};
+    for (let k = r + 3; k < rows.length; k++) {
+      const name = txt((rows[k] || [])[0]); if (!name) continue; if (/^total$/i.test(name)) break;
+      depts[name] = items.map(i => n0((rows[k] || [])[i.col]));
+    }
+    sec[m[1]] = { label: m[2], depts };
+  }
+  if (!cats || !cats.length || !sec.A || !Object.keys(sec.A.depts).length) throw new Error('الملف ما فيه جدول التكاليف بالشكل المتوقع (A. وB. ورؤوس التصنيفات).');
+  const notes = []; let inN = false;
+  rows.forEach(r => { const t = txt((r || [])[0]); if (/^notes:?$/i.test(t)) inN = true; else if (inN && t) notes.push(t.replace(/^[•·\-]\s*/, '')); });
+  const guide = [], rules = []; const g = wb.SheetNames[1] && XL.utils.sheet_to_json(wb.Sheets[wb.SheetNames[1]], { header: 1, raw: true, defval: null });
+  if (g) { let cur = '', inR = false;
+    g.forEach(r => { const a = txt(r[0]), b = txt(r[1]), c = txt(r[2]), d = txt(r[3]);
+      if (/allocation rules/i.test(a)) { inR = true; return; }
+      if (inR) { if (a) rules.push(a.replace(/^[•·\-]\s*/, '')); return; }
+      if (a === '#' || !c) { if (b && !c && a !== '#') cur = b; return; }
+      if (b) cur = b; guide.push({ cat: cur, item: c, desc: d }); }); }
+  return { year, title, cats: cats.map(c => ({ name: c.name, items: c.items })), items: items.map(i => i.name),
+    A: sec.A.depts, B: (sec.B && sec.B.depts) || {}, labelA: sec.A.label, labelB: (sec.B && sec.B.label) || '', notes, guide, rules };
+}
+
+/* ===== الحساب: (أ)، (ب)، (ج = أ + ب) ===== */
+function calc(y, view) {
+  const depts = [...new Set([...Object.keys(y.A || {}), ...Object.keys(y.B || {})])];
+  const vec = d => { const a = (y.A || {})[d] || [], b = (y.B || {})[d] || []; return y.items.map((_, i) => view === 'A' ? n0(a[i]) : view === 'B' ? n0(b[i]) : n0(a[i]) + n0(b[i])); };
+  const rows = depts.map(d => { const v = vec(d), cat = y.cats.map(c => c.items.reduce((s, i) => s + v[i], 0)); return { d, v, cat, total: v.reduce((s, x) => s + x, 0) }; })
+    .sort((a, b) => b.total - a.total);
+  const total = rows.reduce((s, r) => s + r.total, 0);
+  const catTot = y.cats.map((_, k) => rows.reduce((s, r) => s + r.cat[k], 0));
+  const itemTot = y.items.map((_, i) => rows.reduce((s, r) => s + r.v[i], 0));
+  return { rows, total, catTot, itemTot };
+}
+
+const VIEWS = [['C', 'الإجمالي (أ + ب)'], ['A', 'تكاليف الموظفين (أ)'], ['B', 'المصروفات العامة (ب)'], ['G', 'دليل التصنيفات']];
+const bar = (cat, max) => { const pos = cat.map(v => Math.max(0, v)), sum = pos.reduce((a, b) => a + b, 0);
+  return `<div class="dc-bar" style="width:${max ? Math.max(1, sum / max * 100).toFixed(2) : 0}%">${pos.map((v, k) => v ? `<i style="width:${(v / sum * 100).toFixed(3)}%;background:${CC[k % CC.length]}"></i>` : '').join('')}</div>`; };
+
+PAGES['dept-cost'] = {
+  html() {
+    if (!st.loaded) { load(); return head('تكاليف الإدارات', '') + '<div class="empty">جاري التحميل…</div>'; }
+    const years = st.data && st.data.years ? Object.keys(st.data.years).sort().reverse() : [];
+    if (!st.year || !years.includes(st.year)) st.year = years[0] || '';
+    const imp = S.isOwner ? `<button class="btn" data-act="imp">${ico('upload')}${years.length ? 'تحديث الملف' : 'رفع الملف'}</button>` : '';
+    const ysel = years.length > 1 ? `<select class="inp" id="dcY" aria-label="السنة">${years.map(y => `<option ${y === st.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : '';
+    if (st.err) return head('تكاليف الإدارات', '') + `<div class="banner warn">${ico('alert')}<span>تعذّر قراءة التقرير (${esc(st.err)}).</span></div>`;
+    if (!years.length) return head('تكاليف الإدارات', 'تكلفة كل إدارة حسب التصنيف، من تقرير Department Cost Report.', imp) +
+      `<section class="card pad"><div class="empty">${S.isOwner ? 'ارفعي ملف Excel «Department Cost Report» من زر «رفع الملف»، والتقرير يطلع هنا بنفس تفاصيله.' : 'ما انرفع التقرير بعد.'}</div></section>`;
+    const y = st.data.years[st.year], v = st.view;
+    const tabs = `<div class="seg" role="tablist" style="margin-bottom:14px">${VIEWS.map(([k, l]) => `<button role="tab" type="button" aria-selected="${k === v}" class="${k === v ? 'on' : ''}" data-act="view" data-id="${k}">${l}</button>`).join('')}</div>`;
+    const sub = `من ملف ${esc(y.file || 'Department Cost Report')}${y.importedAt ? ' · رُفع ' + esc(String(y.importedAt).slice(0, 10)) : ''} · المبالغ بالريال`;
+    const top = head('تكاليف الإدارات · ' + esc(st.year), sub, `${ysel}${imp}<button class="btn keep" data-act="print">${ico('file')}طباعة</button>`) + tabs;
+    if (v === 'G') return top + guideHtml(y);
+    const c = calc(y, v), cA = calc(y, 'A'), cB = calc(y, 'B'), max = Math.max(...c.rows.map(r => r.cat.reduce((a, b) => a + Math.max(0, b), 0)), 1);
+    const lead = c.rows[0];
+    const strip = `<div class="bn-strip">
+      <div><b class="num">${fm(c.total)}</b><span>${v === 'A' ? 'تكاليف الموظفين' : v === 'B' ? 'المصروفات العامة' : 'إجمالي تكلفة الإدارات'}</span><small>${c.rows.length} إدارات · ${y.items.length} بند</small></div>
+      ${v === 'C' ? `<div><b class="num">${fm(cA.total)}</b><span>مرتبطة بالموظفين (أ)</span><small>${pc(cA.total, c.total)} من الإجمالي</small></div>
+      <div><b class="num">${fm(cB.total)}</b><span>مصروفات عامة (ب)</span><small>${pc(cB.total, c.total)} من الإجمالي</small></div>` : ''}
+      <div><b class="num">${lead ? pc(lead.total, c.total) : '—'}</b><span>أعلى إدارة تكلفة</span><small>${lead ? esc(ar(lead.d)) + ' · ' + fm(lead.total) : ''}</small></div></div>`;
+    const legend = `<div class="dc-leg">${y.cats.map((k, i) => `<span><i style="background:${CC[i % CC.length]}"></i>${esc(ar(k.name))}</span>`).join('')}</div>`;
+    const detail = r => `<div class="dc-det"><table><tr><th>التصنيف</th><th>البند</th><th class="n">المبلغ</th><th class="n">من الإدارة</th></tr>
+      ${y.cats.map((k, i) => { const its = k.items.filter(j => r.v[j]); if (!its.length && !r.cat[i]) return '';
+        return its.map((j, x) => `<tr>${x === 0 ? `<td rowspan="${its.length}"><i class="dc-dot" style="background:${CC[i % CC.length]}"></i><b>${esc(ar(k.name))}</b><div class="hint">${fm(r.cat[i])} · ${pc(r.cat[i], r.total)}</div></td>` : ''}
+          <td>${esc(ar(y.items[j]))}<div class="hint" dir="ltr">${esc(y.items[j])}</div></td><td class="n">${fm(r.v[j])}</td><td class="n">${pc(r.v[j], r.total)}</td></tr>`).join(''); }).join('')}
+      <tr class="dc-tot"><td colspan="2">إجمالي ${esc(ar(r.d))}</td><td class="n">${fm(r.total)}</td><td class="n">100%</td></tr></table></div>`;
+    const depts = `<section class="card mt"><div class="card-h"><h3>الإدارات من الأعلى تكلفة</h3><small>اضغطي على الإدارة لتفاصيل بنودها</small></div><div class="pad">${legend}
+      ${c.rows.map(r => `<div class="dc-row ${st.open === r.d ? 'on' : ''}" data-act="dept" data-id="${esc(r.d)}" role="button" tabindex="0" aria-expanded="${st.open === r.d}">
+        <span class="dc-n"><b>${esc(ar(r.d))}</b><small dir="ltr">${esc(r.d)}</small></span>${bar(r.cat, max).replace('class="dc-bar"', 'class="dc-bar" aria-hidden="true"')}<span class="dc-v"><b class="num">${fm(r.total)}</b><small>${pc(r.total, c.total)}</small></span></div>
+        ${st.open === r.d ? detail(r) : ''}`).join('')}</div></section>`;
+    const cmax = Math.max(...c.catTot.map(x => Math.abs(x)), 1);
+    const cats = `<section class="card mt"><div class="card-h"><h3>حسب التصنيف</h3><small>لكل الإدارات</small></div><div class="pad">
+      ${y.cats.map((k, i) => `<details class="dc-cat"><summary><span class="dc-n"><i class="dc-dot" style="background:${CC[i % CC.length]}"></i><b>${esc(ar(k.name))}</b><small dir="ltr">${esc(k.name)}</small></span>
+          <span class="dc-bar" style="width:${(Math.max(0, c.catTot[i]) / cmax * 100).toFixed(2)}%"><i style="width:100%;background:${CC[i % CC.length]}"></i></span><span class="dc-v"><b class="num">${fm(c.catTot[i])}</b><small>${pc(c.catTot[i], c.total)}</small></span></summary>
+        <table class="dc-mini">${k.items.map(j => `<tr><td>${esc(ar(y.items[j]))}</td><td class="n">${fm(c.itemTot[j])}</td><td class="n">${pc(c.itemTot[j], c.total)}</td></tr>`).join('')}</table></details>`).join('')}</div></section>`;
+    const full = `<section class="card mt"><details class="dc-full"><summary class="card-h"><h3>الجدول الكامل ${v === 'A' ? '(أ)' : v === 'B' ? '(ب)' : '(ج = أ + ب)'}</h3><small>نفس أعمدة الملف</small></summary>
+      <div class="tw dc-tw"><table class="dc-tab"><thead><tr><th rowspan="2" class="dc-sticky">الإدارة</th>${y.cats.map((k, i) => `<th colspan="${k.items.length}" class="dc-g" style="border-top:3px solid ${CC[i % CC.length]}">${esc(ar(k.name))}</th>`).join('')}<th rowspan="2" class="n">الإجمالي</th><th rowspan="2" class="n">النسبة</th></tr>
+      <tr>${y.cats.map(k => k.items.map(j => `<th class="n dc-it" title="${esc(y.items[j])}">${esc(ar(y.items[j]))}</th>`).join('')).join('')}</tr></thead><tbody>
+      ${c.rows.map(r => `<tr><td class="dc-sticky"><b>${esc(ar(r.d))}</b></td>${y.cats.map(k => k.items.map(j => `<td class="n ${r.v[j] ? '' : 'dc-z'}">${r.v[j] ? fm(r.v[j]) : '–'}</td>`).join('')).join('')}<td class="n"><b>${fm(r.total)}</b></td><td class="n">${pc(r.total, c.total)}</td></tr>`).join('')}
+      <tr class="dc-tot"><td class="dc-sticky">الإجمالي</td>${y.cats.map(k => k.items.map(j => `<td class="n">${fm(c.itemTot[j])}</td>`).join('')).join('')}<td class="n">${fm(c.total)}</td><td class="n">100%</td></tr></tbody></table></div></details></section>`;
+    const notes = y.notes && y.notes.length ? `<section class="card mt pad"><h3 style="margin-top:0">ملاحظات التقرير</h3><ul class="dc-notes" dir="ltr">${y.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : '';
+    return top + strip + depts + cats + full + notes;
+  },
+  mount(root) {
+    onAct(root, {
+      view: id => { st.view = id; st.open = ''; X.render ? X.render() : location.reload(); },
+      dept: id => { st.open = st.open === id ? '' : id; X.render ? X.render() : null; },
+      imp: () => importDlg(),
+      print: () => { $$('details', root).forEach(d => { d.open = true; }); setTimeout(() => window.print(), 50); }
+    });
+    $$('.dc-row', root).forEach(r => r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.click(); } }));
+    const ys = $('#dcY', root); if (ys) ys.onchange = () => { st.year = ys.value; X.render(); };
+  }
+};
+
+function guideHtml(y) {
+  return `<section class="card"><div class="card-h"><h3>دليل التصنيفات</h3><small>وش يدخل تحت كل بند</small></div>
+    <div class="tw"><table><tr><th>التصنيف</th><th>البند</th><th>وش يدخل هنا</th></tr>
+    ${(y.guide || []).map(g => `<tr><td><b>${esc(ar(g.cat))}</b><div class="hint" dir="ltr">${esc(g.cat)}</div></td><td>${esc(ar(g.item))}<div class="hint" dir="ltr">${esc(g.item)}</div></td><td dir="ltr" style="text-align:left">${esc(g.desc)}</td></tr>`).join('')}</table></div></section>
+    ${(y.rules || []).length ? `<section class="card mt pad"><h3 style="margin-top:0">قواعد التوزيع</h3><ul class="dc-notes" dir="ltr">${y.rules.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}`;
+}
+
+/* ===== الرفع: يقرأ الملف ويعرض ملخص قبل الحفظ ===== */
+function importDlg() {
+  openModal('رفع تقرير تكاليف الإدارات', `<p style="margin-top:0">اختاري ملف Excel «Department Cost Report». ينحفظ في Firebase، ولو رفعتي نفس السنة مرة ثانية يتحدّث التقرير.</p>
+    <input class="inp" type="file" id="dcF" accept=".xlsx,.xls"><div id="dcS" class="hint" style="margin-top:10px"></div>`,
+    '<button class="btn" data-close>إلغاء</button><button class="btn pri" id="dcGo" disabled>حفظ التقرير</button>', m => {
+      let parsed = null;
+      $('#dcF', m).onchange = async e => {
+        const f = e.target.files[0]; parsed = null; $('#dcGo', m).disabled = true;
+        try {
+          if (!window.XLSX) throw new Error('مكتبة Excel ما تحملت. حدّثي الصفحة.');
+          const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); parsed = parseWB(wb); parsed.file = f.name;
+          const tA = Object.values(parsed.A).flat().reduce((a, b) => a + b, 0), tB = Object.values(parsed.B).flat().reduce((a, b) => a + b, 0);
+          $('#dcS', m).innerHTML = `<b>${esc(parsed.title)}</b><br>سنة ${esc(parsed.year)} · ${Object.keys(parsed.A).length} إدارات · ${parsed.cats.length} تصنيفات · ${parsed.items.length} بند<br>
+            الإجمالي: <b class="num">${fm(tA + tB)}</b> ريال (الموظفين ${fm(tA)} + العامة ${fm(tB)})${parsed.guide.length ? ` · دليل التصنيفات ${parsed.guide.length} بند` : ''}`;
+          $('#dcGo', m).disabled = false;
+        } catch (x) { $('#dcS', m).textContent = 'ما قدرت أقرأ الملف: ' + (x.message || x); }
+      };
+      $('#dcGo', m).onclick = async () => {
+        if (!parsed) return; $('#dcGo', m).disabled = true;
+        try {
+          const rec = { ...parsed, importedAt: new Date().toISOString(), importedBy: S.uid };
+          await S.db.collection('config').doc('deptCost').set({ years: { [parsed.year]: rec } }, { merge: true });
+          st.year = parsed.year; toast('انحفظ تقرير ' + parsed.year); closeModal(); st.loaded = false; load();
+        } catch (x) { toast('ما انحفظ: ' + ((x && x.code) || 'خطأ'), 'bad'); $('#dcGo', m).disabled = false; }
+      };
+    });
+}
+
+const css = document.createElement('style');
+css.textContent = `.dc-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 12px;font-size:12.5px;color:var(--muted)}.dc-leg span{display:inline-flex;align-items:center;gap:6px}.dc-leg i,.dc-dot{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}
+.dc-row,.dc-cat summary{display:grid;grid-template-columns:minmax(150px,230px) 1fr minmax(110px,auto);gap:14px;align-items:center;padding:9px 8px;border-radius:10px;cursor:pointer}
+.dc-row:hover,.dc-row.on,.dc-cat summary:hover{background:var(--soft,#F6F3FC)}.dc-row:focus-visible{outline:2px solid var(--brand,#442182);outline-offset:1px}
+.dc-n{display:flex;flex-direction:column;min-width:0}.dc-n small{color:var(--muted);font-size:11.5px}.dc-cat .dc-n{flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}
+.dc-bar{display:flex;height:14px;border-radius:5px;overflow:hidden;background:transparent;min-width:2px}.dc-bar i{display:block;height:100%}
+.dc-v{text-align:left;display:flex;flex-direction:column}.dc-v small{color:var(--muted);font-size:12px}
+.dc-det{margin:4px 8px 12px;border:1px solid var(--line);border-radius:12px;overflow:auto}.dc-det table,.dc-mini{width:100%;border-collapse:collapse;font-size:13px}
+.dc-det th,.dc-det td,.dc-mini td{padding:7px 10px;border-bottom:1px solid var(--line2,#F0EDF5);text-align:right;vertical-align:top}.dc-det th{background:var(--soft,#FAF9FC);color:var(--muted);font-weight:600}
+.dc-det .n,.dc-mini .n,.dc-tab .n{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}.dc-tot td{font-weight:700;border-top:1.5px solid var(--brand,#442182)}
+.dc-cat{border-bottom:1px solid var(--line2,#F0EDF5)}.dc-cat summary{list-style:none}.dc-cat summary::-webkit-details-marker{display:none}.dc-mini{margin:0 0 10px;padding-inline-start:30px}
+.dc-full>summary{cursor:pointer;list-style:none}.dc-tw{max-height:70vh}.dc-tab{border-collapse:separate;border-spacing:0;font-size:12.5px}.dc-tab th,.dc-tab td{padding:7px 9px;border-bottom:1px solid var(--line2,#F0EDF5);white-space:nowrap}
+.dc-tab thead th{position:sticky;top:0;background:var(--card,#fff);z-index:2}.dc-tab thead tr:nth-child(2) th{top:34px}.dc-g{text-align:center}.dc-it{font-weight:500;color:var(--muted);font-size:11.5px}
+.dc-sticky{position:sticky;right:0;background:var(--card,#fff);z-index:1;box-shadow:-1px 0 0 var(--line)}.dc-tab thead .dc-sticky{z-index:3}.dc-z{color:var(--muted)}
+.dc-notes{margin:0;padding-inline-start:18px;color:var(--muted);font-size:13.5px;line-height:1.8;text-align:left}
+@media(max-width:700px){.dc-row,.dc-cat summary{grid-template-columns:1fr auto}.dc-row .dc-bar,.dc-cat summary .dc-bar{grid-column:1/-1;order:3}}
+@media print{.dc-row{break-inside:avoid}.dc-tw{max-height:none;overflow:visible}}`;
+document.head.appendChild(css);
+})();

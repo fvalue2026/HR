@@ -217,6 +217,15 @@ function M() {
       entries.push({ src: 'po', id: o.id, title: `${o.no || ''} · ${o.vendorName || ''}`, amount: num(o.total), paid: o.status === 'received' || o.status === 'closed', date: d, year: b ? Number(b.year) : yOf(d),
         budgetId: b ? b.id : '', lineId: (ev && ev.lineId) || '', eventId: pr.eventId || '', procId: '', category: 'التواصل الداخلي' });
     }
+    /* حركات العهدة بتصنيف «التواصل الداخلي» المربوطة (icLink): تنحسب مرة وحدة من العهدة */
+    for (const t of (X.D.ctx || [])) {
+      if (t.cat !== 'التواصل الداخلي' || !t.icLink || !(t.type === 'exp' || t.type === 'fin')) continue;
+      const d = String(t.date || '').slice(0, 10); if (!d) continue;
+      const b = (t.icBudgetId && D.ic_budgets.find(x => x.id === t.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
+      const ev = t.icEventId ? D.ic_events.find(e => e.id === t.icEventId) : null;
+      entries.push({ src: 'cust', id: t.id, title: t.desc || 'مصروف عهدة', amount: num(t.amount), paid: true, date: d, year: b ? Number(b.year) : yOf(d),
+        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: t.icEventId || '', procId: '', category: 'التواصل الداخلي' });
+    }
   }
   memo.entries = entries; memo.refBy = refBy; memo.prById = prById;
   return memo;
@@ -464,6 +473,8 @@ const NAV = [
     { k: 'ben-requests', l: 'طلبات الموظفين', i: 'doc', d: 'الاستئذان وتصحيح البصمة' }] },
   { g: 'fin', l: 'المالية', items: [
     { k: 'cust', l: 'العهدة', i: 'wallet', d: 'الرصيد والحركات' }] },
+  { g: 'rep', l: 'التقارير', items: [   // صفحاتها في deptcost.js
+    { k: 'dept-cost', l: 'تكاليف الإدارات', i: 'chart', d: 'تكلفة كل إدارة حسب التصنيف' }] },
   { g: 'sys', l: 'النظام', items: [
     { k: 'sys-users', l: 'المستخدمون والصلاحيات', i: 'shield' },
     { k: 'sys-config', l: 'الإعدادات', i: 'gear' },
@@ -482,7 +493,7 @@ const ALIAS = {
 const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] && !ACC.isHidden(areaOfRoute(r)) && !(ACC.isPageHidden && ACC.isPageHidden(r)) && !(ACC.canSeePage && !ACC.canSeePage(S.uid, r)) ? r : 'home'; };
 /* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
 const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r] || r.includes('~')) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
-const NOYEAR = new Set(['cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
+const NOYEAR = new Set(['dept-cost', 'cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
 
 function shell() {
   $('#app').innerHTML = `<div class="app">
@@ -519,7 +530,7 @@ function renderNav() {
     if (!n.items) return a(n);
     if (n.g === 'sys' && !S.isOwner) return '';
     if (ACC.isHidden(AREA_OF_GROUP[n.g])) return '';
-    const open = S.open[n.g] || n.items.some(i => i.k === r);
+    const open = (S.open[n.g] ?? n.g !== 'sys') || n.items.some(i => i.k === r);
     return `<button class="grp" data-grp="${n.g}" aria-expanded="${open}">${esc(n.l)}<span class="pm">${open ? '−' : '+'}</span></button>
       <div class="sub" ${open ? '' : 'hidden'}>${n.items.filter(i => !(i.k && ACC.isPageHidden && ACC.isPageHidden(i.k)) && !(i.k && ACC.canSeePage && !ACC.canSeePage(S.uid, i.k))).map(a).join('')}</div>`;
   }).join('');
@@ -783,7 +794,7 @@ function evDetail(id) {
   openModal(e.name, `<dl class="kv"><dt>التاريخ</dt><dd>${esc(dateAr(e.date))}${e.hijri ? ' · ' + esc(e.hijri) : ''}</dd><dt>النوع</dt><dd><span class="chip ${evKind(e)}">${esc(e.type || e.dept || '—')}</span> ${stChip(EV_ST, e.status, ['done'])}</dd>
       <dt>الفكرة</dt><dd>${esc(e.idea || '—')}</dd>${e.execution ? `<dt>المنفّذ</dt><dd>${esc(e.execution)}</dd>` : ''}<dt>التقديري</dt><dd class="num">${fmt(e.estCost)} ريال${e.planBudget ? ` · مقترح الخطة ${fmt(e.planBudget)}` : ''}</dd>
       <dt>التكلفة الفعلية</dt><dd><b class="num">${fmt(sum)} ريال</b> <span class="hint">من ${ent.length} طلب — كل طلب محتسب مرة واحدة</span></dd>${e.note ? `<dt>ملاحظات</dt><dd>${esc(e.note)}</dd>` : ''}</dl>
-      <h4 style="margin:16px 0 6px">الطلبات المرتبطة</h4>${table([{ h: 'النوع', v: x => x.src === 'ic' ? typeChip(spType(D.ic_requests.find(r => r.id === x.id))) : typeChip('po') }, { h: 'البيان', v: x => esc(x.title) }, { h: 'التاريخ', v: x => esc(x.date || '—'), nw: 1 }, { h: 'المبلغ', n: 1, v: x => fmt(x.amount) }], ent, { empty: 'لا توجد طلبات مرتبطة بعد' })}${hist}`,
+      <h4 style="margin:16px 0 6px">الطلبات المرتبطة</h4>${table([{ h: 'النوع', v: x => x.src === 'ic' ? typeChip(spType(D.ic_requests.find(r => r.id === x.id))) : x.src === 'cust' ? '<span class="chip mut">عهدة</span>' : typeChip('po') }, { h: 'البيان', v: x => esc(x.title) }, { h: 'التاريخ', v: x => esc(x.date || '—'), nw: 1 }, { h: 'المبلغ', n: 1, v: x => fmt(x.amount) }], ent, { empty: 'لا توجد طلبات مرتبطة بعد' })}${hist}`,
     `<span class="actions"><a class="btn pri" href="index.html?event=${encodeURIComponent(e.id)}&title=${encodeURIComponent(e.name)}#new">${ico('cart')}طلب شراء رسمي</a><button class="btn" id="dIC">${ico('wallet')}إضافة صرف لها</button></span><span class="actions"><button class="btn" data-close>إغلاق</button><button class="btn pri" id="dEd">تعديل</button></span>`,
     m => { $('#dEd', m).onclick = () => evForm(e);
       $('#dIC', m).onclick = () => icReqForm({ eventId: id, title: e.name, budgetId: e.budgetId || undefined, lineId: e.lineId || undefined }); });
@@ -908,7 +919,7 @@ function spendRows(y) {
     const p = e.src === 'pr' ? E.prById[e.id] : null;
     rows.push({ key: e.src + ':' + e.id, src: e.src, date: e.date, title: e.title, who: p ? p.vendor || '' : (String(e.title).split(' · ')[1] || ''), type: 'po', budgetId: e.budgetId, lineId: e.lineId, eventId: e.eventId,
       amount: e.amount, counted: true, st: e.paid ? 'paid' : 'approved', chip: p ? stChip(PR_ST, p.status) : e.paid ? '<span class="chip good">مستلم</span>' : '<span class="chip warn">التزام</span>',
-      inv: p ? p.invoiceNo || '' : '', link: `<span class="chip mut">${e.src === 'po' ? 'من مكتب المشتريات' : 'طلب شراء تواصل'}</span>` });
+      inv: p ? p.invoiceNo || '' : '', link: `<span class="chip mut">${e.src === 'po' ? 'من مكتب المشتريات' : e.src === 'cust' ? 'من العهدة' : 'طلب شراء تواصل'}</span>` });
   }
   /* طلبات شراء التواصل غير المحتسبة (مسودة أو بانتظار الاعتماد): تظهر للمتابعة وما تدخل في المجموع */
   for (const p of D.pr_requests) {
@@ -922,7 +933,7 @@ function spendRows(y) {
 const spLine = r => r.budgetId ? esc(lineName(r.lineId) || '— غير مربوط ببند') : '<span class="chip mut">خارج الميزانية</span>';
 const spCols = (withEv) => [{ h: 'التاريخ', v: r => esc(r.date || '—'), nw: 1 },
   { h: 'البيان والمستفيد', v: r => `<b>${esc(r.title)}</b>${r.who ? `<div class="hint">${esc(r.who)}</div>` : ''}${withEv && r.eventId ? ` <span class="chip occ">${esc(evName(r.eventId) || 'فعالية')}</span>` : ''} ${r.link}` },
-  { h: 'النوع', v: r => typeChip(r.type) }, { h: 'البند', v: spLine },
+  { h: 'النوع', v: r => r.src === 'cust' ? '<span class="chip mut">عهدة</span>' : typeChip(r.type) }, { h: 'البند', v: spLine },
   { h: 'المبلغ', n: 1, v: r => r.counted ? fmt(r.amount) : `<span class="hint" title="غير محتسب">${fmt(r.amount)}</span>` }, { h: 'الحالة', v: r => r.chip }, { h: 'الفاتورة', v: r => esc(r.inv) }];
 const spSum = rs => rs.filter(r => r.counted).reduce((a, r) => a + r.amount, 0);
 PAGES['ic-spend'] = {
@@ -955,10 +966,19 @@ PAGES['ic-spend'] = {
       pgTab: id => { setTab('ic-spend', id); render(); },
       new: () => icReqForm({}),
       newFor: id => { const e = D.ic_events.find(x => x.id === id) || {}; icReqForm({ eventId: id, title: e.name || '', ...(e.budgetId ? { budgetId: e.budgetId, lineId: e.lineId || '' } : {}) }); },
-      open: id => { const i = id.indexOf(':'), k = id.slice(0, i), x = id.slice(i + 1); if (k === 'ic') icReqForm(D.ic_requests.find(r => r.id === x)); else if (k === 'pr') prView(x); else if (k === 'po') poView(x); }
+      open: id => { const i = id.indexOf(':'), k = id.slice(0, i), x = id.slice(i + 1); if (k === 'ic') icReqForm(D.ic_requests.find(r => r.id === x)); else if (k === 'pr') prView(x); else if (k === 'po') poView(x); else if (k === 'cust') custView(x); }
     });
   }
 };
+/* عرض للقراءة فقط: حركة عهدة مربوطة بالتواصل الداخلي (تتعدل من صفحة العهدة) */
+function custView(id) {
+  const X = DASH(), t = X && (X.D.ctx || []).find(x => x.id === id); if (!t) return;
+  const c = (X.D.cus || []).find(x => x.id === t.custodyId) || {};
+  openModal(t.desc || 'مصروف عهدة', `<div class="banner info">${ico('link')}<span>مصروف من العهدة، مربوط بالتواصل الداخلي ومحتسب في الميزانية مرة واحدة. التعديل يكون من صفحة العهدة.</span></div>
+    <dl class="kv"><dt>التاريخ</dt><dd>${esc(dateAr(t.date))}</dd><dt>المبلغ</dt><dd class="num"><b>${fmt(num(t.amount))} ريال</b></dd><dt>العهدة</dt><dd>${esc(c.name || '—')}</dd>
+      <dt>الفاتورة</dt><dd>${esc(t.invoice || '—')}</dd><dt>الربط</dt><dd>${t.icEventId ? `<span class="chip occ">${esc(evName(t.icEventId))}</span> ` : ''}${t.icLineId ? `<span class="chip co">${esc(lineName(t.icLineId))}</span>` : '<span class="hint">البند حسب تاريخ الحركة</span>'}</dd></dl>`,
+    `<span class="actions"><a class="btn" href="#cust">${ico('wallet')}صفحة العهدة</a></span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`);
+}
 /* عرض للقراءة فقط: طلب شراء تواصل قديم */
 function prView(id) {
   const p = D.pr_requests.find(x => x.id === id); if (!p) return;
