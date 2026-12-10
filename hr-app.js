@@ -447,8 +447,7 @@ const NAV = [
     { k: 'ic-dashboard', l: 'لوحة القيادة', i: 'chart', d: 'الميزانية والاستهلاك' },
     { k: 'ic-spend', l: 'طلبات الصرف والفواتير', i: 'wallet', d: 'المصروف حسب البند' },
     { k: 'ic-events', l: 'الفعاليات والتقويم', i: 'cal', d: 'القائمة والتقويم السنوي' },
-    { k: 'ic-employees', l: 'الموظفون', i: 'users', d: 'الميلاد والانضمام' },
-    { k: 'ic-entitlements', l: 'الاستحقاقات', i: 'coin', d: 'ميلاد · سنة · 5 · 10' },
+    { k: 'ic-employees', l: 'الموظفون والاستحقاقات', i: 'users', d: 'الميلاد والانضمام والاستحقاقات' },
     { k: 'ic-plan', l: 'تخطيط الميزانية', i: 'list', d: 'البنود مقابل المستحقين' },
     { k: 'ic-request', l: 'طلب اعتماد الميزانية', i: 'doc', d: 'الخطاب كاملًا' },
     { k: 'ic-setup', l: 'الميزانيات والبنود', i: 'gear', d: 'إدارة الميزانيات' },
@@ -476,13 +475,14 @@ const allNav = NAV.flatMap(n => n.items ? n.items.filter(i => i.k).map(i => ({ .
 /* روابط قديمة لصفحات انحذفت أو اندمجت: تتحوّل للصفحة الجديدة بدل صفحة فاضية. [الصفحة, دالة تضبط التبويب] */
 const ALIAS = {
   'ic-calendar': ['ic-events', () => setTab('ic-events', 'cal')],
+  'ic-entitlements': ['ic-employees', () => setTab('ic-employees', 'ent')],
   'ic-messages': ['ic-employees'], 'ic-reports': ['ic-dashboard'], 'pr-requests': ['ic-spend'], 'pr-vendors': ['ic-spend']
 };
 /* رابط بتبويب محدد: #الصفحة~التبويب (مثل #ic-events~cal) */
 const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] ? r : 'home'; };
 /* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
 const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r] || r.includes('~')) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
-const NOYEAR = new Set(['cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import', 'ic-employees']);
+const NOYEAR = new Set(['cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
 
 function shell() {
   $('#app').innerHTML = `<div class="app">
@@ -631,7 +631,7 @@ PAGES.home = {
     const noQ = prs.filter(p => !['draft', 'rejected', 'cancelled'].includes(p.status) && prCost(p) > num(st.lvl2) && (p.quotes || []).length < num(st.minQuotes));
     if (noQ.length) alerts.push(['warn', `${noQ.length} طلبات شراء فوق ${fmt(st.lvl2)} ريال بعروض أسعار أقل من ${st.minQuotes}`, 'ic-spend']);
     const bdWeek = annivs(yOf(t)).filter(a => a.kind === 'birthday' && a.date >= t && daysBetween(t, a.date) <= 7);
-    if (bdWeek.length) alerts.push(['info', `${bdWeek.length} أعياد ميلاد خلال 7 أيام: ${bdWeek.map(a => firstName(a.emp.name)).join('، ')}`, 'ic-entitlements']);
+    if (bdWeek.length) alerts.push(['info', `${bdWeek.length} أعياد ميلاد خلال 7 أيام: ${bdWeek.map(a => firstName(a.emp.name)).join('، ')}`, 'ic-employees~ent']);
     const X = DASH(), offPR = new Set(X ? X.D.prs.map(p => p.eventId).filter(Boolean) : []);
     const noReq = D.ic_events.filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 && !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id));
     if (noReq.length) alerts.push(['warn', `${noReq.length} فعالية خلال أسبوعين بدون طلب شراء: ${noReq.slice(0, 3).map(e => e.name).join('، ')}`, 'ic-events']);
@@ -781,7 +781,7 @@ function empForm(rec) {
   const isNew = !rec.id;
   const v = isNew ? { id: newId('emp'), empNo: '', name: '', dept: '', title: '', email: '', joinDate: '', birthDate: '', status: 'active', note: '', ...rec } : rec;
   openForm({
-    title: isNew ? 'موظف جديد' : 'بيانات الموظف', value: v, readonly: !can('ic'),
+    title: isNew ? 'موظف جديد' : 'بيانات الموظف', value: v, readonly: !can('ic'), note: isNew ? '' : empEntNote(v),
     fields: [{ k: 'name', l: 'الاسم', req: 1, full: 1 }, { k: 'empNo', l: 'الرقم الوظيفي' }, { k: 'dept', l: 'الإدارة', t: 'list', o: () => [...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))] },
       { k: 'title', l: 'المسمى الوظيفي' }, { k: 'email', l: 'البريد' }, { k: 'joinDate', l: 'تاريخ الانضمام', t: 'date' }, { k: 'birthDate', l: 'تاريخ الميلاد', t: 'date' },
       { k: 'status', l: 'الحالة', t: 'select', o: [['active', 'على رأس العمل'], ['left', 'غادر']] }, { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
@@ -967,42 +967,55 @@ PAGES['ic-events'] = {
   }
 };
 
-PAGES['ic-employees'] = {
-  html() {
-    const pg = 'ic-employees', q = F(pg, 'q'), dp = F(pg, 'dp'), st = F(pg, 'st', 'active'), t = today();
-    const rows = D.ic_employees.filter(e => (!dp || e.dept === dp) && (!st || (e.status || 'active') === st) && match(q, e.name, e.empNo, e.dept, e.title)).sort((a, b) => num(a.empNo) - num(b.empNo));
-    const depts = [...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))].sort();
-    const nextBd = e => { const bd = e.birthDate ? e.birthDate.slice(5) : e.birthday; if (!bd) return ''; let d = `${yOf(t)}-${bd}`; if (d < t) d = `${yOf(t) + 1}-${bd}`; return daysBetween(t, d); };
-    return head('الموظفون', `${rows.length} موظف · الميلاد والانضمام ومناسبات الخدمة`, addBtn('ic', 'new', 'موظف')) +
-      `<div class="filters">${search(pg, 'بحث بالاسم أو الرقم')}${sel(pg, 'dp', depts.map(d => [d, d]), 'كل الإدارات')}${sel(pg, 'st', [['active', 'على رأس العمل'], ['left', 'غادر']], 'كل الحالات')}</div>
-      <section class="card">${table([{ h: '#', v: e => esc(e.empNo ?? ''), n: 1 }, { h: 'الاسم', v: e => `<b>${esc(e.name)}</b>${e.needsReview ? ' <span class="chip warn">للمراجعة</span>' : ''}<div class="hint">${esc(e.title || '')}</div>` },
-        { h: 'الإدارة', v: e => esc(e.dept || '—') }, { h: 'الانضمام', v: e => e.joinDate ? `${esc(e.joinDate)}<div class="hint">${Math.max(0, Math.floor(daysBetween(e.joinDate, t) / 365.25))} سنة خدمة</div>` : '—', nw: 1 },
-        { h: 'الميلاد', v: e => { const n = nextBd(e); return (e.birthDate || e.birthday) ? `${esc(e.birthDate || e.birthday)}${n !== '' ? `<div class="hint">${n === 0 ? 'اليوم' : `بعد ${n} يوم`}</div>` : ''}` : '<span class="chip warn">غير متوفر</span>'; }, nw: 1 },
-        { h: 'الحالة', v: e => e.status === 'left' ? '<span class="chip mut">غادر</span>' : '<span class="chip good">على رأس العمل</span>' }], rows, { empty: 'لا يوجد موظفون', click: e => e.id })}</section>`;
-  },
-  mount(root) { bindFilters(root, 'ic-employees'); onAct(root, { new: () => empForm({}), open: id => empForm(D.ic_employees.find(e => e.id === id)) }); }
-};
-
 const ENT_K = { birthday: 'أعياد الميلاد', y1: 'مكافأة الاستقرار (سنة)', y5: 'تكريم 5 سنوات', y10: 'تكريم 10 سنوات' };
 const ENT_LINE = { birthday: /ميلاد/, y1: /استقرار|سنة/, y5: /5 سنوات/, y10: /10 سنوات/ };
 function entPaid(a, y) {
   const n = String(a.emp.name || '').trim(), re = ENT_LINE[a.kind];
   return D.ic_requests.some(r => IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y && String(r.beneficiary || '').trim() === n && re.test(lineName(r.lineId) + ' ' + r.title));
 }
-PAGES['ic-entitlements'] = {
+/* استحقاقات الموظف لهذه السنة وحالة صرفها (تظهر عند فتح الموظف) */
+function empEntNote(e) {
+  const y = S.year, t = today(), list = annivs(y).filter(a => ENT_K[a.kind] && a.emp.id === e.id);
+  if (!list.length) return `استحقاقات ${y}: لا توجد استحقاقات لهذا الموظف هذه السنة.`;
+  return `<b>استحقاقات ${y}</b><ul style="margin:6px 0 0;padding-inline-start:18px">${list.map(a => `<li>${esc(ENT_K[a.kind])} · <span class="num">${esc(a.date)}</span> · <span class="num">${fmt(a.amount)}</span> ريال · ${entPaid(a, y) ? '<span class="chip good">تم الصرف</span>' : a.date < t ? '<span class="chip warn">لم يُسجّل صرف</span>' : '<span class="chip mut">قادم</span>'}</li>`).join('')}</ul>`;
+}
+function empListHtml() {
+    const pg = 'ic-employees', q = F(pg, 'q'), dp = F(pg, 'dp'), st = F(pg, 'st', 'active'), t = today();
+    const rows = D.ic_employees.filter(e => (!dp || e.dept === dp) && (!st || (e.status || 'active') === st) && match(q, e.name, e.empNo, e.dept, e.title)).sort((a, b) => num(a.empNo) - num(b.empNo));
+    const depts = [...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))].sort();
+    const nextBd = e => { const bd = e.birthDate ? e.birthDate.slice(5) : e.birthday; if (!bd) return ''; let d = `${yOf(t)}-${bd}`; if (d < t) d = `${yOf(t) + 1}-${bd}`; return daysBetween(t, d); };
+    return `<p class="hint" style="margin:0 0 10px">${rows.length} موظف · الميلاد والانضمام ومناسبات الخدمة. اضغطي الموظف لعرض بياناته واستحقاقاته.</p>
+      <div class="filters">${search(pg, 'بحث بالاسم أو الرقم')}${sel(pg, 'dp', depts.map(d => [d, d]), 'كل الإدارات')}${sel(pg, 'st', [['active', 'على رأس العمل'], ['left', 'غادر']], 'كل الحالات')}</div>
+      <section class="card">${table([{ h: '#', v: e => esc(e.empNo ?? ''), n: 1 }, { h: 'الاسم', v: e => `<b>${esc(e.name)}</b>${e.needsReview ? ' <span class="chip warn">للمراجعة</span>' : ''}<div class="hint">${esc(e.title || '')}</div>` },
+        { h: 'الإدارة', v: e => esc(e.dept || '—') }, { h: 'الانضمام', v: e => e.joinDate ? `${esc(e.joinDate)}<div class="hint">${Math.max(0, Math.floor(daysBetween(e.joinDate, t) / 365.25))} سنة خدمة</div>` : '—', nw: 1 },
+        { h: 'الميلاد', v: e => { const n = nextBd(e); return (e.birthDate || e.birthday) ? `${esc(e.birthDate || e.birthday)}${n !== '' ? `<div class="hint">${n === 0 ? 'اليوم' : `بعد ${n} يوم`}</div>` : ''}` : '<span class="chip warn">غير متوفر</span>'; }, nw: 1 },
+        { h: 'الحالة', v: e => e.status === 'left' ? '<span class="chip mut">غادر</span>' : '<span class="chip good">على رأس العمل</span>' }], rows, { empty: 'لا يوجد موظفون', click: e => e.id })}</section>`;
+}
+function entListHtml(k) {
+    const y = S.year, rows = annivs(y).filter(a => a.kind === k).sort((a, b) => a.date.localeCompare(b.date));
+    return `<p class="hint" style="margin:0 0 10px">${esc(ENT_K[k])} · محسوبة تلقائيًا من تاريخ الميلاد وتاريخ الانضمام ومبالغ الإعدادات.</p>
+      <section class="card">${table([{ h: 'التاريخ', v: a => esc(a.date), nw: 1 }, { h: 'الموظف', v: a => `<b>${esc(a.emp.name)}</b>` }, { h: 'الإدارة', v: a => esc(a.emp.dept || '') },
+        { h: 'المبلغ', n: 1, v: a => fmt(a.amount) }, { h: 'الصرف', v: a => entPaid(a, y) ? '<span class="chip good">تم الصرف</span>' : (a.date < today() ? '<span class="chip warn">لم يُسجّل صرف</span>' : '<span class="chip mut">قادم</span>') }],
+        rows, { empty: 'لا يوجد مستحقون', click: a => a.emp.id, total: ['الإجمالي', `${rows.length} موظف`, '', fmt(rows.reduce((s, a) => s + a.amount, 0)), ''] })}</section>`;
+}
+/* الموظفون والاستحقاقات: بطاقات الاستحقاقات أعلى الصفحة، وتبويبان «الموظفون» و«الاستحقاقات» */
+PAGES['ic-employees'] = {
   html() {
-    const y = S.year, pg = 'ic-ent', k = F(pg, 'k', 'birthday');
+    const y = S.year, tab = tabOf('ic-employees', 'emp') === 'ent' ? 'ent' : 'emp', k = F('ic-ent', 'k', 'birthday');
     const all = annivs(y).filter(a => ENT_K[a.kind]);
-    const rows = all.filter(a => a.kind === k).sort((a, b) => a.date.localeCompare(b.date));
     const sums = Object.keys(ENT_K).map(kk => { const r = all.filter(a => a.kind === kk); return [kk, r.length, r.reduce((s, a) => s + a.amount, 0)]; });
-    return head(`الاستحقاقات ${y}`, 'محسوبة تلقائيًا من تاريخ الميلاد وتاريخ الانضمام ومبالغ الإعدادات.', `<button class="btn" data-act="xl">${ico('download')}Excel</button>`) +
-      `<div class="grid g4">${sums.map(([kk, n, s]) => `<button class="card stat" style="text-align:start;cursor:pointer;${kk === k ? 'outline:2px solid var(--brand)' : ''}" data-act="k" data-id="${kk}"><div class="row1"><span class="ico">${ico(kk === 'birthday' ? 'gift' : 'coin')}</span></div><div class="val">${n}<small>مستحق</small></div><div class="lbl">${ENT_K[kk]}</div><div class="delta num">${fmt(s)} ريال</div></button>`).join('')}</div>
-      <section class="card mt">${table([{ h: 'التاريخ', v: a => esc(a.date), nw: 1 }, { h: 'الموظف', v: a => `<b>${esc(a.emp.name)}</b>` }, { h: 'الإدارة', v: a => esc(a.emp.dept || '') },
-        { h: 'المبلغ', n: 1, v: a => fmt(a.amount) }, { h: 'الصرف', v: a => entPaid(a, y) ? '<span class="chip good">تم الصرف</span>' : (a.date < today() ? '<span class="chip warn">لم يُسجّل صرف</span>' : '<span class="chip mut">قادم</span>') } ], rows, { empty: 'لا يوجد مستحقون', total: ['الإجمالي', `${rows.length} موظف`, '', fmt(rows.reduce((s, a) => s + a.amount, 0)), ''] })}</section>`;
+    return head(`الموظفون والاستحقاقات ${y}`, 'سجل الموظفين، واستحقاقات السنة محسوبة من الميلاد والانضمام.', `<button class="btn" data-act="xl">${ico('download')}Excel</button>${addBtn('ic', 'new', 'موظف')}`) +
+      `<div class="grid g4" style="margin-bottom:16px">${sums.map(([kk, n, sm]) => `<button class="card stat" style="text-align:start;cursor:pointer;${tab === 'ent' && kk === k ? 'outline:2px solid var(--brand)' : ''}" data-act="k" data-id="${kk}" aria-pressed="${tab === 'ent' && kk === k}"><div class="row1"><span class="ico">${ico(kk === 'birthday' ? 'gift' : 'coin')}</span></div><div class="val">${n}<small>مستحق</small></div><div class="lbl">${ENT_K[kk]}</div><div class="delta num">${fmt(sm)} ريال</div></button>`).join('')}</div>` +
+      pageTabs('ic-employees', [['emp', 'الموظفون'], ['ent', 'الاستحقاقات']], tab) + (tab === 'ent' ? entListHtml(k) : empListHtml());
   },
   mount(root) {
-    onAct(root, { k: id => { setF('ic-ent', 'k', id); render(); },
-      xl: () => exportXlsx(`استحقاقات-${S.year}.xlsx`, Object.keys(ENT_K).map(kk => [ENT_K[kk], annivs(S.year).filter(a => a.kind === kk).map(a => ({ 'التاريخ': a.date, 'الموظف': a.emp.name, 'الإدارة': a.emp.dept || '', 'المبلغ': a.amount, 'الصرف': entPaid(a, S.year) ? 'تم' : '' }))])) });
+    bindFilters(root, 'ic-employees');
+    onAct(root, {
+      pgTab: id => { setTab('ic-employees', id); render(); },
+      k: id => { setF('ic-ent', 'k', id); setTab('ic-employees', 'ent'); render(); },
+      new: () => empForm({}), open: id => empForm(D.ic_employees.find(e => e.id === id)),
+      xl: () => exportXlsx(`استحقاقات-${S.year}.xlsx`, Object.keys(ENT_K).map(kk => [ENT_K[kk], annivs(S.year).filter(a => a.kind === kk).map(a => ({ 'التاريخ': a.date, 'الموظف': a.emp.name, 'الإدارة': a.emp.dept || '', 'المبلغ': a.amount, 'الصرف': entPaid(a, S.year) ? 'تم' : '' }))]))
+    });
   }
 };
 
