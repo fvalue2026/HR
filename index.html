@@ -3,7 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>المشتريات — قيمة المالية</title>
+<title>طلبات الشراء — قيمة المالية</title>
+<meta name="description" content="قدّم طلب الشراء إلكترونيًا وتابع حالته · مركز الموارد البشرية في قيمة المالية.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="قيمة المالية">
+<meta property="og:title" content="طلبات الشراء — قيمة المالية">
+<meta property="og:description" content="قدّم طلب الشراء إلكترونيًا وتابع حالته · مركز الموارد البشرية في قيمة المالية.">
+<meta property="og:url" content="https://fvalue2026.github.io/HR/index.html">
+<meta property="og:image" content="https://fvalue2026.github.io/HR/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:locale" content="ar_SA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#442182">
 <link rel="icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&display=swap" rel="stylesheet">
@@ -508,7 +519,7 @@ body.capturing{padding:0!important}
   </div>
   <nav id="nav"></nav>
   <nav id="xnav" class="xnav" hidden></nav>
-  <div class="hwho"><a class="who" id="dashL" href="dashboard.html" style="text-decoration:none">لوحة القسم</a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
+  <div class="hwho"><a class="who" id="dashL" href="dashboard.html" style="text-decoration:none">مركز الموارد البشرية</a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
 </header>
 <main id="main"><div class="empty">جارٍ تحميل البيانات…</div></main>
 <div id="layer"></div>
@@ -650,7 +661,7 @@ function render(){
   if (S.admin) tabs.push(['orders','أوامر الشراء']);
   document.body.classList.toggle('adm', S.admin);
   const xn=$('#xnav'); xn.hidden=!S.admin; $('#dashL').hidden=S.admin;
-  if (S.admin) xn.innerHTML = '<div class="xg">لوحة القسم</div>'+XLINKS.map(([h,l,i])=>`<a href="dashboard.html#${h}">${NI(i)}<span>${l}</span></a>`).join('');
+  if (S.admin) xn.innerHTML = '<div class="xg">مركز الموارد البشرية</div>'+XLINKS.map(([h,l,i])=>`<a href="dashboard.html#${h}">${NI(i)}<span>${l}</span></a>`).join('');
   $('#nav').innerHTML = tabs.map(([k,l])=>`<button class="${S.view===k?'on':''}" data-go="${k}">${NI(NAVI[k])}<span>${l}</span>${k==='requests'&&S.admin&&newCount?`<span class="badge">${newCount}</span>`:''}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.go));
   const ae = document.activeElement;

@@ -487,7 +487,7 @@ const NOYEAR = new Set(['cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', '
 function shell() {
   $('#app').innerHTML = `<div class="app">
     <aside class="side" id="side" aria-label="القائمة">
-      <div class="brandbox"><img src="logo.png" alt="قيمة المالية"><span><b>لوحة القسم</b><small>قيمة المالية · الموارد البشرية</small></span></div>
+      <div class="brandbox"><img src="logo.png" alt="قيمة المالية"><span><b>مركز الموارد البشرية</b><small>قيمة المالية</small></span></div>
       <nav class="nav" id="nav"></nav>
       <div class="foot" id="sideFoot"></div>
     </aside>
@@ -703,7 +703,7 @@ function heroScene() {
 }
 function heroHtml(feat) {
   return `<section class="hero">${heroScene()}
-    <div class="txt"><h2>مرحبًا بكِ${ACC.nameOf && ACC.nameOf(S.uid) ? ' ' + esc(ACC.nameOf(S.uid)) : ''}</h2><p>لوحة القسم — قيمة المالية · التواصل الداخلي والمشتريات والعهدة في مكان واحد.</p>
+    <div class="txt"><h2>مرحبًا بكِ${ACC.nameOf && ACC.nameOf(S.uid) ? ' ' + esc(ACC.nameOf(S.uid)) : ''}</h2><p>مركز الموارد البشرية — قيمة المالية · التواصل الداخلي والمشتريات والعهدة في مكان واحد.</p>
     <span class="when">${esc(DOW[new Date().getDay()])}، ${esc(dateAr(today()))}${feat ? ` · القادم: ${esc(feat.title)}` : ''}</span></div></section>`;
 }
 function featureCard(i) {
