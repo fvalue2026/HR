@@ -511,7 +511,8 @@ body.capturing{padding:0!important}
 .lg-forgot{background:none;border:0;padding:8px 0 0;color:#442182;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .lg-ok,.lg-bad{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6}.lg-ok{background:#E8F5EE;color:#18794E}.lg-bad{background:#FDECEA;color:#B42318}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=4">
+<link rel="stylesheet" href="vc-theme.css?v=5">
+<script defer src="vc-splash.js?v=1" data-mode="auto"></script>
 </head>
 <body>
 <header>
@@ -762,16 +763,16 @@ function prItemRows(items){
   return items.map((it,i)=>`<tr data-i="${i}">
     <td><input type="text" data-f="name" placeholder="اسم المنتج" value="${esc(it.name)}"></td>
     <td><input type="number" data-f="qty" placeholder="1" min="1" value="${esc(it.qty)}"></td>
-    <td><select data-f="unit"><option value="">—</option>${UNITS_PR.map(u=>`<option ${it.unit===u?'selected':''}>${u}</option>`).join('')}</select></td>
+    <td><select data-f="unit"><option value="">اختر الوحدة</option>${UNITS_PR.map(u=>`<option ${it.unit===u?'selected':''}>${u}</option>`).join('')}</select></td>
     <td><input type="text" data-f="note" placeholder="ملاحظات (اختياري)" value="${esc(it.note)}"></td>
-    <td><button type="button" class="del-btn" data-del="${i}">✕</button></td></tr>`).join('');
+    <td><button type="button" class="del-btn" data-del="${i}" aria-label="حذف الصنف" title="حذف الصنف">×</button></td></tr>`).join('');
 }
 function vNew(){
   if (!S.draft) S.draft = newDraft();
   const d = S.draft;
   return `<div id="pr-sheet">
   <div class="stool w760"><div class="toolbar-brand">نموذج طلب شراء داخلي — قيمة المالية</div>
-   <div class="toolbar-actions"><button class="sbtn sbtn-outline" id="pr-reset">↺ مسح الكل</button><button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-purple" id="pr-send" ${S.db?'':'disabled'}>✓ إرسال الطلب</button></div></div>
+   <div class="toolbar-actions"><button class="sbtn sbtn-outline pr-clear" id="pr-reset">مسح الكل</button><button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">طباعة</button><button class="sbtn sbtn-outline" onclick="savePDF(this)">حفظ PDF</button><button class="sbtn sbtn-purple" id="pr-send" ${S.db?'':'disabled'}>إرسال الطلب</button></div></div>
   <div class="sheet pr">
    <div class="sheet-header"><div class="logo-wrap"><img src="logo-po.png" alt="قيمة المالية"></div>
     <div class="header-center"><h1>نموذج طلب شراء داخلي</h1><p>Internal Purchase Request · Value Capital</p></div>
@@ -787,9 +788,9 @@ function vNew(){
      <div class="section-body"><div class="field" id="f-purpose"><label>الغرض من الطلب <span class="rq">*</span></label><textarea data-k="purpose" placeholder="مثال: شراء أدوات مكتبية لقسم المالية">${esc(d.purpose)}</textarea></div>
       <div class="tbl-wrap mt8"><table><colgroup><col style="width:38%"><col style="width:12%"><col style="width:18%"><col style="width:26%"><col style="width:6%"></colgroup>
        <thead><tr><th>اسم المنتج <span class="rq">*</span></th><th>الكمية</th><th>الوحدة</th><th>ملاحظات</th><th></th></tr></thead><tbody id="tbody">${prItemRows(d.items)}</tbody></table></div>
-      <div class="tbl-add"><button class="sbtn sbtn-outline" id="pr-add" style="font-size:11px;padding:6px 12px;border-style:dashed">＋ إضافة صنف آخر</button></div></div></div>
-    <div class="help-note"><span style="font-size:16px">☎</span><span>في حال رغبتِ بالمساعدة في تعبئة النموذج، يمكنكِ التواصل مع <strong>قسم المشتريات</strong> على تحويلة <strong>121 / 117</strong></span></div>
-    <div class="smsg" id="smsg"></div></div>
+      <div class="tbl-add"><button class="sbtn sbtn-outline" id="pr-add" style="border-style:dashed">+ إضافة صنف آخر</button></div></div></div>
+    <div class="help-note"><span class="help-ico" aria-hidden="true">☎</span><span>في حال رغبتِ بالمساعدة في تعبئة النموذج، يمكنكِ التواصل مع <strong>قسم المشتريات</strong> على تحويلة <strong>121 / 117</strong></span></div>
+    <div class="smsg" id="smsg"></div><div class="pr-sendbar nopr"><button class="sbtn sbtn-purple" id="pr-send-bottom" ${S.db?'':'disabled'}>إرسال الطلب</button></div></div>
    <div class="sheet-footer"><span class="footer-text">نموذج طلب شراء داخلي — قيمة المالية</span><span class="footer-silver">Value Capital · Internal Use Only</span></div>
   </div></div>`;
 }
@@ -816,6 +817,7 @@ function bind(){
   $('#pr-add').onclick = ()=>{ d.items.push(blankPRItem()); rows(); };
   $('#pr-reset').onclick = ()=>{ S.draft=newDraft(); S.prSent=false; render(); };
   $('#pr-send').onclick = submitPR;
+  const sb = $('#pr-send-bottom'); if (sb) sb.onclick = submitPR;
 }
 
 async function submitPR(){
@@ -832,7 +834,7 @@ async function submitPR(){
   if(!S.db){ setMsg('❌ الموقع غير متصل بقاعدة البيانات','error'); return; }
   setMsg('⏳ جاري إرسال الطلب...','loading');
   if (d.remember) { try{ localStorage.setItem(PROFILE_KEY, JSON.stringify({name,dept})); }catch(e){} }
-  const sendBtn = $('#pr-send'); if (sendBtn) sendBtn.disabled = true;
+  const sendBtn = $('#pr-send'), sendBtnB = $('#pr-send-bottom'); if (sendBtn) sendBtn.disabled = true; if (sendBtnB) sendBtnB.disabled = true;
   const doc = { requester:name, requesterId:S.uid||'', dept, date:d.date||today(), purpose, items, ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||''}:{}), status:'new', createdAt:Date.now(), log:[{t:Date.now(),by:name,a:'قدّم الطلب'}] };
   try {
     const no = await PROC.createNumbered(S.db, 'pr', () => doc);
@@ -840,7 +842,7 @@ async function submitPR(){
     S.prSent = true; setMsg('✅ تم إرسال الطلب بنجاح برقم '+no+'! سيتم التواصل معك عند مراجعته.','success');
     const m = $('.meta-value'); if (m) m.textContent='تم الإرسال ✓';
     setTimeout(()=>{ S.draft=newDraft(); S.prSent=false; if(S.view==='new') render(); }, 3500);
-  } catch(err){ if (sendBtn) sendBtn.disabled = false; setMsg('❌ فشل الإرسال ('+(err&&err.code||'خطأ')+'). تحقق من الإنترنت وحاولي مجدداً','error'); }
+  } catch(err){ if (sendBtn) sendBtn.disabled = false; if (sendBtnB) sendBtnB.disabled = false; setMsg('❌ فشل الإرسال ('+(err&&err.code||'خطأ')+'). تحقق من الإنترنت وحاولي مجدداً','error'); }
 }
 
 /* ===== عرض الطلب (قراءة فقط، بنفس شكل النموذج) ===== */

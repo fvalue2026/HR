@@ -754,7 +754,7 @@ PAGES.home = {
     alerts.unshift(...govHomeAlerts());
     if (X && X.ready()) alerts.unshift(...X.alerts());
     if (window.BEN && !ACC.isHidden('ben')) try { alerts.unshift(...window.BEN.alerts()); } catch (e) {}   // مزايا الموظفين
-    return heroHtml(feat) + head(`ملخص ${y}`, 'التواصل الداخلي والمشتريات والعهدة في مكان واحد. كل تكلفة تُحتسب مرة واحدة.',
+    return heroHtml(feat) + head(`متابعة اليوم · ${y}`, 'التواصل الداخلي والمشتريات والعهدة في مكان واحد. كل تكلفة تُحتسب مرة واحدة.',
       `<button class="btn" data-act="rep">${ico('file')}تقرير الشهر</button><a class="btn" href="index.html#new">${ico('cart')}طلب شراء رسمي</a><button class="btn pri" data-act="newIC">${ico('plus')}حركة صرف</button>`) +
       (empty ? `<div class="banner info">${ico('upload')}<span>بيانات التواصل الداخلي لم تُنقل بعد. انقليها من <a href="#sys-backup">النسخ الاحتياطي</a> بملف النسخة من النظام السابق.</span></div>` : '') +
       (alerts.length ? `<section class="card" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('bell')}</span>تنبيهات<small>${alerts.length} تحتاج متابعة</small></h3></div><div class="pad" style="padding-bottom:4px">${alerts.map(([t2, x, h]) => `<a class="banner ${t2}" href="#${h}" style="text-decoration:none">${ico(t2 === 'info' ? 'gift' : 'alert')}<span>${esc(x)}</span></a>`).join('')}</div></section>` : '') +
@@ -779,7 +779,7 @@ PAGES.home = {
   },
   mount(root) {
     const el = $('#homeChart', root);
-    if (el) lineChart(el, [{ v: monthly(M().entries.filter(e => e.year === S.year), S.year), c: '#5B7BE8' }]);
+    if (el) lineChart(el, [{ v: monthly(M().entries.filter(e => e.year === S.year), S.year), c: '#5A35A8' }]);
     onAct(root, {
       tab: id => { S.homeTab = id; render(); }, rep: () => reportDlg(),
       newIC: () => icReqForm({}),
@@ -809,8 +809,8 @@ function heroScene() {
   </svg>`;
 }
 function heroHtml(feat) {
-  return `<section class="hero">${heroScene()}
-    <div class="txt"><h2>مرحبًا بكِ${ACC.nameOf && ACC.nameOf(S.uid) ? ' ' + esc(ACC.nameOf(S.uid)) : ''}</h2><p>مدار قيمة — قيمة المالية · التواصل الداخلي والمشتريات والعهدة في مكان واحد.</p>
+  return `<section class="hero hero-calm">
+    <div class="txt"><h2>مرحبًا بكِ${ACC.nameOf && ACC.nameOf(S.uid) ? ' ' + esc(ACC.nameOf(S.uid)) : ''}</h2><p>مدار قيمة — التواصل الداخلي والمشتريات والعهدة في مكان واحد.</p>
     <span class="when">${esc(DOW[new Date().getDay()])}، ${esc(dateAr(today()))}${feat ? ` · القادم: ${esc(feat.title)}` : ''}</span></div></section>`;
 }
 function featureCard(i) {

@@ -27,7 +27,7 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=4"></script>
-<script src="hr-app.js?v=31"></script>
+<script src="hr-app.js?v=32"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -45,8 +45,8 @@
 .note{color:var(--muted);font-size:13px;line-height:1.8}
 .card.pad h2{font-size:17px;margin:0 0 2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sub{color:var(--muted);font-size:12.5px;margin:0 0 14px}
-.kpi{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;display:flex;flex-direction:column;gap:4px;min-height:150px;overflow:hidden}
-.kpi::before{content:"";position:absolute;inset:0;opacity:.5;pointer-events:none;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:34px 34px;
+.kpi{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;display:flex;flex-direction:column;gap:4px;min-height:112px;overflow:hidden}
+.kpi::before{content:"";position:absolute;inset:0;opacity:.16;pointer-events:none;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:34px 34px;
   mask-image:linear-gradient(200deg,#000,transparent 55%);-webkit-mask-image:linear-gradient(200deg,#000,transparent 55%)}
 .kpi>*{position:relative}
 .kpi .ico{order:0;margin-bottom:10px}
@@ -107,7 +107,8 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 .okbox{background:#E8F5EE;color:#18794E;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.6}
 .ic-link[hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=4">
+<link rel="stylesheet" href="vc-theme.css?v=5">
+<script defer src="vc-splash.js?v=1" data-mode="full"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -529,7 +530,7 @@ function vHome(){
     ...D.prs.filter(p=>(p.status==='new'||p.status==='approved') && inSelYear(p)).map(p=>{ const st=PROC.prStage(p); return {k:'pr',id:p.id,no:PROC.displayNo(p),stage:st,who:p.dept||'',st:p.status,map:PR_ST}; }),
     ...D.pos.filter(o=>o.status!=='cancelled' && inSelYear(o)).flatMap(o=>PROC.poStages(o).map(st=>({k:'po',id:o.id,no:PROC.displayNo(o),stage:st,who:o.vendorName||'',st:o.status,map:PO_ST})))
   ].filter(w=>w.stage).sort((a,b)=>(prio[a.stage.priority]-prio[b.stage.priority]) || ((b.stage.overdue||b.stage.age||0)-(a.stage.overdue||a.stage.age||0)));
-  return `<div class="grid k4">
+  return `<div class="dash-home"><div class="grid k4 dash-home-stats">
     <div class="kpi click" data-tab="proc"><span class="l">طلبات جديدة</span><span class="v">${N(nNew)}</span><span class="s">تنتظر الاعتماد</span></div>
     <div class="kpi click" data-tab="proc"><span class="l">معتمدة بدون أمر شراء</span><span class="v">${N(nApp)}</span><span class="s">جاهزة لإصدار الأمر</span></div>
     <div class="kpi click" data-tab="proc"><span class="l">أوامر قيد الانتظار</span><span class="v">${N(nIss)}</span><span class="s">ما انسجل استلامها</span></div>
@@ -541,10 +542,10 @@ function vHome(){
     <div class="kpi click" data-tab="bud"><span class="l">المصروف من ميزانية 2027</span><span class="v">${bt?N(pct.toFixed(1)+'%'):'—'}</span>
       ${bt?`<div class="bar ${pctCls(pct)}"><i style="width:${Math.min(100,pct)}%"></i></div><span class="s">${N(int(used))} من ${N(int(bt.total))} ريال</span>`:'<span class="s">ما انرفعت الميزانية بعد</span>'}</div>
   </div><div class="gap"></div>
-  <div class="card pad"><h2>يحتاج متابعة</h2><p class="sub">مراحل الطلبات والأوامر المفتوحة بأيام العمل (بدون الجمعة والسبت)، الأعلى أولوية أولًا · <a href="#follow-up">فتح صفحة المتابعة كاملة</a></p>
+  <div class="card pad dash-home-follow"><h2>يحتاج متابعة</h2><p class="sub">مراحل الطلبات والأوامر المفتوحة بأيام العمل (بدون الجمعة والسبت)، الأعلى أولوية أولًا · <a href="#follow-up">فتح صفحة المتابعة كاملة</a></p>
    ${waiting.length?`<div class="tw"><table><tr><th>الرقم</th><th>الحالة</th><th>المرحلة والعمر</th><th>الإدارة / المورد</th></tr>
    ${waiting.slice(0,12).map(w=>`<tr><td><b><a class="proc-link" href="${w.k==='po'?PROC.poLink(w.id):PROC.prLink(w.id)}">${esc(w.no)}</a></b></td><td><span class="st ${w.st}">${esc(w.map[w.st])}</span></td><td>${esc(PROC.stageText(w.stage))}</td><td>${esc(w.who)}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه شي ينتظر 👌</div>'}
-  </div>`;
+  </div></div>`;
 }
 
 function vProc(){
