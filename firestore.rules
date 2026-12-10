@@ -109,6 +109,13 @@ service cloud.firestore {
       allow delete: if isOwner() && canProc();
     }
 
+    // الالتزامات والتراخيص الحكومية للموارد البشرية (مستوى الشركة فقط):
+    // منفصلة عن عقود المشتريات، الفريق يقرأ، وصاحبتا النظام تضيفان وتعدّلان وتحذفان
+    match /hr_gov_expiry/{id} {
+      allow read: if isTeam();
+      allow create, update, delete: if isOwner();
+    }
+
     // الإعدادات (ميزانية 2027): الفريق يقرأ، وصاحبة النظام تحدّث
     match /config/{id} {
       allow read: if isTeam();

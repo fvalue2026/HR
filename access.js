@@ -24,7 +24,7 @@
     pageOnly: { 'sys-audit': ['marah@valuecapital.sa'] },
     // الاسم اللي يطلع في الترحيب
     people: { 'falamri@valuecapital.sa': 'فاطمة', 'marah@valuecapital.sa': 'مرح', 'aalnafisah@valuecapital.sa': 'عفراء' },
-    names: { proc: 'المشتريات', cust: 'العهدة', ic: 'التواصل الداخلي', ben: 'مزايا الموظفين', sys: 'النظام' }
+    names: { proc: 'المشتريات', cust: 'العهدة', ic: 'التواصل الداخلي', ben: 'مزايا الموظفين', gov: 'الموارد البشرية', sys: 'النظام' }
   };
   const low = e => String(e || '').trim().toLowerCase();
   A.isTeam = e => A.team.includes(low(e));
