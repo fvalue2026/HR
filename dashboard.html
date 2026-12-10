@@ -27,7 +27,7 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=5"></script>
-<script src="hr-app.js?v=34"></script>
+<script src="hr-app.js?v=35"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -107,7 +107,7 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 .okbox{background:#E8F5EE;color:#18794E;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.6}
 .ic-link[hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=13">
+<link rel="stylesheet" href="vc-theme.css?v=14">
 <script defer src="vc-splash.js?v=2" data-mode="full"></script>
 </head>
 <body>
@@ -139,7 +139,7 @@ const int = n => Math.round(Number(n||0)).toLocaleString('en-US');
 const N = v => `<span class="num">${v}</span>`;
 const deptN = d => { const s=String(d||'').trim(); return /رأس\s*المال\s*البشري|الموارد\s*البشري[ةه]|^hr$|human\s*(capital|resources)/i.test(s) ? 'الموارد البشرية' : s; };   // رأس المال البشري = الموارد البشرية
 const normDept = x => { if (x && x.dept) x.dept = deptN(x.dept); return x; };
-const today = () => new Date().toISOString().slice(0,10);
+const today = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value])); return `${p.year}-${p.month}-${p.day}`; };
 const xd = v => { const d = XLSX.SSF.parse_date_code(v); return d ? `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}` : ''; };
 const ymd = v => { if(!v) return ''; if (typeof v==='number') return new Date(v).toISOString().slice(0,10); if (v instanceof Date) return v.toISOString().slice(0,10); return String(v).slice(0,10); };
 const daysSince = (d) => { const t = typeof d==='number'?d:Date.parse(ymd(d)); if(!t) return 0; return Math.max(0,Math.floor((Date.now()-t)/864e5)); };
@@ -149,8 +149,8 @@ const actor = () => (D.user && D.user.email) || '';
 const pctCls = p => p>=100?'bad':p>=80?'warn':'ok';
 
 /* ===== الحالة ===== */
-const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:new Date().getFullYear(), prs:[], pos:[], cus:[], ctx:[], budget:null,
-  loaded:{}, err:'', sel:null, edit:null, unsub:[], ags:[], agErr:'', agEdit:null, hist:null, km:new Date().toISOString().slice(0,7), ky:new Date().getFullYear() };
+const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:Number(today().slice(0,4)), prs:[], pos:[], cus:[], ctx:[], budget:null,
+  loaded:{}, err:'', sel:null, edit:null, unsub:[], ags:[], agErr:'', agEdit:null, hist:null, km:today().slice(0,7), ky:Number(today().slice(0,4)) };
 
 (function init(){
   window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi','vend'].includes(h)){ D.tab=h; render(); } });
@@ -745,7 +745,7 @@ function vKpi(){
     <span class="gv">${N(kFmt(i,vals[i]))}</span><h3>${esc(d.name)}</h3><span class="gt">${esc(d.tgt)}</span>
     <span class="kst ${st}">${st==='ok'?'محقق':st==='bad'?'غير محقق':'ما فيه بيانات'}</span><span class="gd">${det[i]}</span></div>`; }).join('');
   // اتجاه 12 شهر حتى الشهر المختار
-  const nowM = new Date().toISOString().slice(0,7), months = MONTHS.map((_,i)=>`${Y}-${String(i+1).padStart(2,'0')}`).filter(x=>x<=nowM);
+  const nowM = today().slice(0,7), months = MONTHS.map((_,i)=>`${Y}-${String(i+1).padStart(2,'0')}`).filter(x=>x<=nowM);
   const trend = months.map(x=>{ const c=kpiCalc(x); return {x,v:[c.k1,c.k2,c.k3,c.k4]}; });
   const years = [...new Set([2026, 2027, new Date().getFullYear()])].sort();
   const missDel = D.pos.filter(o=>o.status!=='cancelled' && o.receipt && !o.delivery && live(o)).length;
