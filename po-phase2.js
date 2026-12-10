@@ -3,11 +3,11 @@
    1) تعبئة بيانات المورد في أمر الشراء: من قائمة الموردين (vendors) والأوامر السابقة،
       مع حفظ المورد الجديد أو تحديث بياناته في القائمة بضغطة زر (ما يحفظ شي من نفسه)
    2) مسار زمني موحد لكل طلب: شريط المراحل + سجل واحد مرتب يحل محل «سجل الطلب»
-      + مهلة 3 أيام للطلب الجديد، وإيقاف مؤقت يطلّع الطلب من التنبيهات لين يُستأنف
+      + أهداف المراحل بأيام العمل (بدون الجمعة والسبت)، وإيقاف مؤقت يجمّد عمر المرحلة لين يُستأنف
    3) فلاتر متقدمة للطلبات وأوامر الشراء، والتصدير يطلع النتائج المفلترة
    لا يحتاج تعديل قواعد Firebase: مجموعة الموردين مفتوحة للفريق أصلًا، والإيقاف حقول إضافية على الطلب.
    ===================================================================== */
-const P2_LATE_DAYS = 3;                       // الطلب الجديد يعتبر متأخر بعدها
+const P2_LATE_DAYS = 3;                       // هدف الاعتماد بأيام العمل (التعريف الموحد في proc-common.js)
 const P2_FROM = Date.parse('2026-12-08');     // بدء المستندات والسداد في النظام (نفس حد لوحة القسم)
 const P2_DAY = 864e5;
 S.vendors = [];
@@ -28,10 +28,11 @@ const p2fmtT = t => { try { return new Date(t).toLocaleTimeString('ar-SA-u-nu-la
 const p2cnt = (n, one, two, many) => n === 1 ? one : n === 2 ? two : (n >= 3 && n <= 10) ? n + ' ' + many : n + ' ' + one;   // ١ طلب، طلبان، ٣ طلبات، ١١ طلب
 const p2uid = () => 'v-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-/* بداية عدّاد المهلة: تاريخ التقديم، أو آخر استئناف بعد إيقاف */
-const p2clock = p => Math.max(p.createdAt || p2ts(p.date) || 0, p.resumedAt || 0);
-const p2lateDays = p => (p.status === 'new' && !p.onHold) ? p2days(p2clock(p), Date.now()) : 0;
-const p2isLate = p => p.status === 'new' && !p.onHold && p2lateDays(p) > P2_LATE_DAYS;
+/* عمر المرحلة وتأخيرها بأيام العمل من التعريف الموحد في proc-common.js */
+const p2stage = p => PROC.prStage(p);
+const p2lateDays = p => { const st = p2stage(p); return st && st.age != null ? st.age : 0; };
+const p2isLate = p => { const st = p2stage(p); return !!(st && st.late); };
+const p2holdText = p => [p.holdReasonCategory, p.holdReason].filter(Boolean).join(' — ');
 const p2fresh = o => (o.createdAt || 0) >= P2_FROM;
 const p2paid = o => (typeof invSum === 'function' ? invSum(o, true) : 0);
 const p2hasQuote = o => (typeof docsOf === 'function') && docsOf('po', o).some(d => d.type === 'عرض سعر');
@@ -219,14 +220,16 @@ function p2Stages(pr, pos, focus) {
   } else ['أمر الشراء', 'التوقيع', 'الاستلام', 'الفوترة', 'السداد'].forEach(l => push(l, stop ? 'skip' : 'wait'));
   // المرحلة الحالية: أول مرحلة منتظرة بعد آخر مرحلة منجزة، ومدة كل مرحلة من اللي قبلها
   let prevT = NaN, curSet = false;
+  const stageKey = { 'الاعتماد': 'approval', 'أمر الشراء': 'order', 'التوقيع': 'signature', 'الاستلام': 'receipt', 'الفوترة': 'invoice', 'السداد': 'payment' };
   S7.forEach(s => {
-    if ((s.st === 'done' || s.st === 'bad') && isFinite(s.t)) { if (isFinite(prevT)) s.after = p2days(prevT, s.t); prevT = s.t; }
+    if ((s.st === 'done' || s.st === 'bad') && isFinite(s.t)) { if (isFinite(prevT)) s.after = PROC.businessDaysBetween(prevT, s.t); prevT = s.t; }
     else if ((s.st === 'wait' || s.st === 'part') && !curSet && !stop && !(o && o.status === 'cancelled')) {
       curSet = true; s.cur = true;
-      if (isFinite(prevT)) s.since = p2days(prevT, Date.now());
-      if (s.l === 'الاعتماد' && pr) { if (pr.onHold) s.hold = true; else if (p2isLate(pr)) s.late = true; s.since = p2days(p2clock(pr), Date.now()); }
-      if (s.l === 'أمر الشراء' && pr && pr.onHold) s.hold = true;
-      if (s.l === 'الاستلام' && o && o.delivery && o.delivery < today()) s.late = true;
+      const pst = pr ? PROC.prStage(pr) : null;
+      const ost = o ? PROC.poStages(o).find(x => x.key === stageKey[s.l]) : null;
+      const cur = (pst && pst.key === stageKey[s.l]) ? pst : ost;
+      if (cur) { s.since = cur.age; s.late = !!cur.late; s.hold = !!cur.onHold; s.target = cur.target; s.due = cur.due || ''; }
+      else if (isFinite(prevT)) s.since = PROC.businessDaysBetween(prevT, Date.now());
     }
   });
   return S7;
@@ -235,9 +238,9 @@ function p2StageBar(st) {
   return `<ol class="p2st">${st.map(s => {
     const cls = s.st + (s.cur ? ' cur' : '') + (s.late ? ' late' : '') + (s.hold ? ' hold' : '');
     let sub = '';
-    if ((s.st === 'done' || s.st === 'bad') && isFinite(s.t)) sub = p2fmtD(s.t) + (s.after != null ? `<i>${s.after <= 0 ? 'نفس اليوم' : 'بعد ' + p2dayTxt(s.after)}</i>` : '');
+    if ((s.st === 'done' || s.st === 'bad') && isFinite(s.t)) sub = p2fmtD(s.t) + (s.after != null ? `<i>${s.after <= 0 ? 'نفس اليوم' : 'بعد ' + p2dayTxt(s.after) + ' عمل'}</i>` : '');
     else if (s.st === 'done') sub = 'تم';
-    if (s.cur) sub = s.hold ? '⏸ موقوف' : (s.since != null ? (s.since <= 0 ? 'ينتظر من اليوم' : `ينتظر من ${p2dayTxt(s.since)}`) : 'التالية') + (s.late ? ' · متأخر' : '');
+    if (s.cur) sub = s.hold ? '⏸ موقوف · العمر مجمّد' : (s.since != null ? (s.since <= 0 ? 'بدأ اليوم' : `العمر ${p2dayTxt(s.since)} عمل`) + (s.target != null ? ` من هدف ${s.target}` : s.due ? ` · الموعد ${s.due}` : '') : 'التالية') + (s.late ? ' · متأخر' : '');
     if (s.note && !s.cur) sub = (sub ? sub + '<i>' : '') + esc(s.note) + (sub ? '</i>' : '');
     else if (s.note && s.cur && !s.hold) sub += `<i>${esc(s.note)}</i>`;
     return `<li class="${cls}"><span class="p2dot"></span><b>${esc(s.l)}</b><small>${sub || '&nbsp;'}</small></li>`; }).join('')}</ol>`;
@@ -252,8 +255,9 @@ function tlSection(kind, x) {
     const day = p2ymd(new Date(e.t)), head = day !== lastDay ? `<div class="p2day">${esc(p2fmtDay(e.t))}</div>` : ''; lastDay = day;
     return head + `<div class="p2ev k-${p2kind(e.a)}"><span class="p2dot"></span><div><div class="p2a">${esc(e.a)}${multi ? ` <span class="p2src">${esc(srcName(e.src))}</span>` : ''}</div>
       <div class="p2by">${[e.derived === 2 ? '' : p2fmtT(e.t), e.by, e.derived ? 'من تواريخ السجل' : ''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`; }).join('');
-  const hold = pr && pr.onHold ? `<div class="p2holdn">⏸ الطلب موقوف مؤقتًا من ${esc(p2fmtD(pr.holdAt))}${pr.holdReason ? ' — ' + esc(pr.holdReason) : ''}. ما يظهر في تنبيهات التأخير لين تستأنفينه.</div>` : '';
-  const late = pr && p2isLate(pr) ? `<div class="dxwarn">الطلب له ${p2dayTxt(p2lateDays(pr))} بدون رد (المهلة ${P2_LATE_DAYS} أيام). اعتمديه أو ارفضيه، أو أوقفيه مؤقتًا لو ينتظر شي.</div>` : '';
+  const hold = pr && pr.onHold ? `<div class="p2holdn">⏸ الطلب موقوف مؤقتًا من ${esc(p2fmtD(pr.holdAt))}${p2holdText(pr) ? ' — ' + esc(p2holdText(pr)) : ''}${pr.holdUntil ? ' · تاريخ المتابعة ' + esc(pr.holdUntil) : ''}. عمر المرحلة مجمّد وما يظهر في تنبيهات التأخير لين تستأنفينه، وبعد الاستئناف يكمل العد من عمره قبل الإيقاف.</div>` : '';
+  const pst = pr ? PROC.prStage(pr) : null;
+  const late = pst && pst.late ? `<div class="dxwarn">${esc(PROC.stageText(pst))}. أكملي الخطوة التالية، أو أوقفي الطلب مؤقتًا لو ينتظر شي.</div>` : '';
   const title = pr ? 'مسار الطلب ' + pr.no : 'مسار أمر الشراء ' + x.no;
   return `<div class="dxbox p2tl nopr"><div class="dxhead"><div><b>${esc(title)}</b><div class="dxsub">${pos.length ? (pos.length === 1 ? 'أمر شراء مرتبط' : pos.length === 2 ? 'أمرا شراء مرتبطان' : pos.length + ' أوامر شراء مرتبطة') + ' · ' : ''}${ev.length <= 10 && ev.length > 2 ? ev.length + ' أحداث' : ev.length === 2 ? 'حدثان' : ev.length + ' حدث'}، من الأقدم للأحدث</div></div></div>
     ${hold}${late}${p2StageBar(p2Stages(pr, pos, kind === 'po' ? x : null))}
@@ -271,17 +275,25 @@ function p2HoldDlg(p) {
   const w = document.createElement('div'); w.id = 'signov'; w.className = 'signov';
   w.innerHTML = `<div class="signcard"><h2>إيقاف الطلب مؤقتًا</h2>
    <div class="signsum"><div><span>الطلب</span><b>${esc(PROC.displayNo(p))}</b></div><div><span>مقدّم الطلب</span><b>${esc(p.requester || '—')}</b></div></div>
-   <label class="signlbl">السبب (اختياري)</label><textarea id="hd-r" class="signname" style="min-height:70px;font-size:15px" placeholder="مثال: بانتظار عرض سعر ثاني، أو بانتظار ميزانية الربع"></textarea>
-   <p class="signnote">الطلب يبقى بحالته، ويطلع من تنبيهات التأخير لين تستأنفينه. ولما تستأنفينه تبدأ مهلة ${P2_LATE_DAYS} أيام من جديد. والإيقاف والاستئناف ينسجلون في مسار الطلب.</p>
+   <label class="signlbl">سبب الإيقاف</label><select id="hd-c" class="signname">
+     <option value="">— بدون تحديد —</option><option>بانتظار عرض سعر</option><option>بانتظار اعتماد</option>
+     <option>بانتظار ميزانية</option><option>بانتظار مواصفات</option><option>بانتظار مورد</option><option>أخرى</option></select>
+   <label class="signlbl">تفاصيل إضافية (اختياري)</label><textarea id="hd-r" class="signname" style="min-height:60px;font-size:15px" placeholder="مثال: عرض السعر الثاني من المورد"></textarea>
+   <label class="signlbl">تاريخ متابعة اختياري</label><input id="hd-u" type="date" class="signname">
+   <p class="signnote">الطلب يبقى بحالته، ويطلع من تنبيهات التأخير لين تستأنفينه. عمر المرحلة بأيام العمل يتجمّد عند الإيقاف، وبعد الاستئناف يكمل من العمر نفسه لا من الصفر. والإيقاف والاستئناف ينسجلون في مسار الطلب.</p>
    <div class="signact"><button class="sbtn sbtn-purple" id="hd-ok">إيقاف</button><button class="sbtn sbtn-outline" id="hd-x">إلغاء</button></div></div>`;
   document.body.appendChild(w);
   document.getElementById('hd-x').onclick = closeSign;
   document.getElementById('hd-ok').onclick = async () => {
-    const r = document.getElementById('hd-r').value.trim(), btn = document.getElementById('hd-ok'); btn.disabled = true;
-    await prAct(p, { onHold: true, holdAt: Date.now(), holdBy: actor(), holdReason: r }, 'أوقف الطلب مؤقتًا' + (r ? ' — ' + r : ''));
+    const c = document.getElementById('hd-c').value, r = document.getElementById('hd-r').value.trim(),
+      u = document.getElementById('hd-u').value, btn = document.getElementById('hd-ok'); btn.disabled = true;
+    const st = PROC.prStage(p);
+    await prAct(p, { onHold: true, holdAt: Date.now(), holdBy: actor(), holdReasonCategory: c, holdReason: r, holdUntil: u,
+      holdStage: st ? st.key : '', holdAgeDays: st && st.age != null ? st.age : 0 },
+      'أوقف الطلب مؤقتًا' + ([c, r].filter(Boolean).length ? ' — ' + [c, r].filter(Boolean).join(' — ') : '') + (u ? ' · متابعة ' + u : ''));
     closeSign(); toast('انوقف الطلب مؤقتًا');
   };
-  setTimeout(() => { const t = document.getElementById('hd-r'); if (t) t.focus(); }, 50);
+  setTimeout(() => { const t = document.getElementById('hd-c'); if (t) t.focus(); }, 50);
 }
 
 /* =====================================================================
@@ -292,12 +304,12 @@ S.f2 = (() => { try { const v = JSON.parse(localStorage.getItem(P2F_KEY) || 'nul
 const p2fSave = () => { try { localStorage.setItem(P2F_KEY, JSON.stringify(S.f2)); } catch (e) {} };
 const P2_PER = [['', 'كل الفترات'], ['m', 'هذا الشهر'], ['pm', 'الشهر الماضي'], ['q', 'هذا الربع'], ['y', 'هذه السنة'], ['c', 'فترة محددة…']];
 const P2_FLAGS = {
-  pr: [['late', `متأخر (+${P2_LATE_DAYS} أيام)`, p => p2isLate(p)], ['hold', 'موقوف مؤقتًا', p => !!p.onHold], ['nopo', 'معتمد بدون أمر شراء', p => p.status === 'approved']],
+  pr: [['late', 'تجاوز هدف المرحلة (أيام عمل)', p => p2isLate(p)], ['hold', 'موقوف مؤقتًا', p => !!p.onHold], ['nopo', 'معتمد بدون أمر شراء', p => p.status === 'approved']],
   po: [['noq', 'بدون عرض سعر', o => o.status !== 'cancelled' && p2fresh(o) && !p2hasQuote(o)],
-    ['nosig', 'بدون توقيع', o => o.status !== 'cancelled' && p2fresh(o) && !o.signedAt],
-    ['noinv', 'مستلم بدون فاتورة', o => ['received', 'closed'].includes(o.status) && p2fresh(o) && !(o.inv || []).length],
+    ['nosig', 'بدون توقيع', o => PROC.poStages(o).some(x => x.key === 'signature')],
+    ['noinv', 'مستلم بدون فاتورة', o => PROC.poStages(o).some(x => x.key === 'invoice')],
     ['due', 'عليه متبقٍ للسداد', o => o.status !== 'cancelled' && p2fresh(o) && (Number(o.total) || 0) - p2paid(o) > 0.5],
-    ['late', 'استلام متأخر', o => o.status === 'issued' && !!o.delivery && o.delivery < today()]]
+    ['late', 'استلام متأخر', o => PROC.poStages(o).some(x => x.key === 'receipt' && x.late)]]
 };
 function p2Range(f) {
   const n = new Date(), y = n.getFullYear(), m = n.getMonth();
@@ -340,7 +352,7 @@ function p2PrTable(list) {
   if (!list.length) return '<div class="empty">ما فيه طلبات تطابق الفلاتر.</div>';
   return `<div style="overflow:auto"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>القسم</th><th>الغرض</th><th>الأصناف</th><th>الحالة</th></tr>` +
     list.map(p => `<tr class="click" data-pr="${esc(p.id)}"><td><b>${esc(PROC.displayNo(p))}</b></td><td>${fmtDate(p.date)}</td><td>${esc(p.requester)}</td><td>${esc(p.dept)}</td><td>${esc((p.purpose || '').slice(0, 60))}</td><td>${(p.items || []).length}</td>
-      <td class="nw">${stBadge(PR_ST, p.status)}${p.onHold ? ' <span class="p2tag hold">⏸ موقوف</span>' : ''}${p2isLate(p) ? ` <span class="p2tag late">متأخر ${p2dayTxt(p2lateDays(p))}</span>` : ''}</td></tr>`).join('') + '</table></div>';
+      <td class="nw">${stBadge(PR_ST, p.status)}${(() => { const st = PROC.prStage(p); return st ? ` <span class="p2tag ${st.onHold ? 'hold' : st.late ? 'late' : ''}">${esc(PROC.stageText(st))}</span>` : ''; })()}</td></tr>`).join('') + '</table></div>';
 }
 function p2Results(kind) {
   const list = p2List(kind), f = S.f2[kind] || {};
@@ -405,7 +417,7 @@ document.addEventListener('click', e => {
   if (a === 'vsave') p2VendorSave();
   else if (a === 'fclear') { const bar = b.closest('#f2-bar'); if (bar) { S.f2[bar.dataset.kind] = {}; p2fSave(); p2Full(); } }
   else if (a === 'hold') { const p = S.prs.find(x => x.id === b.dataset.id); if (p) p2HoldDlg(p); }
-  else if (a === 'resume') { const p = S.prs.find(x => x.id === b.dataset.id); if (p) prAct(p, { onHold: false, resumedAt: Date.now() }, 'استأنف الطلب بعد الإيقاف المؤقت').then(() => toast('استُؤنف الطلب')); }
+  else if (a === 'resume') { const p = S.prs.find(x => x.id === b.dataset.id); if (p) prAct(p, { onHold: false, resumedAt: Date.now(), holdUntil: '' }, 'استأنف الطلب بعد الإيقاف المؤقت').then(() => toast('استُؤنف الطلب')); }
 });
 
 /* ---------- التنسيق ---------- */

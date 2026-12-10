@@ -26,8 +26,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=1"></script>
-<script src="hr-app.js?v=29"></script>
+<script src="proc-common.js?v=2"></script>
+<script src="hr-app.js?v=30"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -343,8 +343,7 @@ function agExpiry(a){
 const agSoon = () => D.ags.map(a=>({a,x:agExpiry(a)})).filter(r=>r.x && (r.x.lv==='bad'||r.x.lv==='warn')).sort((p,q)=>p.x.d-q.x.d);
 
 /* ===== التقارير الشهرية: المشتريات، والعهدة منفصل. صفحة تنفتح في تبويب جديد وتنطبع أو تنحفظ PDF ===== */
-const lateNewPRs = () => { const d0=t=>{ const x=new Date(t); x.setHours(0,0,0,0); return x.getTime(); };
-  return D.prs.filter(p=>{ if(p.status!=='new'||p.onHold) return false; const t=Math.max(p.createdAt||0,p.resumedAt||0)||Date.parse(ymd(p.date)); return t && Math.round((d0(Date.now())-d0(t))/864e5)>3; }); };
+const lateNewPRs = () => D.prs.filter(p=>{ const st=PROC.prStage(p); return st && st.key==='approval' && st.late; });
 const rM = n => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const rI = n => Math.round(Number(n||0)).toLocaleString('en-US');
 const rDays = v => v==null ? '—' : v<0.5 ? 'نفس اليوم' : (Math.round(v*10)/10)+' يوم';
@@ -412,7 +411,7 @@ function procReport(mm){
       return rRow(esc(d.name), esc(d.tgt.replace('المستهدف ','')), [`<span class="${kCellState(mm,i,a)}">${esc(kCell(mm,i,a))}</span>`], [`<span class="${kState(i,b)}">${esc(kFmt(i,b))}</span>`]); }))],
     ['مدة الدورة', 'متوسط الأيام لطلبات الموقع في الشهر', rTab(['المرحلة','#المتوسط','#الأطول','#عدد الطلبات'], cyc.map(c=>rRow(esc(c.l), [rDays(c.avg)], [c.max==null?'—':rDays(c.max)], [c.n])))],
     ['المتأخر', 'الطلبات والأوامر المفتوحة حتى تاريخ إعداد التقرير، وتأخر التسليم خلال الشهر',
-      `<div class="two"><div><h3>طلبات بدون رد أكثر من 3 أيام</h3>${rTab(['الطلب','الإدارة','#من'], lateNew.map(p=>rRow(esc(PROC.displayNo(p)), esc(p.dept||''), [dayW(daysSince(p.createdAt||p.date))])))}</div>
+      `<div class="two"><div><h3>طلبات تجاوزت هدف الاعتماد (3 أيام عمل)</h3>${rTab(['الطلب','الإدارة','#من'], lateNew.map(p=>rRow(esc(PROC.displayNo(p)), esc(p.dept||''), [dayW(PROC.prStage(p).age)])))}</div>
       <div><h3>أوامر تجاوزت موعد التسليم ولم تُستلم</h3>${rTab(['الأمر','المورد','#متأخر'], lateDel.map(o=>rRow(esc(PROC.displayNo(o)), esc(o.vendorName||''), [dayW(dayDiff(o.delivery,t))])))}</div></div>
       <h3 style="margin-top:12px">تسليم متأخر خلال ${esc(label)}</h3>${rTab(['الأمر','المورد','الموعد','الاستلام','#التأخير'], lateM.map(o=>rRow(esc(PROC.displayNo(o)), esc(o.vendorName||''), ymd(o.delivery), ymd(o.receipt.date), [dayW(dayDiff(o.delivery,o.receipt.date))])))}`],
     ['الفوترة والسداد', 'لأوامر الشهر', `<div class="boxes">${rBox('ملتزم به', rI(com), plW(posM.length,'أمر'))}${rBox('مفوتر', rI(inv), com?Math.round(inv/com*100)+'% من الملتزم':'')}${rBox('مدفوع', rI(paid), com?Math.round(paid/com*100)+'% من الملتزم':'')}${rBox('المتبقي للسداد', rI(Math.max(0,com-paid)))}</div>`],
@@ -495,18 +494,18 @@ window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), ve
   kpi:m=>{ const k=kpiCalc(m); return {vals:[k.k1,k.k2,k.k3,k.k4], k}; }, get K_DEF(){ return K_DEF; }, kFmt:(i,v)=>kFmt(i,v), kState:(i,v)=>kState(i,v), kCell:(p,i,v)=>kCell(p,i,v), kCellState:(p,i,v)=>kCellState(p,i,v),
   cusCalc:c=>cusCalc(c), openCus:()=>openCus(), budgetTotals:()=>budgetTotals(), actuals:y=>actuals(y), BUD_CATS, PR_ST, PO_ST,
   alerts:()=>{ const out=[];
-    const late=D.pos.filter(o=>o.status==='issued' && daysSince(o.createdAt||o.date)>14);
-    if(late.length) out.push(['warn',`${late.length} أمر شراء له أكثر من 14 يوم بدون استلام: ${late.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'proc']);
-    // المرحلة الثانية: الطلب الجديد بدون رد أكثر من 3 أيام (الموقوف مؤقتًا ما يدخل، والمهلة تبدأ من جديد بعد الاستئناف)
-    const d0=t=>{ const x=new Date(t); x.setHours(0,0,0,0); return x.getTime(); };
-    const lateNew=D.prs.filter(p=>{ if(p.status!=='new'||p.onHold) return false; const t=Math.max(p.createdAt||0,p.resumedAt||0)||Date.parse(ymd(p.date)); return t && Math.round((d0(Date.now())-d0(t))/864e5)>3; });
-    if(lateNew.length) out.push(['warn',`${lateNew.length} طلب شراء جديد له أكثر من 3 أيام بدون رد: ${lateNew.slice(0,4).map(p=>PROC.displayNo(p)).join('، ')}`,'proc']);
+    // مدد المراحل بأيام العمل (الجمعة والسبت خارج الحساب) من proc-common.js؛ التنبيه ملخص واحد ويربط بصفحة «يحتاج متابعة»
+    const stageAlert=(rows,label)=>{ if(rows.length) out.push(['warn',`${rows.length} ${label}: ${rows.slice(0,4).map(x=>PROC.displayNo(x)).join('، ')}`,'follow-up']); };
+    stageAlert(D.prs.filter(p=>{ const st=PROC.prStage(p); return st && st.key==='approval' && st.late; }),'طلب شراء تجاوز هدف الاعتماد (3 أيام عمل)');
+    stageAlert(D.prs.filter(p=>{ const st=PROC.prStage(p); return st && st.key==='order' && st.late; }),'طلب معتمد تجاوز هدف إصدار أمر الشراء (3 أيام عمل)');
+    const poStageRows=key=>D.pos.filter(o=>PROC.poStages(o).some(st=>st.key===key && st.late));
+    stageAlert(poStageRows('signature'),'أمر شراء تجاوز هدف توقيع المعتمد (يوما عمل)');
+    stageAlert(poStageRows('receipt'),'أمر شراء تجاوز تاريخ التسليم المطلوب ولم يُستلم');
+    stageAlert(poStageRows('invoice'),'أمر مستلم تجاوز هدف الفوترة (7 أيام عمل)');
     const c=openCus(); if(c){ const k=cusCalc(c); if(k.ceiling && k.closing < k.ceiling*0.2) out.push(['bad',`رصيد ${c.name} ${money(k.closing)} ريال، أقل من 20% من السقف. وقت طلب التعويض (${money(k.need)} ريال)`,'cust']); }
     const bt=budgetTotals(); if(bt){ const act=actuals(2027); BUD_CATS.forEach(k=>{ const b=bt.rec[k]||0, a=act[k]||{po:0,cus:0}, u=a.po+a.cus; if(b && u/b>=0.8) out.push([u>b?'bad':'warn',`تصنيف «${k}» في ميزانية 2027 وصل ${(u/b*100).toFixed(0)}% (${int(u)} من ${int(b)} ريال)`,'bud']); }); }
     const L=Date.parse('2026-12-08'), fresh=D.pos.filter(o=>o.status!=='cancelled' && (o.createdAt||0)>=L), docsOf=o=>(D.docs||[]).filter(d=>d.poId===o.id||(o.prId&&d.prId===o.prId&&!d.poId));
     const noQ=fresh.filter(o=>!docsOf(o).some(d=>d.type==='عرض سعر')); if(noQ.length) out.push(['warn',`${noQ.length} أمر شراء بدون عرض سعر مرفق: ${noQ.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'proc']);
-    const noSig=fresh.filter(o=>!o.signedAt); if(noSig.length) out.push(['warn',`${noSig.length} أمر شراء بانتظار توقيع المعتمد: ${noSig.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'proc']);
-    const noInv=fresh.filter(o=>['received','closed'].includes(o.status) && !(o.inv||[]).length); if(noInv.length) out.push(['warn',`${noInv.length} أمر مستلم بدون فاتورة أو عرض سعر مسجّل للسداد`,'proc']);
     const seen={}, dup=new Set(), invNo=v=>String(v??'').trim(), invKey=v=>invNo(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\p{L}\p{N}]+/gu,'').toLowerCase();
     D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.inv||[]).forEach(x=>{ const no=invNo(x.no), nk=invKey(no); if(!nk) return; const k=vKey(o.vendorName)+'|'+nk; if(seen[k]&&seen[k]!==PROC.displayNo(o)) dup.add(no); seen[k]=PROC.displayNo(o); }));
     if(dup.size) out.push(['bad',`أرقام فواتير مكررة لنفس المورد: ${[...dup].slice(0,4).join('، ')}`,'proc']);
@@ -525,10 +524,11 @@ function vHome(){
   const used = bt ? BUD_CATS.reduce((a,k)=>a+((act[k]||{}).po||0)+((act[k]||{}).cus||0),0) : 0;
   const pct = bt && bt.total ? used/bt.total*100 : 0;
   const inSelYear = x => inYear(x.date || x.createdAt,y);
+  const prio={urgent:0,warn:1,normal:2,info:3};
   const waiting = [
-    ...D.prs.filter(p=>(p.status==='new'||p.status==='approved') && inSelYear(p)).map(p=>({k:'pr',id:p.id,no:PROC.displayNo(p),what:p.status==='new'?'طلب ينتظر الاعتماد':'معتمد وينتظر أمر شراء',who:p.dept||'',d:daysSince(p.decidedAt||p.createdAt||p.date),st:p.status,map:PR_ST})),
-    ...D.pos.filter(o=>o.status==='issued' && inSelYear(o)).map(o=>({k:'po',id:o.id,no:PROC.displayNo(o),what:'أمر شراء ينتظر الاستلام',who:o.vendorName||'',d:daysSince(o.createdAt||o.date),st:o.status,map:PO_ST}))
-  ].sort((a,b)=>b.d-a.d);
+    ...D.prs.filter(p=>(p.status==='new'||p.status==='approved') && inSelYear(p)).map(p=>{ const st=PROC.prStage(p); return {k:'pr',id:p.id,no:PROC.displayNo(p),stage:st,who:p.dept||'',st:p.status,map:PR_ST}; }),
+    ...D.pos.filter(o=>o.status!=='cancelled' && inSelYear(o)).flatMap(o=>PROC.poStages(o).map(st=>({k:'po',id:o.id,no:PROC.displayNo(o),stage:st,who:o.vendorName||'',st:o.status,map:PO_ST})))
+  ].filter(w=>w.stage).sort((a,b)=>(prio[a.stage.priority]-prio[b.stage.priority]) || ((b.stage.overdue||b.stage.age||0)-(a.stage.overdue||a.stage.age||0)));
   return `<div class="grid k4">
     <div class="kpi click" data-tab="proc"><span class="l">طلبات جديدة</span><span class="v">${N(nNew)}</span><span class="s">تنتظر الاعتماد</span></div>
     <div class="kpi click" data-tab="proc"><span class="l">معتمدة بدون أمر شراء</span><span class="v">${N(nApp)}</span><span class="s">جاهزة لإصدار الأمر</span></div>
@@ -541,9 +541,9 @@ function vHome(){
     <div class="kpi click" data-tab="bud"><span class="l">المصروف من ميزانية 2027</span><span class="v">${bt?N(pct.toFixed(1)+'%'):'—'}</span>
       ${bt?`<div class="bar ${pctCls(pct)}"><i style="width:${Math.min(100,pct)}%"></i></div><span class="s">${N(int(used))} من ${N(int(bt.total))} ريال</span>`:'<span class="s">ما انرفعت الميزانية بعد</span>'}</div>
   </div><div class="gap"></div>
-  <div class="card pad"><h2>يحتاج متابعة</h2><p class="sub">الطلبات والأوامر المفتوحة، الأقدم أول</p>
-   ${waiting.length?`<div class="tw"><table><tr><th>الرقم</th><th>الحالة</th><th>المطلوب</th><th>الإدارة / المورد</th><th class="n">من كم يوم</th></tr>
-   ${waiting.slice(0,12).map(w=>`<tr><td><b><a class="proc-link" href="${w.k==='po'?PROC.poLink(w.id):PROC.prLink(w.id)}">${esc(w.no)}</a></b></td><td><span class="st ${w.st}">${esc(w.map[w.st])}</span></td><td>${esc(w.what)}</td><td>${esc(w.who)}</td><td class="n"><span class="age ${ageCls(w.d)}">${N(w.d)}</span></td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه شي ينتظر 👌</div>'}
+  <div class="card pad"><h2>يحتاج متابعة</h2><p class="sub">مراحل الطلبات والأوامر المفتوحة بأيام العمل (بدون الجمعة والسبت)، الأعلى أولوية أولًا · <a href="#follow-up">فتح صفحة المتابعة كاملة</a></p>
+   ${waiting.length?`<div class="tw"><table><tr><th>الرقم</th><th>الحالة</th><th>المرحلة والعمر</th><th>الإدارة / المورد</th></tr>
+   ${waiting.slice(0,12).map(w=>`<tr><td><b><a class="proc-link" href="${w.k==='po'?PROC.poLink(w.id):PROC.prLink(w.id)}">${esc(w.no)}</a></b></td><td><span class="st ${w.st}">${esc(w.map[w.st])}</span></td><td>${esc(PROC.stageText(w.stage))}</td><td>${esc(w.who)}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه شي ينتظر 👌</div>'}
   </div>`;
 }
 
@@ -579,14 +579,14 @@ function vProc(){
       ${depts.length?`<div class="rows">${depts.map(([k,v])=>`<div class="hrow"><div class="t">${esc(k)}</div><div class="bar"><i style="width:${v/dmax*100}%"></i></div><div class="a">${N(int(v))}</div></div>`).join('')}</div>`:'<div class="empty">ما فيه أوامر في هالسنة</div>'}</div>
   </div><div class="gap"></div>
   <div class="card pad"><h2>طلبات مفتوحة · ${y}</h2><p class="sub">جديدة أو معتمدة بدون أمر شراء في السنة المختارة</p>
-   ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th class="n">من كم يوم</th></tr>
-   ${open.map(p=>{const d=daysSince(p.createdAt||p.date);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td class="n"><span class="age ${ageCls(d)}">${N(d)}</span></td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
+   ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th></tr>
+   ${open.map(p=>{const st=PROC.prStage(p);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td>${esc(st?PROC.stageText(st):'—')}</td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
   </div><div class="gap"></div>
   <div class="card pad"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${y===2027?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختاري تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط؛ تصنيف ميزانية 2027 يظهر عند اختيار 2027'}</p>
-   ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الإدارة</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th></tr>
+   ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الإدارة</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>المرحلة الحالية</th></tr>
    ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.vendorName||'')}</td><td>${esc(o.dept||'')}</td>
      <td>${y===2027?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
-     <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
+     <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
   </div>`;
 }
 
