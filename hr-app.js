@@ -438,6 +438,8 @@ const NAV = [
     { k: 'ic-spend', l: 'المصروفات', i: 'wallet', d: 'طلبات الصرف والفواتير وأوامر الشراء' },
     { k: 'ic-events', l: 'الفعاليات والتقويم', i: 'cal', d: 'القائمة والتقويم السنوي' },
     { k: 'ic-employees', l: 'الموظفون والاستحقاقات', i: 'users', d: 'الميلاد والانضمام والاستحقاقات' },
+    // مركز قياس تجربة الموظف: مستقل وبياناته في مكانها، يفتح في تبويب جديد
+    { href: 'https://claude.ai/artifact/7pesLaEDijv3W941wbnnhr', external: true, l: 'الاستبيانات', i: 'target', d: 'مركز قياس تجربة الموظف' },
     { k: 'ic-plan', l: 'تخطيط الميزانية', i: 'list', d: 'البنود مقابل المستحقين' },
     { k: 'ic-request', l: 'طلب اعتماد الميزانية', i: 'doc', d: 'الخطاب كاملًا' },
     { k: 'ic-setup', l: 'الميزانيات والبنود', i: 'gear', d: 'إدارة الميزانيات' },
@@ -497,7 +499,7 @@ function shell() {
 }
 function renderNav() {
   const r = S.route;
-  const a = i => i.href ? `<a href="${i.href}">${ico(i.i)}<span>${esc(i.l)}</span><span class="ext">↗</span></a>`
+  const a = i => i.href ? `<a href="${esc(i.href)}"${i.external ? ` target="_blank" rel="noopener noreferrer" title="${esc((i.d ? i.d + ' — ' : '') + 'يفتح في تبويب جديد')}"` : ''}>${ico(i.i)}<span>${esc(i.l)}</span><span class="ext" aria-hidden="true"${i.external ? ' style="margin-inline-start:2px"' : ''}>↗</span>${i.external ? '<span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">(يفتح في تبويب جديد)</span>' : ''}</a>`
     : `<a href="#${i.k}" ${r === i.k ? 'aria-current="page"' : ''} title="${esc(i.d || '')}">${ico(i.i)}<span>${esc(i.l)}</span></a>`;
   $('#nav').innerHTML = NAV.map(n => {
     if (!n.items) return a(n);
