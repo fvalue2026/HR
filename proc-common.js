@@ -354,6 +354,60 @@
     return stage.label + ' · ' + stage.age + ' يوم عمل' + target + (stage.late ? ' · متأخر' : stage.near ? ' · قريب من الهدف' : '');
   }
 
+  /* رابط تعبئة استبيان رضا الموظف عن خدمة طلب الشراء (Microsoft Forms).
+     هذا رابط التعبئة للموظفين، وليس رابط تصميم النموذج. */
+  const SURVEY_URL = 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DQSIkWdsW0yxEjajBLZtrQAAAAAAAAAAAAO__qlgxJVUNVU5TE9ORjg3VU9FMkpRR0k4V01TVjFMTi4u';
+
+  const cleanText = value => String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanText(value).toLowerCase());
+  const companyEmail = value => {
+    const email = cleanText(value).toLowerCase();
+    return validEmail(email) && email.endsWith('@valuecapital.sa') ? email : '';
+  };
+
+  /* مطابقة دليل الموظفين بالاسم الدقيق فقط، وبريد شركة واحد غير مكرر؛
+     لا نخمن بريدًا من الاسم ولا نختار بين موظفين بنفس الاسم. */
+  function employeeEmailByName(name, employees) {
+    const wanted = cleanText(name);
+    if (!wanted || !Array.isArray(employees)) return '';
+    const emails = [...new Set(employees
+      .filter(employee => employee && cleanText(employee.name) === wanted)
+      .map(employee => companyEmail(employee.email))
+      .filter(Boolean))];
+    return emails.length === 1 ? emails[0] : '';
+  }
+
+  /* إيميل جاهز mailto يفتحه برنامج البريد عند المستخدم؛ لا إرسال تلقائي
+     ولا تأكيد أن الرسالة أُرسلت فعلًا. */
+  function surveyEmail(input) {
+    const opts = input || {};
+    const to = cleanText(opts.to).toLowerCase();
+    const name = cleanText(opts.name);
+    const prNo = cleanText(opts.prNo);
+    const poNo = cleanText(opts.poNo);
+    const subject = 'استبيان رضاك عن خدمة طلب الشراء';
+    const requestRef = prNo ? 'طلب الشراء رقم ' + prNo : 'طلب الشراء';
+    const orderRef = poNo ? ' (أمر الشراء رقم ' + poNo + ')' : '';
+    const body = [
+      'السلام عليكم' + (name ? ' ' + name : '') + '،',
+      '',
+      'أُقفل ' + requestRef + orderRef + ' بعد استلامه.',
+      '',
+      'نرجو تعبئة استبيان الرضا عن خدمة المشتريات لتطويرها وتحسين تجربتك:',
+      SURVEY_URL,
+      '',
+      'ملاحظاتك محل تقديرنا. شاكرين تعاونك.',
+      '',
+      'مع أطيب التحيات،',
+      'إدارة الموارد البشرية',
+      'قيمة المالية'
+    ].join('\n');
+    const href = 'mailto:' + encodeURIComponent(to) +
+      '?subject=' + encodeURIComponent(subject) +
+      '&body=' + encodeURIComponent(body);
+    return { to, subject, body, href };
+  }
+
   const api = Object.freeze({
     PR_ST,
     PO_ST,
@@ -377,7 +431,12 @@
     stageText,
     MATCH_MARGIN,
     poMatch,
-    matchFollowIssues
+    matchFollowIssues,
+    SURVEY_URL,
+    validEmail,
+    companyEmail,
+    employeeEmailByName,
+    surveyEmail
   });
 
   global.PROC = api;
