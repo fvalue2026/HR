@@ -26,8 +26,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=2"></script>
-<script src="hr-app.js?v=30"></script>
+<script src="proc-common.js?v=3"></script>
+<script src="hr-app.js?v=31"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -506,9 +506,9 @@ window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), ve
     const bt=budgetTotals(); if(bt){ const act=actuals(2027); BUD_CATS.forEach(k=>{ const b=bt.rec[k]||0, a=act[k]||{po:0,cus:0}, u=a.po+a.cus; if(b && u/b>=0.8) out.push([u>b?'bad':'warn',`تصنيف «${k}» في ميزانية 2027 وصل ${(u/b*100).toFixed(0)}% (${int(u)} من ${int(b)} ريال)`,'bud']); }); }
     const L=Date.parse('2026-12-08'), fresh=D.pos.filter(o=>o.status!=='cancelled' && (o.createdAt||0)>=L), docsOf=o=>(D.docs||[]).filter(d=>d.poId===o.id||(o.prId&&d.prId===o.prId&&!d.poId));
     const noQ=fresh.filter(o=>!docsOf(o).some(d=>d.type==='عرض سعر')); if(noQ.length) out.push(['warn',`${noQ.length} أمر شراء بدون عرض سعر مرفق: ${noQ.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'proc']);
-    const seen={}, dup=new Set(), invNo=v=>String(v??'').trim(), invKey=v=>invNo(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\p{L}\p{N}]+/gu,'').toLowerCase();
-    D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.inv||[]).forEach(x=>{ const no=invNo(x.no), nk=invKey(no); if(!nk) return; const k=vKey(o.vendorName)+'|'+nk; if(seen[k]&&seen[k]!==PROC.displayNo(o)) dup.add(no); seen[k]=PROC.displayNo(o); }));
-    if(dup.size) out.push(['bad',`أرقام فواتير مكررة لنفس المورد: ${[...dup].slice(0,4).join('، ')}`,'proc']);
+    // ملخص المطابقة الثلاثية: فرق أو تكرار أو عيوب استلام أو سداد زائد أو غياب بيانات الاستلام، دون تكرار مرحلتي الفاتورة والسداد
+    const matchBad=D.pos.filter(o=>PROC.matchFollowIssues(o,D.pos).length);
+    if(matchBad.length) out.push(['bad',`${matchBad.length} أمر شراء فيه مشكلة مطابقة ثلاثية تحتاج مراجعة: ${matchBad.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'follow-up']);
     const soon=agSoon(), list=l=>l.slice(0,4).map(r=>`${r.a.vendor} (${ymd(r.a.endDate)})`).join('، ');
     const exA=soon.filter(r=>r.x.d<0), a30=soon.filter(r=>r.x.d>=0&&r.x.lv==='bad'), a60=soon.filter(r=>r.x.lv==='warn');
     if(exA.length) out.push(['bad',`${exA.length===1?'اتفاقية توريد انتهت':exA.length+' اتفاقيات توريد انتهت'} ولم تُجدد: ${list(exA)}`,'kpi']);
@@ -586,7 +586,7 @@ function vProc(){
    ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الإدارة</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>المرحلة الحالية</th></tr>
    ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.vendorName||'')}</td><td>${esc(o.dept||'')}</td>
      <td>${y===2027?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
-     <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
+     <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}${(()=>{ const m=o.status!=='cancelled'?PROC.poMatch(o,D.pos):null; return m&&['review','incomplete'].includes(m.status)?` · <b>${esc(m.label)}</b>`:''; })()}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
   </div>`;
 }
 

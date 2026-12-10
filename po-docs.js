@@ -108,27 +108,44 @@ async function dxView(id) {
   } catch (e) { w.querySelector('#dxv-b').innerHTML = `<div class="dxwarn" style="margin:20px">تعذّر تحميل الملف (${esc(e && e.code || 'خطأ')})</div>`; }
 }
 
-/* ---------- الفوترة والسداد ---------- */
+/* ---------- المطابقة الثلاثية والفوترة والسداد ---------- */
 const invSum = (o, paidOnly) => (o.inv || []).filter(x => !paidOnly || x.paid).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+/* تحذيرات الفاتورة صارت من منطق المطابقة المشترك في proc-common.js حتى لا تختلف بين الصفحات */
 function invIssues(o) {
-  const out = [], inv = o.inv || [], tI = invSum(o);
-  inv.forEach(x => {
-    const no = String(x.no || '').trim(); if (!no) return;
-    const dup = S.pos.find(p => p.id !== o.id && p.status !== 'cancelled' && (p.inv || []).some(y => String(y.no || '').trim() === no && (p.vendorName || '') === (o.vendorName || '')));
-    if (dup) out.push(`الرقم ${no} مسجّل كذلك على الأمر ${dup.no} لنفس المورد. تأكدي إنها مو فاتورة مكررة.`);
-    if (inv.filter(y => String(y.no || '').trim() === no).length > 1) out.push(`الرقم ${no} مسجّل أكثر من مرة على هذا الأمر.`);
-  });
-  if (tI > (Number(o.total) || 0) + 1) out.push(`مجموع الفواتير ${money(tI)} أكبر من قيمة الأمر ${money(o.total)}.`);
-  else if (inv.length && ['received', 'closed'].includes(o.status) && Math.abs(tI - (Number(o.total) || 0)) > 1) out.push(`مجموع الفواتير ${money(tI)} يختلف عن قيمة الأمر ${money(o.total)} بـ ${money(Math.abs(tI - o.total))}.`);
-  return [...new Set(out)];
+  return PROC.poMatch(o, S.pos).issues
+    .filter(i => ['duplicate-invoice', 'invoice-diff'].includes(i.key)).map(i => i.text);
+}
+const MATCH_TONE = { complete: '#18794E', review: '#B42318', incomplete: '#9A5B00', historical: '#6E6787', pending: '#6E6787', cancelled: '#6E6787' };
+function matchSection(o) {
+  if (!S.admin || o.status === 'cancelled') return '';
+  const m = PROC.poMatch(o, S.pos);
+  const cell = (l, v, sub) => `<div><span>${l}</span><b>${v}</b>${sub ? `<div class="dxsub">${sub}</div>` : ''}</div>`;
+  const invSub = m.invoice.count
+    ? esc(m.invoice.numbers.join('، ') || 'بدون رقم') + (Math.abs(m.invoice.diff) > PROC.MATCH_MARGIN
+      ? ` · الفرق عن الأمر ${money(Math.abs(m.invoice.diff))} ر.س ${m.invoice.diff > 0 ? 'زيادة' : 'نقص'}` : ' · ضمن هامش ريال من الأمر')
+    : 'غير مسجلة';
+  const paySub = m.payment.state === 'none' ? '—'
+    : `مدفوع ${money(m.payment.paid)} ر.س` + (m.payment.remaining > PROC.MATCH_MARGIN ? ` · المتبقي ${money(m.payment.remaining)} ر.س` : '');
+  const mc = o.matchAtClose;
+  return `<div class="dxbox nopr"><div class="dxhead"><div><b>المطابقة الثلاثية</b>
+    <div class="dxsub">أمر الشراء والاستلام والفاتورة والسداد على مستوى المستند · فرق ريال أو أقل ضمن هامش التقريب</div></div>
+    <b style="color:${MATCH_TONE[m.status]}">${esc(m.label)}</b></div>
+   <div class="invk">
+    ${cell('أمر الشراء', money(m.orderTotal) + ' ر.س', m.vat ? 'منها ضريبة ' + money(m.vat) + ' ر.س' : '')}
+    ${cell('الاستلام', esc(m.receipt.label), m.receipt.date ? esc(m.receipt.date) : '')}
+    ${cell('الفاتورة', m.invoice.count ? money(m.invoice.total) + ' ر.س' : '—', invSub)}
+    ${cell('السداد', esc(m.payment.label), paySub)}
+   </div>
+   ${m.issues.map(i => `<div class="${i.severity === 'info' ? 'dxsub' : 'dxwarn'}"${i.severity === 'info' ? ' style="margin-top:6px"' : ''}>${esc(i.text)}</div>`).join('')}
+   ${o.status === 'closed' && mc ? `<div class="dxsub" style="margin-top:8px">أُغلق الأمر ${mc.at ? esc(fmtDT(mc.at)) : ''} وحالة المطابقة عند الإغلاق: ${esc(mc.label || '')}${mc.override ? ' · أُغلق رغم تحذير المطابقة' : ''}${mc.reason ? ' · سبب التجاوز: ' + esc(mc.reason) : ''}</div>` : ''}
+  </div>`;
 }
 function invSection(o) {
   if (!S.admin || o.status === 'cancelled') return '';
-  const inv = o.inv || [], tI = invSum(o), tP = invSum(o, true), total = Number(o.total) || 0, iss = invIssues(o);
+  const inv = o.inv || [], tI = invSum(o), tP = invSum(o, true), total = Number(o.total) || 0;
   const invDocs = docsOf('po', o).filter(d => /فاتورة|عرض سعر/.test(d.type));
   return `<div class="dxbox nopr"><div class="dxhead"><div><b>الفوترة والسداد</b><div class="dxsub">السداد عندكم على عرض السعر، فسجّلي هنا عرض السعر أو الفاتورة اللي انصرف عليها المبلغ</div></div></div>
    <div class="invk"><div><span>ملتزم به (قيمة الأمر)</span><b>${money(total)}</b></div><div><span>مفوتر</span><b>${money(tI)}</b></div><div><span>مدفوع</span><b>${money(tP)}</b></div><div class="${total - tP > 0.5 ? 'due' : ''}"><span>المتبقي للسداد</span><b>${money(Math.max(0, total - tP))}</b></div></div>
-   ${iss.map(t => `<div class="dxwarn">${esc(t)}</div>`).join('')}
    ${inv.length ? `<div class="tbl-wrap"><table class="dxt"><thead><tr><th>الرقم</th><th>التاريخ</th><th>المبلغ</th><th>المستند</th><th>السداد</th><th></th></tr></thead><tbody>${inv.map(x => {
       const d = x.docId && S.docs.find(y => y.id === x.docId);
       return `<tr><td>${esc(x.no || '—')}</td><td class="nw">${esc(x.date || '—')}</td><td class="nw">${money(x.amount)}</td><td>${d ? `<button class="sbtn sbtn-outline sm" data-dx="view" data-id="${esc(d.id)}">${esc(d.type)}</button>` : '—'}</td>
