@@ -703,7 +703,7 @@ function heroScene() {
 }
 function heroHtml(feat) {
   return `<section class="hero">${heroScene()}
-    <div class="txt"><h2>مرحبًا بكِ</h2><p>لوحة القسم — قيمة المالية · التواصل الداخلي والمشتريات والعهدة في مكان واحد.</p>
+    <div class="txt"><h2>مرحبًا بكِ${ACC.nameOf && ACC.nameOf(S.uid) ? ' ' + esc(ACC.nameOf(S.uid)) : ''}</h2><p>لوحة القسم — قيمة المالية · التواصل الداخلي والمشتريات والعهدة في مكان واحد.</p>
     <span class="when">${esc(DOW[new Date().getDay()])}، ${esc(dateAr(today()))}${feat ? ` · القادم: ${esc(feat.title)}` : ''}</span></div></section>`;
 }
 function featureCard(i) {
