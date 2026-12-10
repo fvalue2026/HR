@@ -2,187 +2,39 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#442182">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>PAGE 51 · Value Notebook</title>
+<meta name="theme-color" content="#442182">
+<title>Value Notebook · قيمة المالية</title>
+<!--
+  رابط باركود دفتر Value Notebook (PAGE 51).
+  الباركود المطبوع ثابت على: https://fvalue2026.github.io/HR/notebook/
+  لتغيير وجهة الباركود: بدّلي رابط الاستوديو في المواضع الثلاثة بهذا الملف بالرابط الجديد.
+-->
+<script>var TARGET = "https://value-voice.valuecapital.workers.dev/studio/";</script>
+<meta http-equiv="refresh" content="1; url=https://value-voice.valuecapital.workers.dev/studio/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--p:#442182;--p2:#2f1663;--lav:#efe9f8;--lav2:#e2d8f3;--ink:#1f1535;--mut:#5f547a;--ok:#1a7a4a;--line:#ddd3ef}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--lav);color:var(--ink);font-family:Almarai,"Segoe UI",Tahoma,sans-serif;-webkit-tap-highlight-color:transparent}
-.wrap{max-width:560px;margin:0 auto;padding:0 18px 40px}
-header{background:var(--p);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 26px;border-radius:0 0 26px 26px}
-header .in{max-width:560px;margin:0 auto}
-.top{display:flex;align-items:center;justify-content:space-between}
-.mk{width:38px;height:auto;color:#fff;display:block}
-.pg{font-size:12px;letter-spacing:4px;font-weight:700;color:#d9ccf2}
-h1{margin:22px 0 6px;font-size:26px;font-weight:800;line-height:1.35}
-.en{font-size:14px;color:#d9ccf2;direction:ltr;text-align:right;margin:0}
-.lock{display:flex;gap:8px;align-items:center;margin-top:16px;font-size:12.5px;color:#e6dcf7;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:9px 12px}
-.lock svg{flex:none}
-.card{background:#fff;border-radius:20px;padding:20px;margin-top:16px;box-shadow:0 1px 2px rgba(31,21,53,.06)}
-.rec{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:-18px}
-.mic{width:96px;height:96px;border-radius:50%;border:0;background:#fff;color:var(--p);box-shadow:0 8px 24px rgba(68,33,130,.25);display:grid;place-items:center;cursor:pointer;transition:transform .15s}
-.mic:active{transform:scale(.96)}
-.mic.on{background:#b42318;color:#fff;animation:pulse 1.4s infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(180,35,24,.45)}70%{box-shadow:0 0 0 18px rgba(180,35,24,0)}100%{box-shadow:0 0 0 0 rgba(180,35,24,0)}}
-.st{font-size:14px;color:var(--mut);min-height:22px;text-align:center}
-.bar{height:6px;background:var(--lav2);border-radius:6px;overflow:hidden;width:220px;display:none}
-.bar i{display:block;height:100%;width:0;background:var(--p);transition:width .2s}
-label.l{display:block;font-size:13px;font-weight:700;color:var(--mut);margin-bottom:8px}
-textarea{width:100%;min-height:140px;border:1.5px solid var(--line);border-radius:14px;padding:14px;font:inherit;font-size:16px;line-height:1.8;color:var(--ink);resize:vertical;background:#fdfcff}
-textarea:focus{outline:2px solid var(--p);outline-offset:1px}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.btn{border:0;border-radius:12px;padding:11px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-height:44px;background:var(--lav);color:var(--p)}
-.btn.pri{background:var(--p);color:#fff}
-.btn.ghost{background:transparent;border:1.5px solid var(--line)}
-.btn:disabled{opacity:.45}
-.tabs{display:flex;background:#fff;border-radius:14px;padding:4px;margin-top:20px}
-.tabs button{flex:1;border:0;background:transparent;font:inherit;font-weight:700;font-size:14px;color:var(--mut);padding:10px;border-radius:10px;min-height:44px;cursor:pointer}
-.tabs button.on{background:var(--p);color:#fff}
-.note{border-top:1px solid var(--line);padding:14px 0}
-.note:first-child{border-top:0;padding-top:0}
-.note .d{font-size:12px;color:var(--mut);margin-bottom:6px}
-.note .t{white-space:pre-wrap;line-height:1.8;font-size:15px}
-.note .row{margin-top:8px}.note .btn{min-height:38px;padding:8px 11px;font-size:13px}
-.task{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
-.task:first-child{border-top:0}
-.task input{width:22px;height:22px;accent-color:var(--p);margin-top:3px;flex:none}
-.task span{line-height:1.7}
-.task.done span{text-decoration:line-through;color:var(--mut)}
-.empty{color:var(--mut);font-size:14px;text-align:center;padding:16px 0}
-.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
-.toast.on{opacity:1}
-footer{text-align:center;color:var(--mut);font-size:12px;margin-top:28px;line-height:1.8}
-.hide{display:none!important}
+  html,body{margin:0;height:100%;background:#F3EFFA;color:#1F1535;font-family:Almarai,sans-serif}
+  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 20px;box-sizing:border-box;text-align:center}
+  svg{width:64px;height:auto;color:#442182}
+  p{margin:0;font-size:16px;line-height:1.8}
+  a{display:inline-block;background:#442182;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:12px}
+  a:focus-visible{outline:3px solid #9C82CF;outline-offset:3px}
+  small{color:#5F547A;font-size:12px;direction:ltr}
 </style>
 </head>
 <body>
-<header><div class="in">
-  <div class="top"><svg viewBox="374 0 281 177" aria-hidden="true" class="mk"><path fill="currentColor" d="M 375.988281 0 L 457.15625 142.136719 C 463.144531 152.628906 471.351562 160.898438 481.097656 166.554688 C 490.914062 172.257812 502.292969 175.308594 514.542969 175.308594 L 515.390625 175.308594 C 527.640625 175.308594 539.019531 172.257812 548.839844 166.554688 L 514.964844 107.242188 L 472.667969 33.171875 C 460.640625 12.109375 439.691406 0 415.28125 0 Z M 375.988281 0 "/><path fill="currentColor" d="M 614.652344 0 C 590.242188 0 569.292969 12.109375 557.265625 33.171875 L 540.847656 61.921875 C 568.421875 67.945312 594.558594 72.097656 616.308594 65.914062 L 616.304688 65.914062 L 653.945312 0 Z M 514.964844 107.242188 L 548.839844 166.554688 C 558.582031 160.898438 566.789062 152.628906 572.777344 142.136719 L 603 89.21875 C 580.617188 90.847656 555.921875 86.003906 530.382812 80.242188 Z M 514.964844 107.242188 "/></svg><span class="pg">PAGE 51</span></div>
-  <h1>انتهت الصفحات، لكن أفكارك مستمرة.</h1>
-  <p class="en">Some ideas need more than paper.</p>
-  <div class="lock"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>صوتك وملاحظاتك تبقى في جهازك، ولا تُرسل لأي خادم.</div>
-</div></header>
-
-<main class="wrap">
-  <div class="rec">
-    <button class="mic" id="mic" aria-label="ابدأ التسجيل"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
-    <div class="st" id="st">اضغط وسجّل فكرتك</div>
-    <div class="bar" id="bar"><i id="barI"></i></div>
-  </div>
-
-  <section class="card">
-    <label class="l" for="txt">الملاحظة</label>
-    <textarea id="txt" placeholder="سجّل بصوتك أو اكتب هنا…"></textarea>
-    <div class="row">
-      <button class="btn pri" id="save">حفظ الملاحظة</button>
-      <button class="btn" id="toTasks">حوّلها لمهام</button>
-      <button class="btn ghost" id="demo">تجربة بنص جاهز</button>
-    </div>
-  </section>
-
-  <div class="tabs" role="tablist">
-    <button class="on" data-tab="notes" role="tab">ملاحظاتي</button>
-    <button data-tab="tasks" role="tab">المهام</button>
-  </div>
-  <section class="card" id="notesBox"></section>
-  <section class="card hide" id="tasksBox"></section>
-
-  <footer>Value Notebook · Beyond Paper<br>قيمة المالية · نموذج أولي</footer>
+<main>
+  <svg viewBox="374 0 281 177" aria-hidden="true"><path fill="currentColor" d="M375.988 0 457.156 142.137C463.145 152.629 471.352 160.898 481.098 166.555 490.914 172.258 502.293 175.309 514.543 175.309H515.391C527.641 175.309 539.02 172.258 548.84 166.555L514.965 107.242 472.668 33.172C460.641 12.109 439.691 0 415.281 0Z"/><path fill="currentColor" d="M614.652 0C590.242 0 569.293 12.109 557.266 33.172L540.848 61.922C568.422 67.945 594.559 72.098 616.309 65.914L653.945 0ZM514.965 107.242 548.84 166.555C558.582 160.898 566.789 152.629 572.777 142.137L603 89.219C580.617 90.848 555.922 86.004 530.383 80.242Z"/></svg>
+  <p>جاري فتح مساحة الدفتر الرقمية…</p>
+  <a id="go" href="https://value-voice.valuecapital.workers.dev/studio/">افتح المساحة</a>
+  <small>Value Capital · Value Notebook</small>
 </main>
-<div class="toast" id="toast"></div>
-
 <script>
-(function(){
-const $=s=>document.querySelector(s);
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let notes=store.get('vn_notes',[]), tasks=store.get('vn_tasks',[]), tab='notes';
-const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmt=t=>new Date(t).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{dateStyle:'medium',timeStyle:'short'});
-async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg||'انتسخ')}catch(e){const a=document.createElement('textarea');a.value=text;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast(msg||'انتسخ')}catch(_){toast('ما قدرت أنسخ')}a.remove()}}
-async function share(text){if(navigator.share){try{await navigator.share({text})}catch(e){}}else copy(text,'انتسخ، الصقيه وين ما تبين')}
-
-/* تحويل الملاحظة لمهام: كل سطر أو جملة مستقلة مهمة */
-function splitTasks(text){
-  return text.split(/\n|[.؟?!؛]\s+|،\s*(?=(?:و)?(?:لازم|نسوي|أرسل|ارسل|اتصل|راجع|جهز|جهّز|تابع|احجز|اطلب|موعد))/).map(s=>s.replace(/^\s*[-•*\d.)]+\s*/,'').trim()).filter(s=>s.length>2);
-}
-const PROMPTS={sum:'لخّص الملاحظات التالية في نقاط مختصرة، واستخرج القرارات والمهام المطلوبة ومسؤول كل مهمة إن وُجد:\n\n',mail:'صُغ من الملاحظات التالية بريدًا إلكترونيًا مهنيًا مختصرًا بالعربية، مع عنوان مناسب:\n\n'};
-
-function render(){
-  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  $('#notesBox').classList.toggle('hide',tab!=='notes'); $('#tasksBox').classList.toggle('hide',tab!=='tasks');
-  $('#notesBox').innerHTML = notes.length ? notes.map((n,i)=>`<div class="note"><div class="d">${fmt(n.t)}</div><div class="t">${esc(n.text)}</div>
-    <div class="row"><button class="btn" data-a="copy" data-i="${i}">نسخ</button><button class="btn" data-a="share" data-i="${i}">مشاركة</button><button class="btn" data-a="tasks" data-i="${i}">مهام</button>
-    <button class="btn" data-a="sum" data-i="${i}">انسخ للتلخيص</button><button class="btn" data-a="mail" data-i="${i}">انسخ لصياغة إيميل</button><button class="btn ghost" data-a="del" data-i="${i}" aria-label="حذف">حذف</button></div></div>`).join('')
-    : '<div class="empty">ما فيه ملاحظات بعد. سجّل أول فكرة.</div>';
-  $('#tasksBox').innerHTML = tasks.length ? tasks.map((k,i)=>`<label class="task ${k.done?'done':''}"><input type="checkbox" data-k="${i}" ${k.done?'checked':''}><span>${esc(k.text)}</span></label>`).join('')+
-    `<div class="row"><button class="btn" id="copyTasks">نسخ القائمة</button><button class="btn ghost" id="clearDone">مسح المنجز</button></div>` : '<div class="empty">ما فيه مهام. حوّل أي ملاحظة لمهام.</div>';
-}
-function addTasks(text){const ks=splitTasks(text); if(!ks.length){toast('ما لقيت مهام في النص');return} tasks=[...ks.map(t=>({text:t,done:false})),...tasks]; store.set('vn_tasks',tasks); tab='tasks'; render(); toast('انضافت '+ks.length+' مهام')}
-document.addEventListener('click',e=>{
-  const b=e.target.closest('button'); if(!b) return;
-  if(b.dataset.tab){tab=b.dataset.tab;render();return}
-  const i=+b.dataset.i, n=notes[i];
-  switch(b.dataset.a){
-    case 'copy': copy(n.text); break;
-    case 'share': share(n.text); break;
-    case 'tasks': addTasks(n.text); break;
-    case 'sum': copy(PROMPTS.sum+n.text,'انتسخ، الصقيه في أداة الذكاء الاصطناعي المعتمدة'); break;
-    case 'mail': copy(PROMPTS.mail+n.text,'انتسخ، الصقيه في أداة الذكاء الاصطناعي المعتمدة'); break;
-    case 'del': if(confirm('حذف الملاحظة؟')){notes.splice(i,1);store.set('vn_notes',notes);render()} break;
-  }
-  if(b.id==='copyTasks') copy(tasks.map(k=>(k.done?'✓ ':'- ')+k.text).join('\n'));
-  if(b.id==='clearDone'){tasks=tasks.filter(k=>!k.done);store.set('vn_tasks',tasks);render()}
-});
-document.addEventListener('change',e=>{if(e.target.dataset.k!=null){tasks[+e.target.dataset.k].done=e.target.checked;store.set('vn_tasks',tasks);render()}});
-$('#save').onclick=()=>{const t=$('#txt').value.trim(); if(!t){toast('اكتب أو سجّل ملاحظة أول');return} notes.unshift({t:Date.now(),text:t}); store.set('vn_notes',notes); $('#txt').value=''; tab='notes'; render(); toast('انحفظت في جهازك')};
-$('#toTasks').onclick=()=>{const t=$('#txt').value.trim(); if(!t){toast('اكتب أو سجّل ملاحظة أول');return} addTasks(t)};
-$('#demo').onclick=()=>{$('#txt').value='اجتماع الصباح مع إدارة الأصول عن المنصة الجديدة. لازم نرسل لهم ملاحظات الالتزام قبل الخميس. أراجع عرض السعر من المورد وأرد عليه. أحجز قاعة الاجتماعات للأسبوع الجاي. أتابع مع المالية سداد الدفعة الثانية.';toast('نص تجريبي، جرّب «حوّلها لمهام»')};
-
-/* ===== تحويل الصوت لنص داخل الجهاز (Whisper عبر Transformers.js) ===== */
-let asr=null, loading=null, rec=null, chunks=[], t0=0, timer=null;
-const st=m=>$('#st').textContent=m, bar=p=>{$('#bar').style.display=p==null?'none':'block';$('#barI').style.width=(p||0)+'%'};
-async function loadModel(){
-  if(asr) return asr; if(loading) return loading;
-  loading=(async()=>{
-    st('أول مرة فقط: ينزّل نموذج التحويل لجهازك…'); bar(0);
-    const T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1');
-    T.env.allowLocalModels=false;
-    const files={};
-    const device=('gpu' in navigator)?'webgpu':'wasm';
-    asr=await T.pipeline('automatic-speech-recognition','onnx-community/whisper-base',{device,dtype:device==='webgpu'?'fp32':'q8',
-      progress_callback:p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];const a=Object.values(files);bar(a.reduce((s,x)=>s+x[0],0)/a.reduce((s,x)=>s+x[1],0)*100)}}});
-    bar(null); return asr;
-  })().catch(e=>{loading=null;bar(null);throw e});
-  return loading;
-}
-async function toPCM(blob){
-  const buf=await blob.arrayBuffer(); const ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:16000});
-  const ab=await ctx.decodeAudioData(buf); const d=ab.getChannelData(0).slice(); ctx.close(); return d;
-}
-async function startRec(){
-  if(!navigator.mediaDevices||!window.MediaRecorder){toast('المتصفح ما يدعم التسجيل');return}
-  let stream; try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('اسمح باستخدام المايك');return}
-  loadModel().catch(()=>{});            // يبدأ التنزيل بالتوازي مع التسجيل
-  chunks=[]; rec=new MediaRecorder(stream); rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
-  rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop()); clearInterval(timer); $('#mic').classList.remove('on'); $('#mic').setAttribute('aria-label','ابدأ التسجيل');
-    try{
-      const pcm=await toPCM(new Blob(chunks,{type:rec.mimeType})); const m=await loadModel();
-      st('يحوّل الصوت لنص داخل جهازك…');
-      const out=await m(pcm,{language:'arabic',task:'transcribe',chunk_length_s:30,stride_length_s:5});
-      const txt=(out.text||'').trim(); const ta=$('#txt'); ta.value=(ta.value?ta.value+'\n':'')+txt; st(txt?'جاهز. راجع النص واحفظه':'ما التقط كلام، جرّب مرة ثانية');
-    }catch(e){console.error(e); st('تعذّر التحويل. تأكد من الاتصال أول مرة، أو اكتب الملاحظة'); }
-  };
-  rec.start(); t0=Date.now(); $('#mic').classList.add('on'); $('#mic').setAttribute('aria-label','أوقف التسجيل');
-  timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);st('يسجّل… '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' · اضغط للإيقاف')},250);
-}
-$('#mic').onclick=()=>{ if(rec&&rec.state==='recording') rec.stop(); else startRec(); };
-render();
-})();
+  document.getElementById("go").href = TARGET;
+  location.replace(TARGET);
 </script>
 </body>
 </html>
