@@ -1113,8 +1113,8 @@ PAGES['ic-request'] = {
     const b = bs.find(x => x.id === bid);
     if (!b) return head('طلب اعتماد الميزانية') + `<div class="card empty">لا توجد ميزانية لسنة ${y}. <a href="#ic-setup">أضيفي ميزانية مقترحة</a></div>`;
     const { st, ls, total, intro } = letterData(b);
-    return head('طلب اعتماد الميزانية', 'الخطاب كاملًا، جاهز للنسخ أو التنزيل.', `<select class="inp" style="width:auto" data-f="b" id="f_req_b">${bs.map(x => `<option value="${esc(x.id)}" ${x.id === b.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
-      <button class="btn" data-act="edit">${ico('edit')}تعديل المقدمة</button><button class="btn" data-act="copy">نسخ النص</button><button class="btn pri" data-act="dl">${ico('download')}تنزيل HTML</button>`) +
+    return head('طلب اعتماد الميزانية', 'الخطاب كاملًا، جاهز للنسخ أو التنزيل PDF.', `<select class="inp" style="width:auto" data-f="b" id="f_req_b">${bs.map(x => `<option value="${esc(x.id)}" ${x.id === b.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
+      <button class="btn" data-act="edit">${ico('edit')}تعديل المقدمة</button><button class="btn" data-act="copy">نسخ النص</button><button class="btn pri" data-act="pdf">${ico('download')}تنزيل PDF</button>`) +
       `<div class="letter" id="letter">${letterHtml(b, st, ls, total, intro)}</div>`;
   },
   mount(root) {
@@ -1123,10 +1123,47 @@ PAGES['ic-request'] = {
     onAct(root, {
       edit: () => budgetForm(b()),
       copy: () => { const x = b(), { ls, total, intro } = letterData(x); copyText(`${set().letterTo}\n\n${intro}\n\n${ls.map(l => `- ${l.name}: ${fmt(l.amount)} ريال`).join('\n')}\n\nالإجمالي: ${fmt(total)} ريال\n\n${set().letterFrom}`); },
-      dl: () => saveFile(`طلب-اعتماد-${b().year}.html`, `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>طلب اعتماد</title><style>body{font-family:Tahoma,sans-serif;max-width:800px;margin:40px auto;line-height:1.9}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px 10px;text-align:right}</style></head><body>${$('#letter').innerHTML}</body></html>`)
+      pdf: (_, btn) => letterPdf(b(), btn)
     });
   }
 };
+/* تنزيل خطاب طلب الاعتماد PDF — نفس طريقة مكتب المشتريات (html2canvas + jsPDF من cdnjs) عشان يطلع النص العربي صحيح.
+   A4 عمودي، والصفحات تنقسم عند حدود الفقرات وصفوف الجدول فما ينقطع صف بين صفحتين */
+const PDF_LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
+const loadScript = src => new Promise((ok, no) => { if ([...document.scripts].some(x => x.src === src)) return ok(); const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
+async function letterPdf(b, btn) {
+  if (!b) return;
+  const old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التجهيز…'; }
+  const host = document.createElement('div');
+  try {
+    if (typeof html2canvas === 'undefined' || !(window.jspdf && window.jspdf.jsPDF)) { for (const u of PDF_LIBS) await loadScript(u); }
+    if (typeof html2canvas === 'undefined' || !(window.jspdf && window.jspdf.jsPDF)) throw new Error('libs');
+    const { st, ls, total, intro } = letterData(b), W = 760, M2 = 14, CW = 210 - 2 * M2, pageH = (297 - 2 * M2) * W / CW;
+    host.dir = 'rtl';
+    host.style.cssText = `position:fixed;top:0;left:-12000px;width:${W}px;background:#fff;color:#1D1733;font-family:'Almarai',Tahoma,sans-serif;font-size:15px;line-height:1.9`;
+    host.innerHTML = `<style>.pdfl p{margin:0 0 10px}.pdfl table{width:100%;border-collapse:collapse;margin:12px 0}.pdfl th,.pdfl td{border:1px solid #D9D3EA;padding:6px 10px;text-align:right;color:#1D1733}.pdfl th{background:#F1EDF8}.pdfl td.n{direction:ltr;text-align:left}.pdfl tr.tot td{background:#F1EDF8}</style><div class="pdfl">${letterHtml(b, st, ls, total, intro)}</div>`;
+    document.body.appendChild(host);
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    await Promise.all([...host.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+    /* حدود القطع المسموحة: كل فقرة أو صف جدول وحدة واحدة */
+    const top0 = host.getBoundingClientRect().top, blocks = [];
+    for (const el of host.querySelector('.pdfl').children) (el.tagName === 'TABLE' ? [...el.rows] : el.tagName === 'STYLE' ? [] : [el]).forEach(x => { const r = x.getBoundingClientRect(); blocks.push([r.top - top0, r.bottom - top0]); });
+    const H = host.scrollHeight, pages = []; let start = 0;
+    for (const [t, bt] of blocks) if (bt - start > pageH && t > start) { pages.push([start, t]); start = t; }
+    pages.push([start, H]);
+    const sc = 2, cv = await html2canvas(host, { scale: sc, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 1000 });
+    const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+    pages.forEach(([a, z], i) => {
+      const c = document.createElement('canvas'), hpx = Math.ceil((z - a) * sc); c.width = cv.width; c.height = hpx;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(cv, 0, Math.floor(a * sc), cv.width, hpx, 0, 0, cv.width, hpx);
+      if (i) pdf.addPage();
+      pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', M2, M2, CW, (z - a) * CW / W);
+    });
+    const name = `طلب-اعتماد-${String(b.label || b.year || '').replace(/[\\/:*?"<>|]+/g, '-').trim()}`;
+    pdf.setProperties({ title: name }); pdf.save(name + '.pdf'); toast('تم تجهيز ملف PDF');
+  } catch (e) { console.error(e); toast('تعذّر إنشاء ملف PDF. تحققي من الاتصال وأعيدي المحاولة.', 'bad'); }
+  finally { host.remove(); if (btn) { btn.disabled = false; btn.innerHTML = old; } }
+}
 function letterHtml(b, st, ls, total, intro) {
   return `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #3E2C82;padding-bottom:12px;margin-bottom:18px"><img src="${LOGO}" alt="قيمة المالية" style="height:56px"><span>التاريخ: ${esc(dateAr(today()))}</span></div>
     <p><b>${esc(st.letterTo)}</b></p><p><b>الموضوع: طلب اعتماد ${esc(b.label)}</b></p>${esc(intro).split('\n').map(p => p ? `<p>${p}</p>` : '').join('')}
