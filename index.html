@@ -496,6 +496,8 @@ body.capturing{padding:0!important}
 .row{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
 @media print{.dxbox,.dxv{display:none!important}}
 .p-hint{font-size:11.5px;color:#6D6784;margin-top:3px;line-height:1.5}.p-hint:empty{display:none}.p-hint .ph-bad{color:#B42318}.p-hint .ph-ok{color:#18794E}
+.lg-forgot{background:none;border:0;padding:8px 0 0;color:#442182;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.lg-ok,.lg-bad{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6}.lg-ok{background:#E8F5EE;color:#18794E}.lg-bad{background:#FDECEA;color:#B42318}
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=3">
 </head>
@@ -594,8 +596,15 @@ let unsubs = [];
 function loginDlg(){
   $('#layer').innerHTML = `<div class="ov"><form class="login" id="lg"><h2 style="margin:0 0 14px;color:var(--purple)">دخول المسؤول</h2>
   <input type="email" id="lg-e" placeholder="البريد الإلكتروني" required><input type="password" id="lg-p" placeholder="كلمة المرور" required>
-  <div class="row"><button class="sbtn sbtn-purple">دخول</button><button type="button" class="sbtn sbtn-outline" id="lg-x">إلغاء</button></div></form></div>`;
+  <div class="row"><button class="sbtn sbtn-purple">دخول</button><button type="button" class="sbtn sbtn-outline" id="lg-x">إلغاء</button></div>
+  <button type="button" class="lg-forgot" id="lg-f">أول دخول أو نسيتي كلمة المرور؟</button><div id="lg-m" role="alert"></div></form></div>`;
   $('#lg-x').onclick = () => $('#layer').innerHTML='';
+  $('#lg-f').onclick = async () => { const inp=$('#lg-e'), e=(inp.value||'').trim().toLowerCase(), m=$('#lg-m');
+    const show=(t,ok)=>{ m.className=ok?'lg-ok':'lg-bad'; m.textContent=t; };
+    if (!e) { show('اكتبي إيميلك أول، وبعدها اضغطي الرابط.'); inp.focus(); return; }
+    if (window.VC_ACCESS && !VC_ACCESS.isTeam(e)) { show('هذا الإيميل مو ضمن فريق القسم.'); return; }
+    try { S.auth.languageCode='ar'; await S.auth.sendPasswordResetEmail(e); show('أرسلنا رابط تعيين كلمة المرور إلى '+e+'. افتحيه واختاري كلمة المرور. لو ما وصل، شيكي الرسائل غير المرغوبة (Junk).', true); }
+    catch(err){ show(err && err.code==='auth/user-not-found' ? 'ما فيه حساب بهذا الإيميل بعد. اطلبي من مالك النظام يضيفه في Firebase.' : 'تعذّر الإرسال ('+(err&&err.code||'خطأ')+').'); } };
   $('#lg').onsubmit = async e => { e.preventDefault();
     try { await S.auth.signInWithEmailAndPassword($('#lg-e').value.trim(), $('#lg-p').value); $('#layer').innerHTML=''; location.href='dashboard.html'; }
     catch(err){ toast('تعذّر الدخول: بيانات غير صحيحة'); } };

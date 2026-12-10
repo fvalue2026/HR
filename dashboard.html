@@ -89,6 +89,8 @@ td.kc{text-align:center;font-weight:700}td.kc.ok{color:var(--good)}td.kc.bad{col
 .agx{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600;margin-inline-start:6px;white-space:nowrap}
 .agx.bad{background:#FDECEA;color:#B42318}.agx.warn{background:#FFF4DF;color:#9A5B00}.agx.old{background:rgba(109,103,132,.12);color:var(--muted,#6D6784)}
 tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91,0,.05)}
+.lg-forgot{background:none;border:0;padding:4px;color:var(--brand,#442182);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.okbox{background:#E8F5EE;color:#18794E;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.6}
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=3">
 </head>
@@ -147,13 +149,23 @@ const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:new Dat
   });
 })();
 
-function renderLogin(msg){
+/* تعيين كلمة المرور: Firebase يرسل رابط للإيميل، والمستخدم يختار كلمة المرور بنفسه */
+async function resetPw(auth, inp, show){
+  const e = (inp.value||'').trim().toLowerCase();
+  if (!e) { show('اكتبي إيميلك في خانة البريد أول، وبعدها اضغطي «أول دخول أو نسيتي كلمة المرور؟»'); return; }
+  if (window.VC_ACCESS && !VC_ACCESS.isTeam(e)) { show('هذا الإيميل مو ضمن فريق القسم.'); return; }
+  try { auth.languageCode = 'ar'; await auth.sendPasswordResetEmail(e); show('أرسلنا رابط تعيين كلمة المرور إلى '+e+'. افتحيه واختاري كلمة المرور، وبعدها ادخلي هنا. لو ما وصل، شيكي الرسائل غير المرغوبة (Junk).', true); }
+  catch(err){ show(err && err.code==='auth/user-not-found' ? 'ما فيه حساب بهذا الإيميل بعد. اطلبي من مالك النظام يضيفه في Firebase.' : 'تعذّر الإرسال ('+(err&&err.code||'خطأ')+'). جرّبي بعد شوي.'); }
+}
+function renderLogin(msg, okMsg){
   $('#app').innerHTML = `<form class="login" id="lg"><img src="logo.png" alt="قيمة المالية"><h2 style="margin:0">لوحة القسم</h2>
   <p class="note" style="margin:0">العهدة والمشتريات والميزانية في مكان واحد</p>
   <input type="email" id="lg-e" placeholder="البريد الإلكتروني" required autocomplete="username">
   <input type="password" id="lg-p" placeholder="كلمة المرور" required autocomplete="current-password">
-  <button class="btn pri">دخول</button>${msg?`<div class="warnbox">${esc(msg)}</div>`:''}
+  <button class="btn pri">دخول</button>${msg?`<div class="${okMsg?'okbox':'warnbox'}" role="alert">${esc(msg)}</div>`:''}
+  <button type="button" class="lg-forgot" id="lg-f">أول دخول أو نسيتي كلمة المرور؟</button>
   <a href="index.html" class="note">الرجوع لمكتب المشتريات</a></form>`;
+  $('#lg-f').onclick = () => resetPw(D.auth, $('#lg-e'), (m,ok)=>{ const e=$('#lg-e').value; renderLogin(m, ok); $('#lg-e').value=e; });
   $('#lg').onsubmit = async e => { e.preventDefault();
     try { await D.auth.signInWithEmailAndPassword($('#lg-e').value.trim(), $('#lg-p').value); }
     catch(err){ renderLogin('تعذّر الدخول: تأكدي من البريد وكلمة المرور'); } };
