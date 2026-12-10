@@ -433,6 +433,8 @@ async function writeMany(ops, title = 'جارٍ الحفظ') {
    ===================================================================== */
 const NAV = [
   { k: 'home', l: 'اللوحة الرئيسية', i: 'home' },
+  /* التواصل الداخلي بعد الدمج: لوحة القيادة، المصروفات، الفعاليات والتقويم، الموظفون والاستحقاقات، الاستبيانات ↗،
+     تخطيط الميزانية، طلب اعتماد الميزانية، الميزانيات والبنود، الاستيراد */
   { g: 'ic', l: 'التواصل الداخلي', items: [
     { k: 'ic-dashboard', l: 'لوحة القيادة', i: 'chart', d: 'الميزانية والاستهلاك' },
     { k: 'ic-spend', l: 'المصروفات', i: 'wallet', d: 'طلبات الصرف والفواتير وأوامر الشراء' },
@@ -485,7 +487,7 @@ function shell() {
     </aside>
     <div>
       <header class="top">
-        <button class="btn sm menu-btn" id="menuB" aria-label="القائمة">${ico('menu')}</button>
+        <button class="btn sm menu-btn" id="menuB" aria-label="القائمة" aria-controls="side" aria-expanded="false">${ico('menu')}</button>
         <h1 id="topT">…</h1>
         <input class="inp" id="gq" type="search" placeholder="بحث: رقم طلب، مورد، موظف…" aria-label="بحث شامل" style="width:min(300px,100%)">
         <div class="years" id="years" role="tablist" aria-label="السنة"></div>
@@ -494,7 +496,13 @@ function shell() {
       </header>
       <main class="main" id="main"></main>
     </div></div>`;
-  $('#menuB').onclick = () => $('#side').classList.toggle('open');
+  /* القائمة على الجوال: تنفتح بالزر، وتنقفل بالضغط خارجها أو بزر Esc أو عند اختيار صفحة، والصفحة المفتوحة تظهر في الشاشة */
+  const side = $('#side'), mb = $('#menuB');
+  const setSide = open => { side.classList.toggle('open', open); mb.setAttribute('aria-expanded', String(open));
+    if (open) { const c = side.querySelector('[aria-current]'); if (c) c.scrollIntoView({ block: 'nearest' }); } };
+  mb.onclick = e => { e.stopPropagation(); setSide(!side.classList.contains('open')); };
+  document.addEventListener('click', e => { if (side.classList.contains('open') && !side.contains(e.target) && !mb.contains(e.target)) setSide(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && side.classList.contains('open') && $('#modal').hidden) { setSide(false); mb.focus(); } });
   $('#gq').addEventListener('keydown', e => { if (e.key === 'Enter') globalSearch(e.target.value.trim()); });
 }
 function renderNav() {
@@ -509,7 +517,7 @@ function renderNav() {
       <div class="sub" ${open ? '' : 'hidden'}>${n.items.map(a).join('')}</div>`;
   }).join('');
   $$('#nav .grp').forEach(b => b.onclick = () => { S.open[b.dataset.grp] = b.getAttribute('aria-expanded') !== 'true'; lsSet('vc-hr-nav2', JSON.stringify(S.open)); renderNav(); });
-  $$('#nav a').forEach(x => x.addEventListener('click', () => $('#side').classList.remove('open')));
+  $$('#nav a').forEach(x => x.addEventListener('click', () => { $('#side').classList.toggle('open', false); $('#menuB').setAttribute('aria-expanded', 'false'); }));
   const ap = currentApproved(S.year), y = ap ? icYear(S.year) : null;
   const avail = ap ? num(ap.amount) - y.byB[ap.id].spent - y.byB[ap.id].committed : null;
   const X = DASH(), cu = X && X.custody();
