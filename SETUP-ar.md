@@ -10,9 +10,9 @@
 7. **Project settings > Your apps > </> (Web)**: سجّلي تطبيقًا، وانسخي كائن الإعدادات إلى `firebase-config.js` (أربع قيم).
 
 ## ثانيًا: الرفع على GitHub
-1. في مستودع `value-capital-purchase-form` احتفظي بنسخة من `index.html` القديم (تنزيله أو إعادة تسميته).
+1. في المستودع `HR` احتفظي بنسخة من `index.html` القديم (تنزيله أو إعادة تسميته).
 2. ارفعي `index.html` و`firebase-config.js` و`logo.png` و`logo-po.png` (Add file > Upload files) واستبدلي الموجود، ثم Commit.
-3. بعد دقيقة افتحي `https://fvalue2026.github.io/value-capital-purchase-form/`.
+3. بعد دقيقة افتحي `https://fvalue2026.github.io/HR/`.
 
 ## الاستخدام
 - الموظفون يفتحون الرابط ويقدمون الطلب بدون أي حساب، ويرون طلباتهم على نفس الجهاز والمتصفح.
@@ -26,7 +26,7 @@
 3. **نقل بيانات التدريب القديمة:** من لوحة القسم ← مزايا الموظفين ← التدريب ← «استيراد بيانات الصفحة القديمة»، واختاري ملف `training-import.json`. الملف فيه بيانات موظفين، فلا ترفعينه للمستودع.
 4. **الروابط:**
    - تقييم البرنامج: زر «نسخ رابط التقييم» أو «إيميل جاهز» داخل كل برنامج.
-   - نموذج الاستئذان وتصحيح البصمة: `https://fvalue2026.github.io/value-capital-purchase-form/hr-request.html`
+   - نموذج الاستئذان وتصحيح البصمة: `https://fvalue2026.github.io/HR/hr-request.html`
 
 ## Onboarding
 
