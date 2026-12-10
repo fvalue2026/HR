@@ -96,7 +96,8 @@ const COLS = {
   ic_budgets: { label: 'ميزانية', sec: 'ic' }, ic_lines: { label: 'بند ميزانية', sec: 'ic' }, ic_events: { label: 'فعالية', sec: 'ic' },
   ic_requests: { label: 'طلب صرف', sec: 'ic' }, ic_employees: { label: 'موظف', sec: 'ic' }, ic_templates: { label: 'قالب رسالة', sec: 'ic' },
   ic_issues: { label: 'ملاحظة', sec: 'ic' }, ic_archive: { label: 'سجل مؤرشف', sec: 'ic' },
-  pr_requests: { label: 'طلب شراء تواصل', sec: 'pr' }, vendors: { label: 'مورد', sec: 'pr' }
+  pr_requests: { label: 'طلب شراء تواصل', sec: 'pr' }, vendors: { label: 'مورد', sec: 'pr' },
+  hr_gov_expiry: { label: 'التزام حكومي', sec: 'gov' }
 };
 const D = Object.fromEntries(Object.keys(COLS).map(k => [k, []]));
 D.audit = [];
@@ -118,13 +119,13 @@ const set = () => ({ ...DEF_SETTINGS, ...S.settings });
 /* ---------- الصلاحيات: الفريق يعدّل، والإعدادات والاستعادة لصاحبة النظام ---------- */
 const role = () => S.isOwner ? 'admin' : 'all';
 /* القسم في الصلاحيات: طلبات شراء التواصل والموردين جزء من التواصل الداخلي */
-const areaOfSec = sec => sec === 'pr' ? 'ic' : sec;
+const areaOfSec = sec => sec === 'pr' ? 'ic' : sec === 'gov' ? 'sys' : sec;
 function can(sec) {
   if (S.readonly) return false;
   return ACC.can(S.uid, areaOfSec(sec));
 }
 /* قسم الصفحة الحالية: للتعديل وشريط «عرض فقط» */
-const AREA_OF_GROUP = { ic: 'ic', proc: 'proc', fin: 'cust', ben: 'ben', sys: 'sys' };
+const AREA_OF_GROUP = { ic: 'ic', gov: 'sys', proc: 'proc', fin: 'cust', ben: 'ben', sys: 'sys' };
 const areaOfRoute = r => { const n = allNav.find(x => x.k === r); return n && n.g ? AREA_OF_GROUP[n.g] || '' : ''; };
 const who = e => String(e || '').split('@')[0] || '—';
 
@@ -160,12 +161,13 @@ async function save(col, rec, label) {
   if (!can(meta.sec)) { toast('صلاحيتك عرض فقط في هذا القسم.', 'bad'); throw new Error('denied'); }
   const prev = D[col].find(r => r.id === rec.id);
   const clean = JSON.parse(JSON.stringify(rec));
-  clean.updatedAt = nowISO(); clean.updatedBy = S.uid || '';
-  if (!prev) { clean.createdAt = clean.createdAt || clean.updatedAt; clean.createdBy = clean.createdBy || S.uid || ''; }
+  const noAudit = col === 'hr_gov_expiry';
+  clean.updatedAt = nowISO(); if (!noAudit) clean.updatedBy = S.uid || ''; else delete clean.updatedBy;
+  if (!prev) { clean.createdAt = clean.createdAt || clean.updatedAt; if (!noAudit) clean.createdBy = clean.createdBy || S.uid || ''; else delete clean.createdBy; }
   try { await S.db.collection(col).doc(clean.id).set(clean); }
   catch (e) { toast(dbErr(e), 'bad'); throw e; }
   const i = D[col].findIndex(r => r.id === clean.id); if (i >= 0) D[col][i] = clean; else D[col].push(clean); schedule();
-  audit(meta.sec, meta.label, prev ? 'تعديل' : 'إضافة', label || clean.name || clean.title || clean.label || clean.id, prev ? diffText(prev, clean) : '');
+  if (!noAudit) audit(meta.sec, meta.label, prev ? 'تعديل' : 'إضافة', label || clean.name || clean.title || clean.label || clean.id, prev ? diffText(prev, clean) : '');
   toast(prev ? 'حُفظت التعديلات' : 'تمت الإضافة');
   return clean;
 }
@@ -175,7 +177,7 @@ async function remove(col, rec, label) {
   try { await S.db.collection(col).doc(rec.id).delete(); }
   catch (e) { toast(dbErr(e), 'bad'); return; }
   D[col] = D[col].filter(r => r.id !== rec.id); schedule();
-  audit(meta.sec, meta.label, 'حذف', label || rec.name || rec.title || rec.label || rec.id);
+  if (col !== 'hr_gov_expiry') audit(meta.sec, meta.label, 'حذف', label || rec.name || rec.title || rec.label || rec.id);
   toast('تم الحذف');
 }
 async function saveConfig(doc, data, label) {
@@ -461,6 +463,8 @@ const NAV = [
     { k: 'ic-request', l: 'طلب اعتماد الميزانية', i: 'doc', d: 'الخطاب كاملًا' },
     { k: 'ic-setup', l: 'الميزانيات والبنود', i: 'gear', d: 'إدارة الميزانيات' },
     { k: 'ic-import', l: 'الاستيراد', i: 'upload', d: 'من النظام السابق أو Excel' }] },
+  { g: 'gov', l: 'الموارد البشرية', items: [
+    { k: 'hr-gov', l: 'الالتزامات والتراخيص الحكومية', i: 'shield', d: 'انتهاءات الشركة الحكومية' }] },
   { g: 'proc', l: 'المشتريات', items: [
     { k: 'proc', l: 'لوحة المشتريات', i: 'chart', d: 'الطلبات والأوامر والصرف' },
     { k: 'kpi', l: 'مؤشرات الأداء', i: 'target', d: 'المؤشرات الأربعة' },
@@ -493,7 +497,7 @@ const ALIAS = {
 const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] && !ACC.isHidden(areaOfRoute(r)) && !(ACC.isPageHidden && ACC.isPageHidden(r)) && !(ACC.canSeePage && !ACC.canSeePage(S.uid, r)) ? r : 'home'; };
 /* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
 const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r] || r.includes('~')) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
-const NOYEAR = new Set(['dept-cost', 'cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
+const NOYEAR = new Set(['dept-cost', 'cust', 'bud', 'hr-gov', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
 
 function shell() {
   $('#app').innerHTML = `<div class="app">
@@ -506,7 +510,7 @@ function shell() {
       <header class="top">
         <button class="btn sm menu-btn" id="menuB" aria-label="القائمة" aria-controls="side" aria-expanded="false">${ico('menu')}</button>
         <h1 id="topT">…</h1>
-        <input class="inp" id="gq" type="search" placeholder="بحث: رقم طلب، فاتورة، مورد، موظف…" aria-label="بحث شامل" style="width:min(300px,100%)">
+        <input class="inp" id="gq" type="search" placeholder="بحث: طلب، فاتورة، موظف، ترخيص…" aria-label="بحث شامل" style="width:min(300px,100%)">
         <div class="years" id="years" role="tablist" aria-label="السنة"></div>
         <button class="btn sm" id="thB" type="button"></button>
         <div class="who" id="who"></div>
@@ -656,6 +660,7 @@ PAGES.home = {
     const X = DASH(), offPR = new Set(X ? X.D.prs.map(p => p.eventId).filter(Boolean) : []);
     const noReq = D.ic_events.filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 && !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id));
     if (noReq.length) alerts.push(['warn', `${noReq.length} فعالية خلال أسبوعين بدون طلب شراء: ${noReq.slice(0, 3).map(e => e.name).join('، ')}`, 'ic-events']);
+    alerts.unshift(...govHomeAlerts());
     if (X && X.ready()) alerts.unshift(...X.alerts());
     if (window.BEN && !ACC.isHidden('ben')) try { alerts.unshift(...window.BEN.alerts()); } catch (e) {}   // مزايا الموظفين
     return heroHtml(feat) + head(`ملخص ${y}`, 'التواصل الداخلي والمشتريات والعهدة في مكان واحد. كل تكلفة تُحتسب مرة واحدة.',
@@ -1119,6 +1124,126 @@ PAGES['ic-employees'] = {
   }
 };
 
+
+/* =====================================================================
+   الالتزامات والتراخيص الحكومية للموارد البشرية (مستوى الشركة فقط)
+   سجل مستقل تمامًا عن عقود واشتراكات المشتريات واتفاقيات التوريد
+   ===================================================================== */
+const GOV_CAT = { gov_contract: 'عقد حكومي / تجديد', license: 'رخصة أو ترخيص', record_cert: 'سجل أو شهادة', gov_platform: 'اشتراك منصة حكومية', periodic: 'التزام دوري', other: 'أخرى' };
+const GOV_ST = { active: 'ساري', renewing: 'قيد التجديد', renewed: 'مجدّد', expired: 'منتهي', cancelled: 'ملغى / غير مطلوب' };
+const govInactive = r => ['renewed', 'cancelled'].includes(r.status);
+const govDays = r => /^\d{4}-\d{2}-\d{2}$/.test(String(r.expiryDate || '')) ? daysBetween(today(), r.expiryDate) : null;
+function govAlertLevel(r) {
+  if (!r || govInactive(r)) return '';
+  const d = govDays(r); if (d == null) return '';
+  if (r.status === 'expired' || d <= 30) return 'urgent';
+  if (d <= 60) return 'warn';
+  if (d <= Math.max(90, num(r.alertDays) || 90)) return 'info';
+  return '';
+}
+const govSort = rows => [...rows].sort((a, b) => (govInactive(a) - govInactive(b)) || String(a.expiryDate || '9999').localeCompare(String(b.expiryDate || '9999')) || String(a.title || '').localeCompare(String(b.title || ''), 'ar'));
+function govDueText(r) {
+  const d = govDays(r); if (d == null) return 'بدون تاريخ انتهاء';
+  if (govInactive(r)) return GOV_ST[r.status] || '';
+  if (d < 0) return `منتهي قبل ${-d} يوم`;
+  if (d === 0) return 'ينتهي اليوم';
+  return `بعد ${d} يوم`;
+}
+function govStatusChip(r) {
+  const d = govDays(r), lvl = govAlertLevel(r);
+  if (govInactive(r)) return `<span class="chip mut">${esc(GOV_ST[r.status] || r.status)}</span>`;
+  if (d != null && d < 0) return '<span class="chip bad">منتهي</span>';
+  const tone = lvl === 'urgent' ? 'bad' : lvl === 'warn' ? 'warn' : r.status === 'renewing' ? 'warn' : 'good';
+  return `<span class="chip ${tone}">${esc(GOV_ST[r.status] || 'ساري')}</span>`;
+}
+function govHomeAlerts() {
+  const rows = govSort((D.hr_gov_expiry || []).filter(r => govAlertLevel(r)));
+  const groups = [['urgent', 'bad', 'انتهاء حكومي عاجل'], ['warn', 'warn', 'انتهاء حكومي خلال 60 يومًا'], ['info', 'info', 'انتهاء حكومي خلال 90 يومًا']];
+  return groups.flatMap(([lvl, tone, label]) => {
+    const g = rows.filter(r => govAlertLevel(r) === lvl); if (!g.length) return [];
+    const shown = g.slice(0, 3).map(r => `${r.title || 'بند حكومي'} (${r.expiryDate || ''})`).join('، ');
+    return [[tone, `${label}: ${shown}${g.length > 3 ? ` و${g.length - 3} غيرها` : ''}`, 'hr-gov']];
+  });
+}
+function govForm(rec) {
+  const isNew = !rec.id;
+  const v = isNew ? { id: newId('gov'), category: 'license', title: '', agency: '', referenceNo: '', startDate: '', expiryDate: '', renewalDate: '', alertDays: '', ownerText: '', status: 'active', value: '', link: '', note: '', ...rec } : rec;
+  openForm({
+    title: isNew ? 'بند حكومي جديد' : 'تعديل البند الحكومي', value: v, readonly: !can('sys'),
+    note: 'سجل على مستوى الشركة فقط، ومنفصل عن عقود واشتراكات المشتريات. لا تُدخلي بيانات أو مستندات موظفين.',
+    fields: [
+      { k: 'category', l: 'النوع', t: 'select', o: Object.entries(GOV_CAT), req: 1 },
+      { k: 'title', l: 'اسم البند', req: 1, full: 1 },
+      { k: 'agency', l: 'الجهة الحكومية', req: 1 },
+      { k: 'referenceNo', l: 'الرقم المرجعي (اختياري)' },
+      { k: 'startDate', l: 'تاريخ الإصدار / البداية', t: 'date' },
+      { k: 'expiryDate', l: 'تاريخ الانتهاء', t: 'date', req: 1 },
+      { k: 'renewalDate', l: 'تاريخ التجديد المستهدف', t: 'date' },
+      { k: 'alertDays', l: 'مهلة تنبيه أبكر (أيام، اختياري)', t: 'number', hint: 'التنبيه الأساسي قبل 90 و60 و30 يومًا. أدخلي رقمًا أكبر من 90 لتنبيه أبكر.' },
+      { k: 'ownerText', l: 'المسؤول (نص اختياري)' },
+      { k: 'status', l: 'الحالة', t: 'select', o: Object.entries(GOV_ST) },
+      { k: 'value', l: 'القيمة / الرسوم (ريال، اختياري)', t: 'number' },
+      { k: 'link', l: 'رابط الملف (اختياري)', full: 1, hint: 'رابط خارجي يبدأ بـ http:// أو https:// فقط، بدون رفع مرفقات.' },
+      { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }
+    ],
+    onSave: async x => {
+      const link = String(x.link || '').trim();
+      if (link && !/^https?:\/\/[^\s]+$/i.test(link)) { toast('رابط الملف غير صالح؛ لازم يبدأ بـ http:// أو https://', 'bad'); throw new Error('bad-link'); }
+      if (x.startDate && x.expiryDate && x.expiryDate < x.startDate) { toast('تاريخ الانتهاء قبل تاريخ البداية.', 'bad'); throw new Error('bad-dates'); }
+      if (x.value !== '' && num(x.value) < 0) { toast('القيمة لا تكون سالبة.', 'bad'); throw new Error('bad-value'); }
+      await save('hr_gov_expiry', { ...x, category: GOV_CAT[x.category] ? x.category : 'other', status: GOV_ST[x.status] ? x.status : 'active',
+        alertDays: x.alertDays === '' ? '' : Math.max(0, Math.round(num(x.alertDays))), value: x.value === '' ? '' : num(x.value), link }, x.title);
+    },
+    onDelete: isNew ? null : x => remove('hr_gov_expiry', x, x.title).then(closeModal)
+  });
+}
+PAGES['hr-gov'] = {
+  html() {
+    const pg = 'hr-gov', q = F(pg, 'q'), cat = F(pg, 'cat'), st = F(pg, 'st'), due = F(pg, 'due');
+    const all = govSort(D.hr_gov_expiry || []);
+    const rows = all.filter(r => (!cat || r.category === cat) && (!st || (r.status || 'active') === st) &&
+      (!due || (due === 'expired' ? govDays(r) != null && govDays(r) < 0 && !govInactive(r) : govAlertLevel(r) === due)) &&
+      match(q, r.title, r.agency, r.referenceNo, GOV_CAT[r.category], r.ownerText));
+    const urgent = all.filter(r => govAlertLevel(r) === 'urgent').length;
+    const warn = all.filter(r => govAlertLevel(r) === 'warn').length;
+    const info = all.filter(r => govAlertLevel(r) === 'info').length;
+    const alerts = govHomeAlerts();
+    return head('الالتزامات والتراخيص الحكومية', 'انتهاءات الموارد البشرية الحكومية على مستوى الشركة فقط، منفصلة عن عقود واشتراكات المشتريات.', addBtn('sys', 'new', 'بند حكومي')) +
+      (alerts.length ? `<div style="margin-bottom:14px">${alerts.map(([tone, text]) => `<div class="banner ${tone}">${ico(tone === 'info' ? 'bell' : 'alert')}<span>${esc(text)}</span></div>`).join('')}</div>` : '') +
+      `<div class="grid g4" style="margin-bottom:16px">
+        ${stat({ icon: 'shield', val: fmt(all.length, 0), lbl: 'إجمالي البنود الحكومية', delta: 'على مستوى الشركة فقط' })}
+        ${stat({ icon: 'alert', val: fmt(urgent, 0), lbl: 'عاجل: منتهٍ أو خلال 30 يومًا', tone: urgent ? 'bad' : '' })}
+        ${stat({ icon: 'clock', val: fmt(warn, 0), lbl: 'ينتهي خلال 60 يومًا', tone: warn ? 'bad' : '' })}
+        ${stat({ icon: 'bell', val: fmt(info, 0), lbl: 'ينتهي خلال 90 يومًا' })}
+      </div>
+      <div class="filters">${search(pg, 'بحث بالبند أو الجهة أو الرقم المرجعي')}
+        ${sel(pg, 'cat', Object.entries(GOV_CAT), 'كل الأنواع')}
+        ${sel(pg, 'st', Object.entries(GOV_ST), 'كل الحالات')}
+        ${sel(pg, 'due', [['urgent', 'عاجل: خلال 30 يومًا'], ['warn', 'خلال 60 يومًا'], ['info', 'خلال 90 يومًا'], ['expired', 'منتهي']], 'كل مواعيد الانتهاء')}
+      </div>
+      <section class="card">${table([
+        { h: 'البند', v: r => `<b>${esc(r.title || '—')}</b><div class="hint">${esc(GOV_CAT[r.category] || 'أخرى')}</div>` },
+        { h: 'الجهة الحكومية', v: r => esc(r.agency || '—') },
+        { h: 'الرقم المرجعي', v: r => esc(r.referenceNo || '—'), nw: 1 },
+        { h: 'الانتهاء', v: r => r.expiryDate ? `${esc(dateAr(r.expiryDate))}<div class="hint">${esc(govDueText(r))}</div>` : '—', nw: 1 },
+        { h: 'التجديد المستهدف', v: r => r.renewalDate ? esc(dateAr(r.renewalDate)) : '—', nw: 1 },
+        { h: 'المسؤول', v: r => esc(r.ownerText || '—') },
+        { h: 'القيمة', n: 1, v: r => r.value === '' || r.value == null ? '—' : fmt(r.value) },
+        { h: 'الحالة', v: r => govStatusChip(r), nw: 1 },
+        { h: 'الملف', v: r => r.link ? `<button class="btn sm" data-act="govLink" data-id="${esc(r.id)}">${ico('link')}فتح</button>` : '—', nw: 1 }
+      ], rows, { empty: 'لا توجد بنود حكومية مطابقة', click: r => r.id })}</section>
+      <p class="hint">التنبيهات قبل 90 و60 و30 يومًا وبعد الانتهاء. البنود المجدّدة أو الملغاة لا تظهر في التنبيهات.</p>`;
+  },
+  mount(root) {
+    bindFilters(root, 'hr-gov');
+    onAct(root, {
+      new: () => govForm({}),
+      open: id => govForm((D.hr_gov_expiry || []).find(r => r.id === id) || {}),
+      govLink: id => { const r = (D.hr_gov_expiry || []).find(x => x.id === id); if (r && /^https?:\/\//i.test(r.link || '')) window.open(r.link, '_blank', 'noopener,noreferrer'); }
+    });
+  }
+};
+
 PAGES['ic-plan'] = {
   html() {
     const y = S.year, ic = icYear(y), all = annivs(y);
@@ -1426,6 +1551,8 @@ function globalSearch(q) {
   D.pr_requests.filter(p => hit(p.title, p.vendor, p.number, p.invoiceNo, p.poNumber)).slice(0, 6)
     .forEach(p => add('طلب شراء تواصل', `${p.number ? p.number + ' · ' : ''}${p.title}`, fmt(prCost(p)) + ' ريال', 'pr:' + p.id));
   D.vendors.filter(v => hit(v.name, v.contact, v.category)).slice(0, 6).forEach(v => add('مورد', v.name, v.category || '', 'v:' + v.id));
+  (D.hr_gov_expiry || []).filter(r => hit(r.title, r.agency, r.referenceNo, GOV_CAT[r.category])).slice(0, 6)
+    .forEach(r => add('التزام حكومي', r.title || 'بند حكومي', `${r.agency || ''}${r.expiryDate ? ' · ينتهي ' + r.expiryDate : ''}`, 'gov:' + r.id));
   openModal(`نتائج البحث: ${q}`, R.length ? `<p class="hint" style="margin-top:0">${R.length} نتيجة. اضغطي النتيجة لفتحها.</p><div class="tw"><table><tbody>${R.map(([k, t, s, go]) => `<tr class="click" data-go="${esc(go)}" tabindex="0"><td class="nw"><span class="chip co">${esc(k)}</span></td><td><b>${esc(t)}</b></td><td class="hint">${esc(s)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">لا توجد نتائج</div>', '', m => {
     m.addEventListener('click', e => {
       const r = e.target.closest('[data-go]'); if (!r) return;
@@ -1439,6 +1566,7 @@ function globalSearch(q) {
       else if (k === 'icr') icReqForm(D.ic_requests.find(x => x.id === id));
       else if (k === 'pr') prView(id);
       else if (k === 'v') vendorForm(D.vendors.find(x => x.id === id));
+      else if (k === 'gov') { if (location.hash !== '#hr-gov') location.hash = 'hr-gov'; setTimeout(() => govForm((D.hr_gov_expiry || []).find(x => x.id === id) || {}), 0); }
     });
   });
 }
