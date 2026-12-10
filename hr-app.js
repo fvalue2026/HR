@@ -448,9 +448,6 @@ const NAV = [
     { k: 'ic-entitlements', l: 'الاستحقاقات', i: 'coin', d: 'ميلاد · سنة · 5 · 10' },
     { k: 'ic-plan', l: 'تخطيط الميزانية', i: 'list', d: 'البنود مقابل المستحقين' },
     { k: 'ic-request', l: 'طلب اعتماد الميزانية', i: 'doc', d: 'الخطاب كاملًا' },
-    { k: 'ic-messages', l: 'قوالب الرسائل', i: 'mail', d: 'تهنئة · ترحيب · تعميم' },
-    { k: 'pr-requests', l: 'طلبات شراء التواصل', i: 'cart', d: 'الاحتياجات وعروض الأسعار' },
-    { k: 'pr-vendors', l: 'الموردون', i: 'store', d: 'الموردون والتعاملات' },
     { k: 'ic-reports', l: 'التقارير', i: 'file', d: 'تقرير السنة · Excel' },
     { k: 'ic-setup', l: 'الميزانيات والبنود', i: 'gear', d: 'إدارة الميزانيات' },
     { k: 'ic-import', l: 'الاستيراد', i: 'upload', d: 'من النظام السابق أو Excel' }] },
@@ -474,8 +471,14 @@ const NAV = [
 ];
 const PAGES = {};
 const allNav = NAV.flatMap(n => n.items ? n.items.filter(i => i.k).map(i => ({ ...i, g: n.g, gl: n.l })) : [n]);
-const routeOf = h => { const r = String(h || '').replace('#', ''); return PAGES[r] ? r : 'home'; };
-const NOYEAR = new Set(['cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-messages', 'ic-import', 'pr-vendors', 'ic-employees']);
+/* روابط قديمة لصفحات انحذفت أو اندمجت: تتحوّل للصفحة الجديدة بدل صفحة فاضية. [الصفحة, دالة تضبط التبويب] */
+const ALIAS = {
+  'ic-messages': ['ic-employees'], 'pr-requests': ['ic-spend'], 'pr-vendors': ['ic-spend']
+};
+const routeOf = h => { let r = String(h || '').replace('#', ''); const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] ? r : 'home'; };
+/* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
+const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r]) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
+const NOYEAR = new Set(['cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import', 'ic-employees']);
 
 function shell() {
   $('#app').innerHTML = `<div class="app">
@@ -546,7 +549,7 @@ function render() {
   try { p.mount && p.mount($('#main')); } catch (e) { console.error(e); }
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
 }
-window.addEventListener('hashchange', () => { S.route = routeOf(location.hash); render(); window.scrollTo({ top: 0 }); });
+window.addEventListener('hashchange', () => { S.route = routeOf(location.hash); fixHash(); render(); window.scrollTo({ top: 0 }); });
 
 /* فلترة عامة */
 function bindFilters(root, page) {
@@ -619,9 +622,9 @@ PAGES.home = {
     if (openIss.length) alerts.push(['bad', `${openIss.length} ملاحظات مطابقة مفتوحة في التواصل الداخلي`, 'ic-dashboard']);
     const over = ic.lines.filter(l => { const u = ic.byL[l.id]; return u && u.spent + u.committed > num(l.amount) && num(l.amount) > 0; });
     if (over.length) alerts.push(['bad', `${over.length} بنود تجاوزت المعتمد: ${over.slice(0, 3).map(l => l.name).join('، ')}`, 'ic-dashboard']);
-    if (prPend) alerts.push(['warn', `${prPend} طلبات شراء تواصل بانتظار الاعتماد`, 'pr-requests']);
+    if (prPend) alerts.push(['warn', `${prPend} طلبات شراء تواصل بانتظار الاعتماد`, 'ic-spend']);
     const noQ = prs.filter(p => !['draft', 'rejected', 'cancelled'].includes(p.status) && prCost(p) > num(st.lvl2) && (p.quotes || []).length < num(st.minQuotes));
-    if (noQ.length) alerts.push(['warn', `${noQ.length} طلبات شراء فوق ${fmt(st.lvl2)} ريال بعروض أسعار أقل من ${st.minQuotes}`, 'pr-requests']);
+    if (noQ.length) alerts.push(['warn', `${noQ.length} طلبات شراء فوق ${fmt(st.lvl2)} ريال بعروض أسعار أقل من ${st.minQuotes}`, 'ic-spend']);
     const bdWeek = annivs(yOf(t)).filter(a => a.kind === 'birthday' && a.date >= t && daysBetween(t, a.date) <= 7);
     if (bdWeek.length) alerts.push(['info', `${bdWeek.length} أعياد ميلاد خلال 7 أيام: ${bdWeek.map(a => firstName(a.emp.name)).join('، ')}`, 'ic-entitlements']);
     const X = DASH(), offPR = new Set(X ? X.D.prs.map(p => p.eventId).filter(Boolean) : []);
@@ -630,13 +633,13 @@ PAGES.home = {
     if (X && X.ready()) alerts.unshift(...X.alerts());
     if (window.BEN) try { alerts.unshift(...window.BEN.alerts()); } catch (e) {}   // مزايا الموظفين
     return heroHtml(feat) + head(`ملخص ${y}`, 'التواصل الداخلي والمشتريات والعهدة في مكان واحد. كل تكلفة تُحتسب مرة واحدة.',
-      `<button class="btn" data-act="rep">${ico('file')}تقرير الشهر</button><button class="btn" data-act="newPR">${ico('cart')}طلب شراء تواصل</button><button class="btn pri" data-act="newIC">${ico('plus')}طلب صرف</button>`) +
+      `<button class="btn" data-act="rep">${ico('file')}تقرير الشهر</button><a class="btn" href="index.html#new">${ico('cart')}طلب شراء رسمي</a><button class="btn pri" data-act="newIC">${ico('plus')}طلب صرف</button>`) +
       (empty ? `<div class="banner info">${ico('upload')}<span>بيانات التواصل الداخلي لم تُنقل بعد. انقليها من <a href="#sys-backup">النسخ الاحتياطي</a> بملف النسخة من النظام السابق.</span></div>` : '') +
       (alerts.length ? `<section class="card" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('bell')}</span>تنبيهات<small>${alerts.length} تحتاج متابعة</small></h3></div><div class="pad" style="padding-bottom:4px">${alerts.map(([t2, x, h]) => `<a class="banner ${t2}" href="#${h}" style="text-decoration:none">${ico(t2 === 'info' ? 'gift' : 'alert')}<span>${esc(x)}</span></a>`).join('')}</div></section>` : '') +
       `<div class="grid g4">
         ${stat({ icon: 'wallet', val: avail == null ? '—' : fmt(avail), unit: avail == null ? '' : 'ريال', lbl: 'المتاح في ميزانية التواصل', delta: ap ? `من ${fmt(ap.amount)} · ${esc(ap.label || '')}` : 'لا توجد ميزانية معتمدة لهذه السنة', tone: avail != null && avail < 0 ? 'bad' : '', href: 'ic-dashboard' })}
         ${stat({ icon: 'mega', val: fmt(icSpent), unit: 'ريال', lbl: `مصروف التواصل الداخلي ${y}`, delta: icApproved ? `${pct(inAppr, icApproved).toFixed(1)}% من الميزانية المعتمدة` : 'شامل الالتزامات', href: 'ic-spend' })}
-        ${stat({ icon: 'cart', val: fmt(prs.length, 0), lbl: 'طلبات شراء التواصل', delta: prPend ? `${prPend} بانتظار الاعتماد` : 'لا توجد طلبات معلقة', tone: prPend ? 'bad' : '', href: 'pr-requests' })}
+        ${stat({ icon: 'cart', val: fmt(prs.length, 0), lbl: 'طلبات شراء التواصل', delta: prPend ? `${prPend} بانتظار الاعتماد` : 'لا توجد طلبات معلقة', tone: prPend ? 'bad' : '', href: 'ic-spend' })}
         ${stat({ icon: 'users', val: fmt(emps.length, 0), lbl: 'الموظفون النشطون', delta: `${soon} مناسبات خلال 30 يومًا`, href: 'ic-employees' })}
       </div>
       <div class="grid g12 mt">
@@ -657,8 +660,8 @@ PAGES.home = {
     if (el) lineChart(el, [{ v: monthly(M().entries.filter(e => e.year === S.year), S.year), c: '#5B7BE8' }]);
     onAct(root, {
       tab: id => { S.homeTab = id; render(); }, rep: () => reportDlg(),
-      newPR: () => prForm({}), newIC: () => icReqForm({}),
-      qaPR: id => prForm({ eventId: id, category: 'فعاليات ومناسبات' }), qaIC: id => icReqForm({ eventId: id }), qaEv: id => evDetail(id)
+      newIC: () => icReqForm({}),
+      qaIC: id => icReqForm({ eventId: id }), qaEv: id => evDetail(id)
     });
     const X = DASH(); if (X && X.ready()) { X.bind(); kicons(root, 'home'); }
   }
@@ -694,7 +697,7 @@ function featureCard(i) {
   return `<div class="feature"><div class="dbox ${k}"><span>${MONTHS[Number(i.date.slice(5, 7)) - 1]}</span><b class="num">${Number(i.date.slice(8))}</b></div>
     <div style="flex:1"><div style="display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap"><h4>${esc(i.title)}</h4><span><span class="chip ${k}">${esc(kindLabel(i))}</span> <span class="chip warn">${d === 0 ? 'اليوم' : `خلال ${d} يوم`}</span></span></div>
     <div class="meta">${esc(DOW[new Date(i.date + 'T00:00:00').getDay()])}، ${esc(dateAr(i.date))}${ev && ev.hijri ? ' · ' + esc(ev.hijri) : ''}</div>
-    ${ev ? `<div class="qa">اطلب لهذا: <button class="btn sm" data-act="qaPR" data-id="${esc(ev.id)}">${ico('cart')}طلب شراء</button><button class="btn sm" data-act="qaIC" data-id="${esc(ev.id)}">${ico('wallet')}طلب صرف</button><button class="btn sm" data-act="qaEv" data-id="${esc(ev.id)}">${ico('gift')}الفعالية</button></div>` : ''}</div></div>`;
+    ${ev ? `<div class="qa">اطلب لهذا: <a class="btn sm" href="index.html?event=${encodeURIComponent(ev.id)}&title=${encodeURIComponent(ev.name || '')}#new">${ico('cart')}طلب شراء</a><button class="btn sm" data-act="qaIC" data-id="${esc(ev.id)}">${ico('wallet')}طلب صرف</button><button class="btn sm" data-act="qaEv" data-id="${esc(ev.id)}">${ico('gift')}الفعالية</button></div>` : ''}</div></div>`;
 }
 const kindLabel = i => i.kind === 'nat' ? 'وطنية ودينية' : i.kind === 'co' ? 'خاصة بالشركة' : i.kind === 'emp' ? 'مناسبة موظف' : 'مناسبة';
 function upList(items, withDays = true) {
@@ -765,9 +768,8 @@ function evDetail(id) {
       <dt>الفكرة</dt><dd>${esc(e.idea || '—')}</dd>${e.execution ? `<dt>المنفّذ</dt><dd>${esc(e.execution)}</dd>` : ''}<dt>التقديري</dt><dd class="num">${fmt(e.estCost)} ريال${e.planBudget ? ` · مقترح الخطة ${fmt(e.planBudget)}` : ''}</dd>
       <dt>التكلفة الفعلية</dt><dd><b class="num">${fmt(sum)} ريال</b> <span class="hint">من ${ent.length} طلب — كل طلب محتسب مرة واحدة</span></dd>${e.note ? `<dt>ملاحظات</dt><dd>${esc(e.note)}</dd>` : ''}</dl>
       <h4 style="margin:16px 0 6px">الطلبات المرتبطة</h4>${table([{ h: 'المصدر', v: x => x.src === 'ic' ? '<span class="chip co">طلب صرف</span>' : x.src === 'po' ? '<span class="chip good">أمر شراء رسمي</span>' : '<span class="chip occ">طلب شراء</span>' }, { h: 'البيان', v: x => esc(x.title) }, { h: 'التاريخ', v: x => esc(x.date || '—'), nw: 1 }, { h: 'المبلغ', n: 1, v: x => fmt(x.amount) }], ent, { empty: 'لا توجد طلبات مرتبطة بعد' })}${hist}`,
-    `<span class="actions"><a class="btn pri" href="index.html?event=${encodeURIComponent(e.id)}&title=${encodeURIComponent(e.name)}#new">${ico('cart')}طلب شراء رسمي</a><button class="btn" id="dPR">${ico('list')}متابعة عروض الأسعار</button><button class="btn" id="dIC">${ico('wallet')}طلب صرف لها</button></span><span class="actions"><button class="btn" data-close>إغلاق</button><button class="btn pri" id="dEd">تعديل</button></span>`,
+    `<span class="actions"><a class="btn pri" href="index.html?event=${encodeURIComponent(e.id)}&title=${encodeURIComponent(e.name)}#new">${ico('cart')}طلب شراء رسمي</a><button class="btn" id="dIC">${ico('wallet')}طلب صرف لها</button></span><span class="actions"><button class="btn" data-close>إغلاق</button><button class="btn pri" id="dEd">تعديل</button></span>`,
     m => { $('#dEd', m).onclick = () => evForm(e);
-      $('#dPR', m).onclick = () => prForm({ eventId: id, category: 'فعاليات ومناسبات', title: e.name });
       $('#dIC', m).onclick = () => icReqForm({ eventId: id, title: e.name, budgetId: e.budgetId || undefined, lineId: e.lineId || undefined }); });
 }
 function empForm(rec) {
@@ -936,7 +938,7 @@ PAGES['ic-calendar'] = {
       new: () => evForm({ type: 'مناسبة مؤسسية' }), addOn: id => evForm({ date: id, type: 'مناسبة مؤسسية' }), upT: id => { S.upTab = id; render(); },
       openI: id => id.startsWith('emp:') ? empForm(D.ic_employees.find(e => e.id === id.slice(4))) : evDetail(id),
       tEmp: (_, b) => { setF('cal', 'emp', b.checked ? '1' : '0'); render(); },
-      qaPR: id => prForm({ eventId: id, category: 'فعاليات ومناسبات' }), qaIC: id => icReqForm({ eventId: id }), qaEv: id => evDetail(id)
+      qaIC: id => icReqForm({ eventId: id }), qaEv: id => evDetail(id)
     });
   }
 };
@@ -947,15 +949,14 @@ PAGES['ic-employees'] = {
     const rows = D.ic_employees.filter(e => (!dp || e.dept === dp) && (!st || (e.status || 'active') === st) && match(q, e.name, e.empNo, e.dept, e.title)).sort((a, b) => num(a.empNo) - num(b.empNo));
     const depts = [...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))].sort();
     const nextBd = e => { const bd = e.birthDate ? e.birthDate.slice(5) : e.birthday; if (!bd) return ''; let d = `${yOf(t)}-${bd}`; if (d < t) d = `${yOf(t) + 1}-${bd}`; return daysBetween(t, d); };
-    return head('الموظفون', `${rows.length} موظف · الميلاد والانضمام ومناسبات الخدمة`, `<button class="btn" data-act="msg">${ico('mail')}رسالة</button>${addBtn('ic', 'new', 'موظف')}`) +
+    return head('الموظفون', `${rows.length} موظف · الميلاد والانضمام ومناسبات الخدمة`, addBtn('ic', 'new', 'موظف')) +
       `<div class="filters">${search(pg, 'بحث بالاسم أو الرقم')}${sel(pg, 'dp', depts.map(d => [d, d]), 'كل الإدارات')}${sel(pg, 'st', [['active', 'على رأس العمل'], ['left', 'غادر']], 'كل الحالات')}</div>
       <section class="card">${table([{ h: '#', v: e => esc(e.empNo ?? ''), n: 1 }, { h: 'الاسم', v: e => `<b>${esc(e.name)}</b>${e.needsReview ? ' <span class="chip warn">للمراجعة</span>' : ''}<div class="hint">${esc(e.title || '')}</div>` },
         { h: 'الإدارة', v: e => esc(e.dept || '—') }, { h: 'الانضمام', v: e => e.joinDate ? `${esc(e.joinDate)}<div class="hint">${Math.max(0, Math.floor(daysBetween(e.joinDate, t) / 365.25))} سنة خدمة</div>` : '—', nw: 1 },
         { h: 'الميلاد', v: e => { const n = nextBd(e); return (e.birthDate || e.birthday) ? `${esc(e.birthDate || e.birthday)}${n !== '' ? `<div class="hint">${n === 0 ? 'اليوم' : `بعد ${n} يوم`}</div>` : ''}` : '<span class="chip warn">غير متوفر</span>'; }, nw: 1 },
-        { h: 'الحالة', v: e => e.status === 'left' ? '<span class="chip mut">غادر</span>' : '<span class="chip good">على رأس العمل</span>' },
-        { h: '', v: e => `<button class="btn sm" data-act="msgE" data-id="${esc(e.id)}">${ico('mail')}رسالة</button>` }], rows, { empty: 'لا يوجد موظفون', click: e => e.id })}</section>`;
+        { h: 'الحالة', v: e => e.status === 'left' ? '<span class="chip mut">غادر</span>' : '<span class="chip good">على رأس العمل</span>' }], rows, { empty: 'لا يوجد موظفون', click: e => e.id })}</section>`;
   },
-  mount(root) { bindFilters(root, 'ic-employees'); onAct(root, { new: () => empForm({}), msg: () => composer({}), msgE: id => composer({ empId: id }), open: id => empForm(D.ic_employees.find(e => e.id === id)) }); }
+  mount(root) { bindFilters(root, 'ic-employees'); onAct(root, { new: () => empForm({}), open: id => empForm(D.ic_employees.find(e => e.id === id)) }); }
 };
 
 const ENT_K = { birthday: 'أعياد الميلاد', y1: 'مكافأة الاستقرار (سنة)', y5: 'تكريم 5 سنوات', y10: 'تكريم 10 سنوات' };
@@ -973,12 +974,10 @@ PAGES['ic-entitlements'] = {
     return head(`الاستحقاقات ${y}`, 'محسوبة تلقائيًا من تاريخ الميلاد وتاريخ الانضمام ومبالغ الإعدادات.', `<button class="btn" data-act="xl">${ico('download')}Excel</button>`) +
       `<div class="grid g4">${sums.map(([kk, n, s]) => `<button class="card stat" style="text-align:start;cursor:pointer;${kk === k ? 'outline:2px solid var(--brand)' : ''}" data-act="k" data-id="${kk}"><div class="row1"><span class="ico">${ico(kk === 'birthday' ? 'gift' : 'coin')}</span></div><div class="val">${n}<small>مستحق</small></div><div class="lbl">${ENT_K[kk]}</div><div class="delta num">${fmt(s)} ريال</div></button>`).join('')}</div>
       <section class="card mt">${table([{ h: 'التاريخ', v: a => esc(a.date), nw: 1 }, { h: 'الموظف', v: a => `<b>${esc(a.emp.name)}</b>` }, { h: 'الإدارة', v: a => esc(a.emp.dept || '') },
-        { h: 'المبلغ', n: 1, v: a => fmt(a.amount) }, { h: 'الصرف', v: a => entPaid(a, y) ? '<span class="chip good">تم الصرف</span>' : (a.date < today() ? '<span class="chip warn">لم يُسجّل صرف</span>' : '<span class="chip mut">قادم</span>') },
-        { h: '', v: a => `<button class="btn sm" data-act="msgE" data-id="${esc(a.emp.id)}|${a.kind}|${a.date}">${ico('mail')}رسالة</button>` }], rows, { empty: 'لا يوجد مستحقون', total: ['الإجمالي', `${rows.length} موظف`, '', fmt(rows.reduce((s, a) => s + a.amount, 0)), '', ''] })}</section>`;
+        { h: 'المبلغ', n: 1, v: a => fmt(a.amount) }, { h: 'الصرف', v: a => entPaid(a, y) ? '<span class="chip good">تم الصرف</span>' : (a.date < today() ? '<span class="chip warn">لم يُسجّل صرف</span>' : '<span class="chip mut">قادم</span>') } ], rows, { empty: 'لا يوجد مستحقون', total: ['الإجمالي', `${rows.length} موظف`, '', fmt(rows.reduce((s, a) => s + a.amount, 0)), ''] })}</section>`;
   },
   mount(root) {
     onAct(root, { k: id => { setF('ic-ent', 'k', id); render(); },
-      msgE: id => { const [e, k, d] = id.split('|'); composer({ empId: e, kind: k, date: d }); },
       xl: () => exportXlsx(`استحقاقات-${S.year}.xlsx`, Object.keys(ENT_K).map(kk => [ENT_K[kk], annivs(S.year).filter(a => a.kind === kk).map(a => ({ 'التاريخ': a.date, 'الموظف': a.emp.name, 'الإدارة': a.emp.dept || '', 'المبلغ': a.amount, 'الصرف': entPaid(a, S.year) ? 'تم' : '' }))])) });
   }
 };
@@ -1039,43 +1038,6 @@ function letterHtml(b, st, ls, total, intro) {
     <p style="margin-top:28px">وتفضلوا بقبول فائق الاحترام والتقدير،</p><p><b>${esc(st.letterFrom)}</b></p>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:36px;text-align:center;font-size:14px"><div>إعداد<br><br>.................</div><div>مراجعة الإدارة المالية<br><br>.................</div><div>اعتماد الرئيس التنفيذي<br><br>.................</div></div>`;
 }
-
-/* قوالب الرسائل */
-function fillTpl(txt, e, extra = {}) {
-  const yrs = extra.years ?? (e && e.joinDate ? yOf(extra.date || today()) - yOf(e.joinDate) : '');
-  const map = { 'الاسم': e ? e.name : '{الاسم}', 'الاسم_الأول': e ? firstName(e.name).split(' ')[0] : '{الاسم_الأول}', 'الإدارة': e ? e.dept || '' : '{الإدارة}', 'المسمى': e ? e.title || '' : '{المسمى}', 'البريد': e ? e.email || '' : '{البريد}', 'التاريخ': extra.date ? dateAr(extra.date) : dateAr(today()), 'عدد_السنوات': String(yrs) };
-  return String(txt || '').replace(/\{([^}]+)\}/g, (m, k) => map[k] != null ? map[k] : m);
-}
-function composer({ empId = '', kind = '', date = '' }) {
-  const tpls = D.ic_templates;
-  if (!tpls.length) { toast('لا توجد قوالب رسائل بعد. أضيفيها من «قوالب الرسائل».', 'bad'); return; }
-  let t = tpls.find(x => x.kind === kind) || tpls[0];
-  const emps = D.ic_employees.filter(e => e.status !== 'left').sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
-  const body = `<div class="form"><label class="f">القالب<select class="inp" id="cT">${tpls.map(x => `<option value="${esc(x.id)}" ${x.id === t.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
-    <label class="f">الموظف<select class="inp" id="cE"><option value="">— عام —</option>${emps.map(e => `<option value="${esc(e.id)}" ${e.id === empId ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label>
-    <label class="f">التاريخ<input class="inp" type="date" id="cD" value="${esc(date || today())}"></label></div>
-    <h4 style="margin:14px 0 6px" id="cS"></h4><pre class="msg" id="cB"></pre>`;
-  openModal('إنشاء رسالة', body, `<span class="hint">تُنسخ الرسالة لتُرسل من بريدك أو قنوات الشركة.</span><span class="actions"><button class="btn" data-close>إغلاق</button><button class="btn pri" id="cC">نسخ الرسالة</button></span>`, m => {
-    const up = () => { t = tpls.find(x => x.id === $('#cT', m).value); const e = D.ic_employees.find(x => x.id === $('#cE', m).value); const ex = { date: $('#cD', m).value }; $('#cS', m).textContent = fillTpl(t.subject, e, ex); $('#cB', m).textContent = fillTpl(t.body, e, ex); };
-    ['#cT', '#cE', '#cD'].forEach(s => $(s, m).addEventListener('change', up)); up();
-    $('#cC', m).onclick = () => copyText($('#cS', m).textContent + '\n\n' + $('#cB', m).textContent);
-  });
-}
-function tplForm(rec) {
-  const isNew = !rec.id, v = isNew ? { id: newId('tpl'), kind: 'occasion', name: '', subject: '', body: '' } : rec;
-  openForm({ title: isNew ? 'قالب جديد' : 'تعديل القالب', value: v, readonly: !can('ic'), note: 'المتغيرات المتاحة: {الاسم} {الاسم_الأول} {الإدارة} {المسمى} {البريد} {التاريخ} {عدد_السنوات}',
-    fields: [{ k: 'name', l: 'اسم القالب', req: 1 }, { k: 'kind', l: 'النوع', t: 'select', o: [['birthday', 'عيد ميلاد'], ['welcome', 'ترحيب'], ['y1', 'سنة'], ['y3', '3 سنوات'], ['y5', '5 سنوات'], ['y10', '10 سنوات'], ['occasion', 'مناسبة'], ['circular', 'تعميم'], ['promotion', 'ترقية'], ['farewell', 'توديع'], ['condolence', 'تعزية'], ['sunday', 'رسالة الأحد'], ['other', 'أخرى']] },
-      { k: 'subject', l: 'العنوان', full: 1 }, { k: 'body', l: 'نص الرسالة', t: 'textarea', rows: 9, full: 1, req: 1 }],
-    onSave: x => save('ic_templates', x, x.name), onDelete: isNew ? null : x => remove('ic_templates', x, x.name).then(closeModal) });
-}
-PAGES['ic-messages'] = {
-  html() {
-    return head('قوالب الرسائل', 'قوالب جاهزة تُعبّأ تلقائيًا ببيانات الموظف.', `<button class="btn" data-act="comp">${ico('mail')}إنشاء رسالة</button>${addBtn('ic', 'new', 'قالب')}`) +
-      `<div class="grid g4">${D.ic_templates.map(t => `<button class="card pad" style="text-align:start;cursor:pointer" data-open="${esc(t.id)}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(t.name)}</b><span class="ico" style="width:34px;height:34px">${ico('mail')}</span></div>
-        <div class="hint" style="margin-top:6px">${esc(t.subject || '')}</div><div style="font-size:13px;margin-top:8px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(t.body)}</div></button>`).join('') || '<div class="card empty">لا توجد قوالب</div>'}</div>`;
-  },
-  mount(root) { onAct(root, { comp: () => composer({}), new: () => tplForm({}), open: id => tplForm(D.ic_templates.find(x => x.id === id)) }); }
-};
 
 /* ---------- التقارير ---------- */
 PAGES['ic-reports'] = {
@@ -1257,44 +1219,12 @@ function prDetail(id) {
         if (b.dataset.q === 'pick') { const q = (cur.quotes || []).find(x => x.id === b.dataset.id); await save('pr_requests', { ...cur, vendor: q.vendor, actualAmount: num(q.price), chosenQuote: q.id }, cur.title); prDetail(id); } });
     });
 }
-const prCols = () => [{ h: 'التاريخ', v: p => esc(p.date || '—'), nw: 1 }, { h: 'الطلب', v: p => `<b>${esc(p.title)}</b><div class="hint">${esc([p.number && 'PR ' + p.number, p.dept].filter(Boolean).join(' · '))}</div>` },
-  { h: 'التصنيف', v: p => esc(p.category || '—') }, { h: 'المورد', v: p => esc(p.vendor || '—') }, { h: 'المبلغ', n: 1, v: p => fmt(prCost(p)) }, { h: 'الحالة', v: p => stChip(PR_ST, p.status) },
-  { h: 'الاعتماد', v: p => `<span class="hint">${esc(approvalLevel(prCost(p)).name)}</span>` },
-  { h: 'الربط', v: p => `${p.eventId ? `<span class="chip occ" title="${esc(evName(p.eventId))}">فعالية</span> ` : ''}${p.icBudgetId || M().refBy[p.id] ? '<span class="chip co">تواصل داخلي</span>' : ''}` }];
-PAGES['pr-requests'] = {
-  html() {
-    const y = S.year, pg = 'pr-requests', q = F(pg, 'q'), st = F(pg, 'st'), ct = F(pg, 'ct'), lk = F(pg, 'lk');
-    const rows = D.pr_requests.filter(p => yOf(p.date) === y && (!st || p.status === st) && (!ct || p.category === ct) && (!lk || (lk === 'ev' ? p.eventId : lk === 'ic' ? (p.icBudgetId || M().refBy[p.id]) : !p.eventId && !p.icBudgetId && !M().refBy[p.id])) && match(q, p.title, p.vendor, p.number, p.poNumber, p.invoiceNo, p.requester))
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    const tot = rows.filter(p => PR_COUNT.has(p.status)).reduce((a, p) => a + prCost(p), 0);
-    return head(`طلبات شراء التواصل ${y}`, `${rows.length} طلب · المعتمد والمنفذ ${fmt(tot)} ريال · لمتابعة احتياجات الفعاليات وعروض أسعارها، والطلب الرسمي من <a href="index.html#new">مكتب المشتريات</a>`, `<button class="btn" data-act="xl">${ico('download')}Excel</button>${addBtn('pr', 'new', 'طلب شراء')}`) +
-      `<div class="filters">${search(pg, 'بحث بالوصف أو المورد أو الرقم')}${sel(pg, 'st', Object.entries(PR_ST), 'كل الحالات')}${sel(pg, 'ct', set().prCategories.map(c => [c, c]), 'كل التصنيفات')}${sel(pg, 'lk', [['ev', 'مرتبطة بفعالية'], ['ic', 'محمّلة على التواصل'], ['gen', 'احتياج عام']], 'كل الطلبات')}</div>
-      <section class="card">${table(prCols(), rows, { empty: 'لا توجد طلبات شراء لهذه السنة', click: p => p.id })}</section>`;
-  },
-  mount(root) {
-    bindFilters(root, 'pr-requests');
-    onAct(root, { new: () => prForm({}), open: id => prDetail(id),
-      xl: () => exportXlsx(`طلبات-شراء-التواصل-${S.year}.xlsx`, [['طلبات الشراء', D.pr_requests.filter(p => yOf(p.date) === S.year).map(p => ({ 'التاريخ': p.date, 'رقم PR': p.number, 'الوصف': p.title, 'التصنيف': p.category, 'الجهة': p.dept, 'مقدم الطلب': p.requester, 'المورد': p.vendor, 'التقديري': num(p.amount), 'الفعلي': p.actualAmount === '' ? '' : num(p.actualAmount), 'الحالة': PR_ST[p.status] || p.status, 'مستوى الاعتماد': approvalLevel(prCost(p)).name, 'رقم PO': p.poNumber, 'الفاتورة': p.invoiceNo, 'الفعالية': evName(p.eventId), 'بند التواصل': lineName(p.icLineId), 'عدد العروض': (p.quotes || []).length }))]]) });
-  }
-};
 function vendorForm(rec) {
   const isNew = !rec.id, v = isNew ? { id: newId('v'), name: '', category: '', contact: '', phone: '', email: '', cr: '', note: '' } : rec;
   openForm({ title: isNew ? 'مورد جديد' : 'بيانات المورد', value: v, readonly: !can('pr'),
     fields: [{ k: 'name', l: 'اسم المورد', req: 1 }, { k: 'category', l: 'التصنيف', t: 'list', o: () => set().prCategories }, { k: 'contact', l: 'جهة الاتصال' }, { k: 'phone', l: 'الجوال' }, { k: 'email', l: 'البريد' }, { k: 'cr', l: 'السجل التجاري / الرقم الضريبي' }, { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
     onSave: x => save('vendors', x, x.name), onDelete: isNew ? null : x => remove('vendors', x, x.name).then(closeModal) });
 }
-PAGES['pr-vendors'] = {
-  html() {
-    const pg = 'pr-vendors', q = F(pg, 'q');
-    const stats = n => { const ps = D.pr_requests.filter(p => p.vendor === n && PR_COUNT.has(p.status)); const ir = D.ic_requests.filter(r => r.vendor === n && IC_COUNT.has(r.status) && !r.procId); return { n: ps.length + ir.length, s: ps.reduce((a, p) => a + prCost(p), 0) + ir.reduce((a, r) => a + num(r.amount), 0), qn: D.pr_requests.reduce((a, p) => a + (p.quotes || []).filter(x => x.vendor === n).length, 0) }; };
-    const rows = D.vendors.filter(v => match(q, v.name, v.category, v.contact)).map(v => ({ ...v, _s: stats(v.name) })).sort((a, b) => b._s.s - a._s.s);
-    return head('الموردون', `${rows.length} مورد · التعاملات من طلبات الشراء والتواصل الداخلي (كل مبلغ مرة واحدة)`, addBtn('pr', 'new', 'مورد')) +
-      `<div class="filters">${search(pg, 'بحث باسم المورد')}</div><section class="card">${table([{ h: 'المورد', v: v => `<b>${esc(v.name)}</b><div class="hint">${esc(v.note || '')}</div>` }, { h: 'التصنيف', v: v => esc(v.category || '—') },
-        { h: 'التواصل', v: v => esc([v.contact, v.phone, v.email].filter(Boolean).join(' · ') || '—') }, { h: 'التعاملات', n: 1, v: v => v._s.n }, { h: 'عروض الأسعار', n: 1, v: v => v._s.qn }, { h: 'الإجمالي', n: 1, v: v => fmt(v._s.s) }], rows, { empty: 'لا يوجد موردون', click: v => v.id })}</section>`;
-  },
-  mount(root) { bindFilters(root, 'pr-vendors'); onAct(root, { new: () => vendorForm({}), open: id => vendorForm(D.vendors.find(v => v.id === id)) }); }
-};
-
 /* =====================================================================
    النظام: المستخدمون، الإعدادات، السجل، النسخ الاحتياطي
    ===================================================================== */
@@ -1318,9 +1248,7 @@ PAGES['sys-config'] = {
       `<div class="grid g2"><section class="card pad"><h3 style="margin-top:0">مبالغ الاستحقاقات (التواصل الداخلي)</h3><div class="form">${f('amtBirthday', 'هدية عيد الميلاد', 'number')}${f('amtYear1', 'مكافأة الاستقرار (سنة)', 'number')}${f('amtYear5', 'تكريم 5 سنوات', 'number')}${f('amtYear10', 'تكريم 10 سنوات', 'number')}</div>
         <h3>خطاب طلب الاعتماد</h3><div class="form">${f('letterTo', 'المرسل إليه')}${f('letterFrom', 'الجهة المرسلة')}</div>
         <h3>أوامر الشراء الرسمية</h3><div class="form">${f('poFrom', 'تُحتسب أوامر «التواصل الداخلي» على الميزانية من تاريخ', 'date')}</div><p class="hint">الأوامر الأقدم من هذا التاريخ مسجلة أصلًا كطلبات صرف، فلا تُحتسب مرتين.</p></section>
-      <section class="card pad"><h3 style="margin-top:0">مصفوفة الاعتماد (طلبات شراء التواصل)</h3><div class="form">${f('lvl2', 'حد المستوى الأول (حتى)', 'number')}${f('lvl3', 'حد المستوى الثاني (حتى)', 'number')}
-        <label class="f full">أسماء المستويات الثلاثة (مفصولة بفاصلة)<input class="inp" data-c="lvlNames" value="${esc((s.lvlNames || []).join('، '))}" ${dis}></label></div>
-        <h3>عروض الأسعار</h3><div class="form">${f('minQuotes', 'أقل عدد عروض فوق حد المستوى الأول', 'number')}${f('wPrice', 'وزن السعر %', 'number')}${f('wQuality', 'وزن الجودة %', 'number')}${f('wDelivery', 'وزن التوريد %', 'number')}</div>
+      <section class="card pad"><h3 style="margin-top:0">عروض الأسعار</h3><div class="form">${f('minQuotes', 'أقل عدد عروض فوق حد المستوى الأول', 'number')}${f('wPrice', 'وزن السعر %', 'number')}${f('wQuality', 'وزن الجودة %', 'number')}${f('wDelivery', 'وزن التوريد %', 'number')}</div>
         <h3>تصنيفات طلبات الشراء</h3><textarea class="inp" data-c="prCategories" rows="5" ${dis}>${esc((s.prCategories || []).join('\n'))}</textarea><p class="hint">تصنيف في كل سطر.</p></section></div>`;
   },
   mount(root) {
@@ -1456,7 +1384,7 @@ window.HR = {
   start(db, user) {
     this.stop();
     S.db = db; S.uid = (user.email || '').toLowerCase(); S.isOwner = OWNERS.includes(S.uid);
-    shell(); S.route = routeOf(location.hash);
+    shell(); S.route = routeOf(location.hash); fixHash();
     $('#main').innerHTML = '<div class="empty">جارٍ التحميل…</div>';
     const need = [...Object.keys(COLS), 'cfg:s'];
     const done = () => need.every(n => S.loaded.has(n));
