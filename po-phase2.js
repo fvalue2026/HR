@@ -59,8 +59,8 @@ function p2VendorDir() {
     const nm = String(o.vendorName || '').trim(); if (!nm) return;
     const k = p2n(nm); let e = m.get(k);
     if (!e) { e = { name: nm, src: 'po', vat: '', contact: '', phone: '', email: '', address: '', count: 0, lastPO: '' }; m.set(k, e); }
-    e.count++; if (!e.lastPO) e.lastPO = o.no;
-    P2_FILL.forEach(([pk, f]) => { if (!e[f] && o[pk]) { e[f] = String(o[pk]).trim(); e.fromPO = e.fromPO || o.no; } });
+    e.count++; if (!e.lastPO) e.lastPO = PROC.displayNo(o);
+    P2_FILL.forEach(([pk, f]) => { if (!e[f] && o[pk]) { e[f] = String(o[pk]).trim(); e.fromPO = e.fromPO || PROC.displayNo(o); } });
   });
   return [...m.values()];
 }
@@ -270,7 +270,7 @@ function p2HoldDlg(p) {
   closeSign();
   const w = document.createElement('div'); w.id = 'signov'; w.className = 'signov';
   w.innerHTML = `<div class="signcard"><h2>إيقاف الطلب مؤقتًا</h2>
-   <div class="signsum"><div><span>الطلب</span><b>${esc(p.no)}</b></div><div><span>مقدّم الطلب</span><b>${esc(p.requester || '—')}</b></div></div>
+   <div class="signsum"><div><span>الطلب</span><b>${esc(PROC.displayNo(p))}</b></div><div><span>مقدّم الطلب</span><b>${esc(p.requester || '—')}</b></div></div>
    <label class="signlbl">السبب (اختياري)</label><textarea id="hd-r" class="signname" style="min-height:70px;font-size:15px" placeholder="مثال: بانتظار عرض سعر ثاني، أو بانتظار ميزانية الربع"></textarea>
    <p class="signnote">الطلب يبقى بحالته، ويطلع من تنبيهات التأخير لين تستأنفينه. ولما تستأنفينه تبدأ مهلة ${P2_LATE_DAYS} أيام من جديد. والإيقاف والاستئناف ينسجلون في مسار الطلب.</p>
    <div class="signact"><button class="sbtn sbtn-purple" id="hd-ok">إيقاف</button><button class="sbtn sbtn-outline" id="hd-x">إلغاء</button></div></div>`;
@@ -326,8 +326,8 @@ function p2Match(kind, x, f, skipFlags) {
   }
   if (f.q) {
     const q = p2n(f.q);
-    const hay = kind === 'pr' ? [x.no, x.requester, x.dept, x.purpose, x.poNo, ...(x.items || []).map(i => i.name + ' ' + (i.note || ''))]
-      : [x.no, x.vendorName, x.vendorVAT, x.prNo, x.dept, x.quote, x.buyer, ...(x.items || []).map(i => i.desc), ...(x.inv || []).map(i => i.no)];
+    const hay = kind === 'pr' ? [PROC.displayNo(x), x.no, x.number, x.prNo, x.requester, x.dept, x.purpose, x.poNo, ...(x.items || []).map(i => i.name + ' ' + (i.note || ''))]
+      : [PROC.displayNo(x), x.no, x.number, x.poNumber, x.vendorName, x.vendorVAT, x.prNo, x.dept, x.quote, x.buyer, ...(x.items || []).map(i => i.desc), ...(x.inv || []).map(i => i.no)];
     if (!q.split(' ').every(w => hay.some(h => p2n(h).includes(w)))) return false;
   }
   if (!skipFlags && f.fl && f.fl.length) { const fs = P2_FLAGS[kind].filter(([k]) => f.fl.includes(k)); if (fs.length && !fs.some(([, , fn]) => fn(x))) return false; }
@@ -339,7 +339,7 @@ const p2Active = f => !!(f.q || f.st || f.dept || f.per || f.ven || f.min || f.m
 function p2PrTable(list) {
   if (!list.length) return '<div class="empty">ما فيه طلبات تطابق الفلاتر.</div>';
   return `<div style="overflow:auto"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>القسم</th><th>الغرض</th><th>الأصناف</th><th>الحالة</th></tr>` +
-    list.map(p => `<tr class="click" data-pr="${esc(p.id)}"><td><b>${esc(p.no)}</b></td><td>${fmtDate(p.date)}</td><td>${esc(p.requester)}</td><td>${esc(p.dept)}</td><td>${esc((p.purpose || '').slice(0, 60))}</td><td>${(p.items || []).length}</td>
+    list.map(p => `<tr class="click" data-pr="${esc(p.id)}"><td><b>${esc(PROC.displayNo(p))}</b></td><td>${fmtDate(p.date)}</td><td>${esc(p.requester)}</td><td>${esc(p.dept)}</td><td>${esc((p.purpose || '').slice(0, 60))}</td><td>${(p.items || []).length}</td>
       <td class="nw">${stBadge(PR_ST, p.status)}${p.onHold ? ' <span class="p2tag hold">⏸ موقوف</span>' : ''}${p2isLate(p) ? ` <span class="p2tag late">متأخر ${p2dayTxt(p2lateDays(p))}</span>` : ''}</td></tr>`).join('') + '</table></div>';
 }
 function p2Results(kind) {

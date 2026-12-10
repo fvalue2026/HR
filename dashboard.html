@@ -26,7 +26,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=4"></script>
-<script src="hr-app.js?v=27"></script>
+<script src="proc-common.js?v=1"></script>
+<script src="hr-app.js?v=28"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -60,6 +61,7 @@
 .st{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--soft);color:var(--muted)}
 .st.new{background:var(--co-bg);color:var(--co)}.st.approved,.st.open{background:var(--nat-bg);color:var(--good)}.st.rejected{background:var(--bad-bg);color:var(--bad)}
 .st.ordered,.st.received{background:var(--tile);color:var(--tile-ink)}.st.issued{background:var(--warn-bg);color:var(--warn)}
+.proc-link{color:var(--brand);text-decoration:none}.proc-link:hover,.proc-link:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .age{font-weight:700}.age.w{color:var(--warn)}.age.b{color:var(--bad)}
 .rows{display:flex;flex-direction:column;gap:12px}
 .hrow{display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(0,2fr) auto;gap:12px;align-items:center;font-size:13.5px}.hrow .a{font-weight:700}
@@ -123,8 +125,8 @@ const NONREC_CAT = 'الأصول والأجهزة (غير متكرر)';
 const CUST2BUD = {'أغراض بوفيه':'التشغيل اليومي','رسوم النظافة':'التشغيل اليومي','قرطاسية':'التشغيل اليومي','صيانة':'التشغيل اليومي',
   'بدل بنزين':'بدلات وخدمات الموظفين','بدل تنقل':'بدلات وخدمات الموظفين','حكومية عامة':'الرسوم الحكومية والمهنية','غرفة التجارة':'الرسوم الحكومية والمهنية',
   'مدد':'الرسوم الحكومية والمهنية','ضيافة مجلس الإدارة':'الضيافة الرسمية','أصول':NONREC_CAT,'متنوعات':'غير مصنف','التواصل الداخلي':null};
-const PR_ST = {new:'جديد',approved:'معتمد',rejected:'مرفوض',ordered:'صدر أمر شراء'};
-const PO_ST = {issued:'قيد الانتظار',received:'تم الاستلام',closed:'مغلق',cancelled:'ملغى'};
+const PR_ST = PROC.PR_ST;
+const PO_ST = PROC.PO_ST;
 const PO_CATS = [...BUD_CATS, NONREC_CAT, 'التواصل الداخلي', 'أخرى / خارج الميزانية'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 
@@ -255,7 +257,7 @@ function vendStats(Y){
     let e=m.get(k); if(!e){ e={k, names:new Map(), orders:[]}; m.set(k,e); }
     const n=String(name).trim(); e.names.set(n,(e.names.get(n)||0)+1); return e; };
   D.pos.filter(o=>o.status!=='cancelled' && live(o) && inP(o.date,Y)).forEach(o=>{ const e=get(o.vendorName); if(!e) return; const r=o.receipt;
-    e.orders.push({src:'site', id:o.id, no:o.no, date:ymd(o.date), total:Number(o.total)||0, dept:o.dept||'', exp:o.delivery?ymd(o.delivery):'', act:r?ymd(r.date):'',
+    e.orders.push({src:'site', id:o.id, no:PROC.displayNo(o), date:ymd(o.date), total:Number(o.total)||0, dept:o.dept||'', exp:o.delivery?ymd(o.delivery):'', act:r?ymd(r.date):'',
       rec:!!r, def:r?(!r.qtyOk||!r.specOk):null, onTime:(r&&o.delivery)?(!!r.qtyOk && ymd(r.date)<=ymd(o.delivery)):null, note:r?(r.note||''):'', status:o.status}); });
   histRows().filter(r=>inP(r.date,Y)).forEach(r=>{ const e=get(r.vendor); if(!e) return;
     e.orders.push({src:'file', no:'', date:ymd(r.date), total:Number(r.total)||0, dept:r.dept||'', exp:r.exp?ymd(r.exp):'', act:r.act?ymd(r.act):'', desc:r.desc||'',
@@ -410,12 +412,12 @@ function procReport(mm){
       return rRow(esc(d.name), esc(d.tgt.replace('المستهدف ','')), [`<span class="${kCellState(mm,i,a)}">${esc(kCell(mm,i,a))}</span>`], [`<span class="${kState(i,b)}">${esc(kFmt(i,b))}</span>`]); }))],
     ['مدة الدورة', 'متوسط الأيام لطلبات الموقع في الشهر', rTab(['المرحلة','#المتوسط','#الأطول','#عدد الطلبات'], cyc.map(c=>rRow(esc(c.l), [rDays(c.avg)], [c.max==null?'—':rDays(c.max)], [c.n])))],
     ['المتأخر', 'الطلبات والأوامر المفتوحة حتى تاريخ إعداد التقرير، وتأخر التسليم خلال الشهر',
-      `<div class="two"><div><h3>طلبات بدون رد أكثر من 3 أيام</h3>${rTab(['الطلب','الإدارة','#من'], lateNew.map(p=>rRow(esc(p.no), esc(p.dept||''), [dayW(daysSince(p.createdAt||p.date))])))}</div>
-      <div><h3>أوامر تجاوزت موعد التسليم ولم تُستلم</h3>${rTab(['الأمر','المورد','#متأخر'], lateDel.map(o=>rRow(esc(o.no), esc(o.vendorName||''), [dayW(dayDiff(o.delivery,t))])))}</div></div>
-      <h3 style="margin-top:12px">تسليم متأخر خلال ${esc(label)}</h3>${rTab(['الأمر','المورد','الموعد','الاستلام','#التأخير'], lateM.map(o=>rRow(esc(o.no), esc(o.vendorName||''), ymd(o.delivery), ymd(o.receipt.date), [dayW(dayDiff(o.delivery,o.receipt.date))])))}`],
+      `<div class="two"><div><h3>طلبات بدون رد أكثر من 3 أيام</h3>${rTab(['الطلب','الإدارة','#من'], lateNew.map(p=>rRow(esc(PROC.displayNo(p)), esc(p.dept||''), [dayW(daysSince(p.createdAt||p.date))])))}</div>
+      <div><h3>أوامر تجاوزت موعد التسليم ولم تُستلم</h3>${rTab(['الأمر','المورد','#متأخر'], lateDel.map(o=>rRow(esc(PROC.displayNo(o)), esc(o.vendorName||''), [dayW(dayDiff(o.delivery,t))])))}</div></div>
+      <h3 style="margin-top:12px">تسليم متأخر خلال ${esc(label)}</h3>${rTab(['الأمر','المورد','الموعد','الاستلام','#التأخير'], lateM.map(o=>rRow(esc(PROC.displayNo(o)), esc(o.vendorName||''), ymd(o.delivery), ymd(o.receipt.date), [dayW(dayDiff(o.delivery,o.receipt.date))])))}`],
     ['الفوترة والسداد', 'لأوامر الشهر', `<div class="boxes">${rBox('ملتزم به', rI(com), plW(posM.length,'أمر'))}${rBox('مفوتر', rI(inv), com?Math.round(inv/com*100)+'% من الملتزم':'')}${rBox('مدفوع', rI(paid), com?Math.round(paid/com*100)+'% من الملتزم':'')}${rBox('المتبقي للسداد', rI(Math.max(0,com-paid)))}</div>`],
     soon.length ? ['اتفاقيات توريد تنتهي قريبًا', 'خلال 60 يوم أو انتهت ولم تُجدد', rTab(['المورد','الموضوع','تاريخ الانتهاء','الحالة'], soon.map(r=>rRow(esc(r.a.vendor), esc(r.a.subject||''), ymd(r.a.endDate), `<span class="chip ${r.x.lv}">${esc(r.x.t)}</span>`)))] : null,
-    ['أوامر الشراء الصادرة', label, rTab(['الأمر','التاريخ','المورد','الإدارة','التصنيف','#القيمة','الحالة'], posM.map(o=>rRow(`<b>${esc(o.no)}</b>`, ymd(o.date), esc(o.vendorName||''), esc(o.dept||''), esc(o.cat||'—'), [rM(o.total)], esc(PO_ST[o.status]||o.status))),
+    ['أوامر الشراء الصادرة', label, rTab(['الأمر','التاريخ','المورد','الإدارة','التصنيف','#القيمة','الحالة'], posM.map(o=>rRow(`<b>${esc(PROC.displayNo(o))}</b>`, ymd(o.date), esc(o.vendorName||''), esc(o.dept||''), esc(o.cat||'—'), [rM(o.total)], esc(PO_ST[o.status]||o.status))),
       posM.length>1?`<tr class="tot"><td colspan="5">الإجمالي</td><td class="n">${rM(com)}</td><td></td></tr>`:''), true]
   ]);
 }
@@ -449,7 +451,7 @@ function priceLog(){
   D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.items||[]).forEach(i=>{ const price=Number(i.price)||0, k=itemKey(i.desc); if(!price || k.length<2) return;
     let e=m.get(k); if(!e){ e={k, names:new Map(), buys:[]}; m.set(k,e); }
     const n=String(i.desc).split(/\s[—–-]\s/)[0].trim(); e.names.set(n,(e.names.get(n)||0)+1);
-    e.buys.push({price, qty:Number(i.qty)||0, unit:i.unit||'', vendor:o.vendorName||'—', date:ymd(o.date), no:o.no, id:o.id}); }));
+    e.buys.push({price, qty:Number(i.qty)||0, unit:i.unit||'', vendor:o.vendorName||'—', date:ymd(o.date), no:PROC.displayNo(o), id:o.id}); }));
   return [...m.values()].map(e=>{ const b=e.buys.sort((x,y)=>y.date.localeCompare(x.date)||y.no.localeCompare(x.no)), last=b[0];
     const min=b.reduce((a,x)=>x.price<a.price?x:a,b[0]), max=b.reduce((a,x)=>x.price>a.price?x:a,b[0]), avg=b.reduce((a,x)=>a+x.price,0)/b.length;
     return {k:e.k, name:[...e.names.entries()].sort((a,c)=>c[1]-a[1])[0][0], unit:(b.find(x=>x.unit)||{}).unit||'', buys:b, n:b.length, last, prev:b[1]||null, min, max, avg,
@@ -494,19 +496,19 @@ window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), ve
   cusCalc:c=>cusCalc(c), openCus:()=>openCus(), budgetTotals:()=>budgetTotals(), actuals:y=>actuals(y), BUD_CATS, PR_ST, PO_ST,
   alerts:()=>{ const out=[];
     const late=D.pos.filter(o=>o.status==='issued' && daysSince(o.createdAt||o.date)>14);
-    if(late.length) out.push(['warn',`${late.length} أمر شراء له أكثر من 14 يوم بدون استلام: ${late.slice(0,4).map(o=>o.no).join('، ')}`,'proc']);
+    if(late.length) out.push(['warn',`${late.length} أمر شراء له أكثر من 14 يوم بدون استلام: ${late.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'proc']);
     // المرحلة الثانية: الطلب الجديد بدون رد أكثر من 3 أيام (الموقوف مؤقتًا ما يدخل، والمهلة تبدأ من جديد بعد الاستئناف)
     const d0=t=>{ const x=new Date(t); x.setHours(0,0,0,0); return x.getTime(); };
     const lateNew=D.prs.filter(p=>{ if(p.status!=='new'||p.onHold) return false; const t=Math.max(p.createdAt||0,p.resumedAt||0)||Date.parse(ymd(p.date)); return t && Math.round((d0(Date.now())-d0(t))/864e5)>3; });
-    if(lateNew.length) out.push(['warn',`${lateNew.length} طلب شراء جديد له أكثر من 3 أيام بدون رد: ${lateNew.slice(0,4).map(p=>p.no).join('، ')}`,'proc']);
+    if(lateNew.length) out.push(['warn',`${lateNew.length} طلب شراء جديد له أكثر من 3 أيام بدون رد: ${lateNew.slice(0,4).map(p=>PROC.displayNo(p)).join('، ')}`,'proc']);
     const c=openCus(); if(c){ const k=cusCalc(c); if(k.ceiling && k.closing < k.ceiling*0.2) out.push(['bad',`رصيد ${c.name} ${money(k.closing)} ريال، أقل من 20% من السقف. وقت طلب التعويض (${money(k.need)} ريال)`,'cust']); }
     const bt=budgetTotals(); if(bt){ const act=actuals(2027); BUD_CATS.forEach(k=>{ const b=bt.rec[k]||0, a=act[k]||{po:0,cus:0}, u=a.po+a.cus; if(b && u/b>=0.8) out.push([u>b?'bad':'warn',`تصنيف «${k}» في ميزانية 2027 وصل ${(u/b*100).toFixed(0)}% (${int(u)} من ${int(b)} ريال)`,'bud']); }); }
     const L=Date.parse('2026-12-08'), fresh=D.pos.filter(o=>o.status!=='cancelled' && (o.createdAt||0)>=L), docsOf=o=>(D.docs||[]).filter(d=>d.poId===o.id||(o.prId&&d.prId===o.prId&&!d.poId));
-    const noQ=fresh.filter(o=>!docsOf(o).some(d=>d.type==='عرض سعر')); if(noQ.length) out.push(['warn',`${noQ.length} أمر شراء بدون عرض سعر مرفق: ${noQ.slice(0,4).map(o=>o.no).join('، ')}`,'proc']);
-    const noSig=fresh.filter(o=>!o.signedAt); if(noSig.length) out.push(['warn',`${noSig.length} أمر شراء بانتظار توقيع المعتمد: ${noSig.slice(0,4).map(o=>o.no).join('، ')}`,'proc']);
+    const noQ=fresh.filter(o=>!docsOf(o).some(d=>d.type==='عرض سعر')); if(noQ.length) out.push(['warn',`${noQ.length} أمر شراء بدون عرض سعر مرفق: ${noQ.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'proc']);
+    const noSig=fresh.filter(o=>!o.signedAt); if(noSig.length) out.push(['warn',`${noSig.length} أمر شراء بانتظار توقيع المعتمد: ${noSig.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'proc']);
     const noInv=fresh.filter(o=>['received','closed'].includes(o.status) && !(o.inv||[]).length); if(noInv.length) out.push(['warn',`${noInv.length} أمر مستلم بدون فاتورة أو عرض سعر مسجّل للسداد`,'proc']);
     const seen={}, dup=new Set(), invNo=v=>String(v??'').trim(), invKey=v=>invNo(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\p{L}\p{N}]+/gu,'').toLowerCase();
-    D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.inv||[]).forEach(x=>{ const no=invNo(x.no), nk=invKey(no); if(!nk) return; const k=vKey(o.vendorName)+'|'+nk; if(seen[k]&&seen[k]!==o.no) dup.add(no); seen[k]=o.no; }));
+    D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.inv||[]).forEach(x=>{ const no=invNo(x.no), nk=invKey(no); if(!nk) return; const k=vKey(o.vendorName)+'|'+nk; if(seen[k]&&seen[k]!==PROC.displayNo(o)) dup.add(no); seen[k]=PROC.displayNo(o); }));
     if(dup.size) out.push(['bad',`أرقام فواتير مكررة لنفس المورد: ${[...dup].slice(0,4).join('، ')}`,'proc']);
     const soon=agSoon(), list=l=>l.slice(0,4).map(r=>`${r.a.vendor} (${ymd(r.a.endDate)})`).join('، ');
     const exA=soon.filter(r=>r.x.d<0), a30=soon.filter(r=>r.x.d>=0&&r.x.lv==='bad'), a60=soon.filter(r=>r.x.lv==='warn');
@@ -524,8 +526,8 @@ function vHome(){
   const pct = bt && bt.total ? used/bt.total*100 : 0;
   const inSelYear = x => inYear(x.date || x.createdAt,y);
   const waiting = [
-    ...D.prs.filter(p=>(p.status==='new'||p.status==='approved') && inSelYear(p)).map(p=>({k:'pr',no:p.no,what:p.status==='new'?'طلب ينتظر الاعتماد':'معتمد وينتظر أمر شراء',who:p.dept||'',d:daysSince(p.decidedAt||p.createdAt||p.date),st:p.status,map:PR_ST})),
-    ...D.pos.filter(o=>o.status==='issued' && inSelYear(o)).map(o=>({k:'po',no:o.no,what:'أمر شراء ينتظر الاستلام',who:o.vendorName||'',d:daysSince(o.createdAt||o.date),st:o.status,map:PO_ST}))
+    ...D.prs.filter(p=>(p.status==='new'||p.status==='approved') && inSelYear(p)).map(p=>({k:'pr',id:p.id,no:PROC.displayNo(p),what:p.status==='new'?'طلب ينتظر الاعتماد':'معتمد وينتظر أمر شراء',who:p.dept||'',d:daysSince(p.decidedAt||p.createdAt||p.date),st:p.status,map:PR_ST})),
+    ...D.pos.filter(o=>o.status==='issued' && inSelYear(o)).map(o=>({k:'po',id:o.id,no:PROC.displayNo(o),what:'أمر شراء ينتظر الاستلام',who:o.vendorName||'',d:daysSince(o.createdAt||o.date),st:o.status,map:PO_ST}))
   ].sort((a,b)=>b.d-a.d);
   return `<div class="grid k4">
     <div class="kpi click" data-tab="proc"><span class="l">طلبات جديدة</span><span class="v">${N(nNew)}</span><span class="s">تنتظر الاعتماد</span></div>
@@ -541,7 +543,7 @@ function vHome(){
   </div><div class="gap"></div>
   <div class="card pad"><h2>يحتاج متابعة</h2><p class="sub">الطلبات والأوامر المفتوحة، الأقدم أول</p>
    ${waiting.length?`<div class="tw"><table><tr><th>الرقم</th><th>الحالة</th><th>المطلوب</th><th>الإدارة / المورد</th><th class="n">من كم يوم</th></tr>
-   ${waiting.slice(0,12).map(w=>`<tr><td><b>${esc(w.no)}</b></td><td><span class="st ${w.st}">${esc(w.map[w.st])}</span></td><td>${esc(w.what)}</td><td>${esc(w.who)}</td><td class="n"><span class="age ${ageCls(w.d)}">${N(w.d)}</span></td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه شي ينتظر 👌</div>'}
+   ${waiting.slice(0,12).map(w=>`<tr><td><b><a class="proc-link" href="${w.k==='po'?PROC.poLink(w.id):PROC.prLink(w.id)}">${esc(w.no)}</a></b></td><td><span class="st ${w.st}">${esc(w.map[w.st])}</span></td><td>${esc(w.what)}</td><td>${esc(w.who)}</td><td class="n"><span class="age ${ageCls(w.d)}">${N(w.d)}</span></td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه شي ينتظر 👌</div>'}
   </div>`;
 }
 
@@ -578,11 +580,11 @@ function vProc(){
   </div><div class="gap"></div>
   <div class="card pad"><h2>طلبات مفتوحة · ${y}</h2><p class="sub">جديدة أو معتمدة بدون أمر شراء في السنة المختارة</p>
    ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th class="n">من كم يوم</th></tr>
-   ${open.map(p=>{const d=daysSince(p.createdAt||p.date);return `<tr><td><b>${esc(p.no)}</b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td class="n"><span class="age ${ageCls(d)}">${N(d)}</span></td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
+   ${open.map(p=>{const d=daysSince(p.createdAt||p.date);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td class="n"><span class="age ${ageCls(d)}">${N(d)}</span></td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
   </div><div class="gap"></div>
   <div class="card pad"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${y===2027?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختاري تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط؛ تصنيف ميزانية 2027 يظهر عند اختيار 2027'}</p>
    ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الإدارة</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th></tr>
-   ${recent.map(o=>`<tr><td><b>${esc(o.no)}</b></td><td>${N(ymd(o.date))}</td><td>${esc(o.vendorName||'')}</td><td>${esc(o.dept||'')}</td>
+   ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.vendorName||'')}</td><td>${esc(o.dept||'')}</td>
      <td>${y===2027?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
      <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
   </div>`;
@@ -769,7 +771,7 @@ function vKpi(){
       <div class="tw"><table><tr><th>الإدارة</th><th class="n">عدد الطلبات</th>${K_DEF.slice(0,3).map(d=>`<th style="text-align:center">${esc(d.name)}</th>`).join('')}</tr>
       ${dRows.length?dRows.map(r=>`<tr><td><b>${esc(r.d)}</b></td><td class="n">${N(r.c)}</td>${r.v.map(cell).join('')}</tr>`).join(''):'<tr><td colspan="5" class="empty">ما فيه طلبات في هالسنة</td></tr>'}</table></div></div><div class="gap"></div>`; })()}
   <div class="card pad"><h2>طلبات ما مرّت بالدورة كاملة · ${Y}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء بعرض سعر ← توقيع المعتمد. الأمر المفتوح لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء</p>
-   ${(k.bad1.length||k.h1bad.length)?`<div class="tw"><table><tr><th>رقم الأمر / الطلب</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b>${esc(x.o.no)}</b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:var(--pink)">${why(x.c)}</td></tr>`).join('')}${k.h1bad.map(r=>`<tr><td><b>${esc((r.desc||'').slice(0,40))}</b><small style="display:block;color:var(--mut)">من ملف المتابعة</small></td><td>${N(r.date)}</td><td>${esc(r.vendor||'')}</td><td style="color:var(--pink)">غير ممتثل حسب الملف</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.n1?'كل طلبات السنة مرّت بالدورة كاملة ✓':'ما فيه طلبات في هالسنة'}</div>`}</div><div class="gap"></div>
+   ${(k.bad1.length||k.h1bad.length)?`<div class="tw"><table><tr><th>رقم الأمر / الطلب</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(x.o.id)}">${esc(PROC.displayNo(x.o))}</a></b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:var(--pink)">${why(x.c)}</td></tr>`).join('')}${k.h1bad.map(r=>`<tr><td><b>${esc((r.desc||'').slice(0,40))}</b><small style="display:block;color:var(--mut)">من ملف المتابعة</small></td><td>${N(r.date)}</td><td>${esc(r.vendor||'')}</td><td style="color:var(--pink)">غير ممتثل حسب الملف</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.n1?'كل طلبات السنة مرّت بالدورة كاملة ✓':'ما فيه طلبات في هالسنة'}</div>`}</div><div class="gap"></div>
   <div class="card pad"><h2>سجل اتفاقيات التوريد</h2><p class="sub">أي اتفاقية توريد موقعة تنحسب في المؤشر الرابع حسب تاريخ توقيعها</p>
    ${D.agErr?`<div class="warnbox">${esc(D.agErr)}. انسخي محتوى ملف firestore.rules الجديد إلى Firebase ثم Publish.</div>`:`
    <div class="dform" id="agf">
