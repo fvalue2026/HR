@@ -1,4 +1,4 @@
-/* شاشة فتح مدار قيمة: علامة V من الشعار الرسمي تلف مرة واحدة ثم تتلاشى.
+/* شاشة فتح مدار قيمة: علامة V البنفسجية الشفافة (logo-v.svg) تلف مرة واحدة ثم تتلاشى.
    لا تحبس المستخدم: حد أقصى قصير حتى لو تأخر Firebase، وتُزال من DOM بعد التلاشي. */
 (function () {
   var script = document.currentScript;
@@ -16,7 +16,7 @@
     overlay.setAttribute('role', 'status');
     overlay.setAttribute('aria-label', 'جارٍ فتح مدار قيمة');
     overlay.innerHTML = '<div class="vc-splash-card"><div class="vc-splash-mark" aria-hidden="true">' +
-      '<span class="vc-splash-ring"></span><span class="vc-splash-v"><img src="logo.png" alt=""></span></div>' +
+      '<span class="vc-splash-ring"></span><span class="vc-splash-v"><img src="logo-v.svg?v=1" alt=""></span></div>' +
       '<div class="vc-splash-name">مدار قيمة</div><div class="vc-splash-sub">قيمة المالية · الموارد البشرية</div></div>';
     document.body.appendChild(overlay);
     requestAnimationFrame(function () { if (overlay) overlay.classList.add('on'); });
