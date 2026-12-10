@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>طلبات الشراء — قيمة المالية</title>
-<meta name="description" content="قدّم طلب الشراء إلكترونيًا وتابع حالته · مركز الموارد البشرية في قيمة المالية.">
+<meta name="description" content="قدّم طلب الشراء إلكترونيًا وتابع حالته · مدار قيمة في قيمة المالية.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="قيمة المالية">
 <meta property="og:title" content="طلبات الشراء — قيمة المالية">
-<meta property="og:description" content="قدّم طلب الشراء إلكترونيًا وتابع حالته · مركز الموارد البشرية في قيمة المالية.">
+<meta property="og:description" content="قدّم طلب الشراء إلكترونيًا وتابع حالته · مدار قيمة في قيمة المالية.">
 <meta property="og:url" content="https://fvalue2026.github.io/HR/index.html">
 <meta property="og:image" content="https://fvalue2026.github.io/HR/og-image.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -399,7 +399,7 @@ body.capturing .ov{position:static!important;overflow:visible!important;padding:
 @media(max-width:560px){.signsum{grid-template-columns:1fr}}
 .rcyn{display:flex;gap:10px}.rcyn .sbtn{flex:1;font-size:16px;padding:12px;justify-content:center}
 
-/* ===== توحيد التصميم مع لوحة القسم (نظام الموارد البشرية) ===== */
+/* ===== توحيد التصميم مع مدار قيمة (نظام الموارد البشرية) ===== */
 :root{--purple:#3E2C82;--purple-mid:#5B46B8;--purple-light:#6A55B5;--purple-pale:#EFEBFB;--border:#ECE9F3;--text:#1D1733;--muted:#6E6787;--bg:#F7F6FB;--success:#1B6E45;--danger:#C2352B;
   --hs-shadow:0 1px 2px rgba(20,10,60,.04),0 6px 20px rgba(20,10,60,.05)}
 body{background:#F7F6FB!important;font-family:'Almarai',Tahoma,sans-serif;color:#1D1733;font-size:15px}
@@ -510,7 +510,7 @@ body.capturing{padding:0!important}
 .lg-forgot{background:none;border:0;padding:8px 0 0;color:#442182;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .lg-ok,.lg-bad{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6}.lg-ok{background:#E8F5EE;color:#18794E}.lg-bad{background:#FDECEA;color:#B42318}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=3">
+<link rel="stylesheet" href="vc-theme.css?v=4">
 </head>
 <body>
 <header>
@@ -519,7 +519,7 @@ body.capturing{padding:0!important}
   </div>
   <nav id="nav"></nav>
   <nav id="xnav" class="xnav" hidden></nav>
-  <div class="hwho"><a class="who" id="dashL" href="dashboard.html" style="text-decoration:none">مركز الموارد البشرية</a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
+  <div class="hwho"><a class="who" id="dashL" href="dashboard.html" style="text-decoration:none">مدار قيمة</a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
 </header>
 <main id="main"><div class="empty">جارٍ تحميل البيانات…</div></main>
 <div id="layer"></div>
@@ -557,7 +557,7 @@ function calcPO(items, pct){
   return {sub,discAmt,afterDisc,vat,total:afterDisc+vat};
 }
 
-/* ===== أيقونات القائمة وروابط لوحة القسم ===== */
+/* ===== أيقونات القائمة وروابط مدار قيمة ===== */
 const NIP = {chart:'M3 3v18h18M7 15l4-4 3 3 6-6',plus:'M12 5v14M5 12h14',list:'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',cart:'M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2M9 20.5h.01M17 20.5h.01',
   home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',mega:'M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1zM16 8.5a5 5 0 0 1 0 7',target:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14.5h.01',cal:'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M9 2v4M15 2v4'};
@@ -646,7 +646,7 @@ function subscribe(){
 function route(){
   const h = (location.hash||'').replace('#','');
   const allowed = S.admin ? ['dashboard','new','requests','orders'] : ['new','requests'];
-  // الفريق: الصفحة الأساسية هي لوحة القسم، ومكتب المشتريات يُفتح من روابطه (#requests و #orders و #new)
+  // الفريق: الصفحة الأساسية هي مدار قيمة، ومكتب المشتريات يُفتح من روابطه (#requests و #orders و #new)
   if (S.admin && (!h || h==='dashboard') && !OPENQ) { location.replace('dashboard.html'); return; }
   S.view = allowed.includes(h) ? h : (S.admin ? 'requests' : 'new');
   render();
@@ -661,7 +661,7 @@ function render(){
   if (S.admin) tabs.push(['orders','أوامر الشراء']);
   document.body.classList.toggle('adm', S.admin);
   const xn=$('#xnav'); xn.hidden=!S.admin; $('#dashL').hidden=S.admin;
-  if (S.admin) xn.innerHTML = '<div class="xg">مركز الموارد البشرية</div>'+XLINKS.map(([h,l,i])=>`<a href="dashboard.html#${h}">${NI(i)}<span>${l}</span></a>`).join('');
+  if (S.admin) xn.innerHTML = '<div class="xg">مدار قيمة</div>'+XLINKS.map(([h,l,i])=>`<a href="dashboard.html#${h}">${NI(i)}<span>${l}</span></a>`).join('');
   $('#nav').innerHTML = tabs.map(([k,l])=>`<button class="${S.view===k?'on':''}" data-go="${k}">${NI(NAVI[k])}<span>${l}</span>${k==='requests'&&S.admin&&newCount?`<span class="badge">${newCount}</span>`:''}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.go));
   const ae = document.activeElement;
@@ -908,7 +908,7 @@ function bindDetail(){
     if (b('rej-go')) b('rej-go').onclick = ()=>{ const r=b('rej-t').value.trim(); if(!r){toast('اكتبي سبب الرفض');return;} prAct(p,{status:'rejected',reason:r,decidedAt:Date.now()},'رفض الطلب'); };
     if (b('a-re')) b('a-re').onclick = ()=>prAct(p,{status:'new',reason:''},'أعاد الطلب إلى «جديد»');
     if (b('a-po')) b('a-po').onclick = ()=>{ S.ov=null; startPO(p); };
-    if (b('a-del')) b('a-del').onclick = async ()=>{ try{ await S.db.doc('pr/'+p.id).delete(); toast('تم سحب الطلب'); closeOv(); }catch(e){ toast('تعذّر السحب'); } };
+    if (b('a-del')) b('a-del').onclick = async ()=>{ if(!confirm(`سحب طلب الشراء ${p.no || ''} نهائيًا؟ لا يمكن التراجع.`)) return; try{ await S.db.doc('pr/'+p.id).delete(); toast('تم سحب الطلب'); closeOv(); }catch(e){ toast('تعذّر السحب'); } };
   } else {
     const o = S.pos.find(z=>z.id===S.ov.id);
     const st = (s,a)=>S.db.doc('po/'+o.id).update({status:s,log:[...(o.log||[]),{t:Date.now(),by:actor(),a}]}).catch(e=>toast('تعذّر التنفيذ'));

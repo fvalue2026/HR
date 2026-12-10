@@ -1,9 +1,9 @@
 (() => {
 'use strict';
 /* =====================================================================
-   نظام الموارد البشرية — قيمة المالية (نظام عفراء) داخل لوحة القسم
+   نظام الموارد البشرية — قيمة المالية (نظام عفراء) داخل مدار قيمة
    الأقسام: اللوحة الرئيسية · التواصل الداخلي · المشتريات · المالية · النظام
-   الحفظ: Firebase (Firestore) — نفس حساب لوحة القسم وصلاحياتها
+   الحفظ: Firebase (Firestore) — نفس حساب مدار قيمة وصلاحياتها
    ===================================================================== */
 
 /* ---------- أدوات عامة ---------- */
@@ -498,7 +498,7 @@ const NOYEAR = new Set(['dept-cost', 'cust', 'bud', 'sys-users', 'sys-config', '
 function shell() {
   $('#app').innerHTML = `<div class="app">
     <aside class="side" id="side" aria-label="القائمة">
-      <div class="brandbox"><img src="logo.png" alt="قيمة المالية"><span><b>مركز الموارد البشرية</b><small>قيمة المالية</small></span></div>
+      <div class="brandbox"><img src="logo.png" alt="قيمة المالية"><span><b>مدار قيمة</b><small>قيمة المالية · الموارد البشرية</small></span></div>
       <nav class="nav" id="nav"></nav>
       <div class="foot" id="sideFoot"></div>
     </aside>
@@ -506,7 +506,7 @@ function shell() {
       <header class="top">
         <button class="btn sm menu-btn" id="menuB" aria-label="القائمة" aria-controls="side" aria-expanded="false">${ico('menu')}</button>
         <h1 id="topT">…</h1>
-        <input class="inp" id="gq" type="search" placeholder="بحث: رقم طلب، مورد، موظف…" aria-label="بحث شامل" style="width:min(300px,100%)">
+        <input class="inp" id="gq" type="search" placeholder="بحث: رقم طلب، فاتورة، مورد، موظف…" aria-label="بحث شامل" style="width:min(300px,100%)">
         <div class="years" id="years" role="tablist" aria-label="السنة"></div>
         <button class="btn sm" id="thB" type="button"></button>
         <div class="who" id="who"></div>
@@ -602,7 +602,7 @@ function onAct(root, map) {
 }
 
 /* =====================================================================
-   صفحات لوحة القسم (المشتريات، المؤشرات، العهدة، ميزانية 2027) — بياناتها من dashboard.html
+   صفحات مدار قيمة (المشتريات، المؤشرات، العهدة، ميزانية 2027) — بياناتها من dashboard.html
    ===================================================================== */
 const KICO = { home: ['cart', 'list', 'clock', 'chart', 'wallet', 'coin'], proc: ['cart', 'list', 'clock', 'chart'], cust: ['wallet', 'chart', 'coin', 'clock'], bud: ['coin', 'chart', 'wallet', 'store', 'list', 'clock'] };
 function kicons(root, k) { const ks = KICO[k] || ['chart']; $$('.kpi', root).forEach((el, i) => { if (!el.querySelector('.ico')) el.insertAdjacentHTML('afterbegin', `<span class="ico">${ico(ks[i % ks.length])}</span>`); }); }
@@ -714,7 +714,7 @@ function heroScene() {
 }
 function heroHtml(feat) {
   return `<section class="hero">${heroScene()}
-    <div class="txt"><h2>مرحبًا بكِ${ACC.nameOf && ACC.nameOf(S.uid) ? ' ' + esc(ACC.nameOf(S.uid)) : ''}</h2><p>مركز الموارد البشرية — قيمة المالية · التواصل الداخلي والمشتريات والعهدة في مكان واحد.</p>
+    <div class="txt"><h2>مرحبًا بكِ${ACC.nameOf && ACC.nameOf(S.uid) ? ' ' + esc(ACC.nameOf(S.uid)) : ''}</h2><p>مدار قيمة — قيمة المالية · التواصل الداخلي والمشتريات والعهدة في مكان واحد.</p>
     <span class="when">${esc(DOW[new Date().getDay()])}، ${esc(dateAr(today()))}${feat ? ` · القادم: ${esc(feat.title)}` : ''}</span></div></section>`;
 }
 function featureCard(i) {
@@ -895,7 +895,7 @@ PAGES['ic-dashboard'] = {
         ['البنود', ic.lines.map(l => ({ 'الميزانية': budName(l.budgetId), 'البند': l.name, 'العدد': l.qty, 'الوحدة': l.unit, 'المعتمد': num(l.amount), 'مسدد': ic.byL[l.id].spent, 'التزامات': ic.byL[l.id].committed, 'المتبقي': num(l.amount) - ic.byL[l.id].spent - ic.byL[l.id].committed }))],
         ['المصروفات', D.ic_requests.filter(r => bIds.has(r.budgetId) || (!r.budgetId && yOf(r.date) === y)).map(r => ({ 'التاريخ': r.date, 'النوع': SP_TYPES[spType(r)], 'البيان': r.title, 'المستفيد': r.beneficiary, 'البند': r.budgetId ? lineName(r.lineId) : 'خارج الميزانية', 'الفعالية': evName(r.eventId), 'المبلغ': num(r.amount), 'الحالة': IC_ST[r.status] || r.status, 'الفاتورة': r.invoiceNo || '', 'السداد': r.paidDate || '' }))],
         ['الفعاليات', D.ic_events.filter(e => yOf(e.date) === y).map(e => ({ 'التاريخ': e.date, 'الفعالية': e.name, 'النوع': e.type || e.dept, 'الحالة': EV_ST[e.status] || e.status, 'التقديري': num(e.estCost), 'الفعلي': eventCost(e.id).reduce((a, x) => a + x.amount, 0) || num(e.costSpent), 'الفكرة': e.idea, 'المنفذ': e.execution }))],
-        ['الموظفون', D.ic_employees.map(e => ({ 'الرقم': e.empNo, 'الاسم': e.name, 'الإدارة': e.dept, 'الانضمام': e.joinDate, 'الميلاد': e.birthDate || e.birthday, 'الحالة': e.status === 'left' ? 'غادر' : 'على رأس العمل' }))],
+        ['الموظفون', D.ic_employees.map(e => ({ 'الرقم': e.empNo, 'الاسم': e.name, 'الإدارة': e.dept, 'الانضمام': e.joinDate, 'الميلاد (يوم/شهر)': (e.birthDate ? e.birthDate.slice(5) : e.birthday || '').split('-').reverse().join('/'), 'الحالة': e.status === 'left' ? 'غادر' : 'على رأس العمل' }))],
         ['الاستحقاقات', annivs(y).filter(a => ENT_K[a.kind]).map(a => ({ 'النوع': ENT_K[a.kind], 'التاريخ': a.date, 'الموظف': a.emp.name, 'المبلغ': a.amount }))],
         ['ملاحظات المطابقة', D.ic_issues.filter(i => !i.year || Number(i.year) === y).map(i => ({ 'الأهمية': i.severity, 'الملاحظة': i.text, 'المصدر': i.source, 'الحالة': i.status === 'resolved' ? 'تمت' : 'مفتوحة' }))]
       ]);
@@ -1088,7 +1088,7 @@ function empListHtml() {
       <div class="filters">${search(pg, 'بحث بالاسم أو الرقم')}${sel(pg, 'dp', depts.map(d => [d, d]), 'كل الإدارات')}${sel(pg, 'st', [['active', 'على رأس العمل'], ['left', 'غادر']], 'كل الحالات')}</div>
       <section class="card">${table([{ h: '#', v: e => esc(e.empNo ?? ''), n: 1 }, { h: 'الاسم', v: e => `<b>${esc(e.name)}</b>${e.needsReview ? ' <span class="chip warn">للمراجعة</span>' : ''}<div class="hint">${esc(e.title || '')}</div>` },
         { h: 'الإدارة', v: e => esc(e.dept || '—') }, { h: 'الانضمام', v: e => e.joinDate ? `${esc(e.joinDate)}<div class="hint">${Math.max(0, Math.floor(daysBetween(e.joinDate, t) / 365.25))} سنة خدمة</div>` : '—', nw: 1 },
-        { h: 'الميلاد', v: e => { const n = nextBd(e); return (e.birthDate || e.birthday) ? `${esc(e.birthDate || e.birthday)}${n !== '' ? `<div class="hint">${n === 0 ? 'اليوم' : `بعد ${n} يوم`}</div>` : ''}` : '<span class="chip warn">غير متوفر</span>'; }, nw: 1 },
+        { h: 'الميلاد (يوم/شهر)', v: e => { const n = nextBd(e), bd = e.birthDate ? e.birthDate.slice(5) : (e.birthday || ''); return bd ? `${esc(bd.split('-').reverse().join('/'))}${n !== '' ? `<div class="hint">${n === 0 ? 'اليوم' : `بعد ${n} يوم`}</div>` : ''}` : '<span class="chip warn">غير متوفر</span>'; }, nw: 1 },
         { h: 'الحالة', v: e => e.status === 'left' ? '<span class="chip mut">غادر</span>' : '<span class="chip good">على رأس العمل</span>' }], rows, { empty: 'لا يوجد موظفون', click: e => e.id })}</section>`;
 }
 function entListHtml(k) {
@@ -1379,7 +1379,7 @@ PAGES['sys-backup'] = {
   },
   mount(root) {
     onAct(root, {
-      json: () => saveFile(`نسخة-لوحة-القسم-التواصل-${today()}.json`, JSON.stringify({ format: 'vc-hr-backup', version: 1, exportedAt: nowISO(), collections: Object.fromEntries(Object.keys(COLS).map(c => [c, D[c]])), config: { settings: S.settings } }, null, 1)),
+      json: () => saveFile(`نسخة-مدار-قيمة-التواصل-${today()}.json`, JSON.stringify({ format: 'vc-hr-backup', version: 1, exportedAt: nowISO(), collections: Object.fromEntries(Object.keys(COLS).map(c => [c, D[c]])), config: { settings: S.settings } }, null, 1)),
       xl: () => exportXlsx(`بيانات-التواصل-الداخلي-${today()}.xlsx`, Object.keys(COLS).map(c => [COLS[c].label, D[c].map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'object' && v ? JSON.stringify(v) : v])))])),
       restore: () => importFile('merge')
     });
@@ -1391,18 +1391,41 @@ PAGES['sys-backup'] = {
    ===================================================================== */
 function globalSearch(q) {
   if (!q) return;
-  const X = DASH(), L = s => String(s ?? '').toLowerCase(), Q = L(q), hit = (...v) => v.some(x => L(x).includes(Q)), R = [];
+  const X = DASH();
+  // تطبيع البحث: الأرقام العربية، الهمزات، والفواصل في أرقام الطلبات والفواتير ما تمنع الوصول للنتيجة
+  const norm = v => String(v ?? '')
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const Q = norm(q); if (!Q) return;
+  const hit = (...v) => v.flat(Infinity).some(x => x != null && norm(x).includes(Q));
+  const R = [], seen = new Set();
+  const add = (k, t, s, go) => { const key = k + '|' + go; if (!seen.has(key)) { seen.add(key); R.push([k, t, s, go]); } };
   if (X) {
-    X.D.prs.filter(p => hit(p.no, p.purpose, p.requester, p.dept, p.eventName)).slice(0, 8).forEach(p => R.push(['طلب شراء', `${p.no} · ${p.purpose || ''}`, X.PR_ST[p.status] || p.status, 'opr:' + p.id]));
-    X.D.pos.filter(o => hit(o.no, o.vendorName, o.prNo, o.dept)).slice(0, 8).forEach(o => R.push(['أمر شراء', `${o.no} · ${o.vendorName || ''}`, fmt(o.total) + ' ريال', 'opo:' + o.id]));
-    X.D.ctx.filter(t => hit(t.desc, t.invoice)).slice(0, 6).forEach(t => R.push(['حركة عهدة', t.desc, `${String(t.date || '').slice(0, 10)} · ${fmt(t.amount)} ريال`, 'cus:' + t.custodyId]));
-    (X.D.ags || []).filter(a => hit(a.vendor, a.subject)).slice(0, 4).forEach(a => R.push(['اتفاقية توريد', a.vendor, a.subject || '', 'h:kpi']));
+    X.D.prs.filter(p => hit(p.no, p.number, p.prNo, p.id, p.purpose, p.title, p.requester, p.dept, p.eventName, p.vendor, p.vendorName, (p.items || []).map(i => i.desc))).slice(0, 8)
+      .forEach(p => add('طلب شراء', `${p.no || p.number || p.prNo || ''} · ${p.purpose || p.title || ''}`, X.PR_ST[p.status] || p.status, 'opr:' + p.id));
+    X.D.pos.filter(o => hit(o.no, o.number, o.poNumber, o.id, o.vendorName, o.vendor, o.prNo, o.prNumber, o.dept, o.quote, (o.inv || []).map(x => x.no), (o.items || []).map(i => i.desc))).slice(0, 8)
+      .forEach(o => add('أمر شراء', `${o.no || o.number || o.poNumber || ''} · ${o.vendorName || o.vendor || ''}`, fmt(o.total) + ' ريال', 'opo:' + o.id));
+    // فواتير أوامر الشراء تظهر كنتيجة مستقلة وتفتح الأمر المرتبط بها
+    X.D.pos.forEach(o => (o.inv || []).filter(x => hit(x.no)).slice(0, 4)
+      .forEach(x => add('فاتورة', `${x.no} · ${o.vendorName || o.vendor || ''}`, `أمر شراء ${o.no || ''} · ${fmt(x.amount)} ريال`, 'opo:' + o.id)));
+    X.D.ctx.filter(t => hit(t.desc, t.invoice, t.cat)).slice(0, 6)
+      .forEach(t => add('حركة عهدة', t.desc, `${String(t.date || '').slice(0, 10)} · ${fmt(t.amount)} ريال${t.invoice ? ' · فاتورة ' + t.invoice : ''}`, 'cus:' + t.custodyId));
+    (X.D.ags || []).filter(a => hit(a.vendor, a.subject)).slice(0, 4)
+      .forEach(a => add('اتفاقية توريد', a.vendor, a.subject || '', 'h:kpi'));
+    // موردون ظهروا في الأوامر أو الاتفاقيات حتى لو ما لهم سجل مستقل في قائمة الموردين
+    const vendNames = new Map();
+    X.D.pos.forEach(o => { const n = String(o.vendorName || o.vendor || '').trim(); if (n && hit(n)) vendNames.set(norm(n), n); });
+    (X.D.ags || []).forEach(a => { const n = String(a.vendor || '').trim(); if (n && hit(n)) vendNames.set(norm(n), n); });
+    [...vendNames.values()].slice(0, 6).forEach(n => add('مورد', n, 'من أوامر الشراء والاتفاقيات', 'h:vend'));
   }
-  D.ic_events.filter(e => hit(e.name, e.nameEn, e.idea)).slice(0, 6).forEach(e => R.push(['فعالية', e.name, e.date || '', 'ev:' + e.id]));
-  D.ic_employees.filter(e => hit(e.name, e.empNo, e.dept, e.email)).slice(0, 6).forEach(e => R.push(['موظف', e.name, e.dept || '', 'emp:' + e.id]));
-  D.ic_requests.filter(r => hit(r.title, r.beneficiary, r.number, r.invoiceNo, r.vendor)).slice(0, 6).forEach(r => R.push([SP_TYPES[spType(r)], r.title, fmt(r.amount) + ' ريال', 'icr:' + r.id]));
-  D.pr_requests.filter(p => hit(p.title, p.vendor, p.number)).slice(0, 6).forEach(p => R.push(['طلب شراء تواصل', p.title, fmt(prCost(p)) + ' ريال', 'pr:' + p.id]));
-  D.vendors.filter(v => hit(v.name, v.contact)).slice(0, 6).forEach(v => R.push(['مورد', v.name, v.category || '', 'v:' + v.id]));
+  D.ic_events.filter(e => hit(e.name, e.nameEn, e.idea)).slice(0, 6).forEach(e => add('فعالية', e.name, e.date || '', 'ev:' + e.id));
+  D.ic_employees.filter(e => hit(e.name, e.empNo, e.dept, e.email)).slice(0, 6).forEach(e => add('موظف', e.name, e.dept || '', 'emp:' + e.id));
+  D.ic_requests.filter(r => hit(r.title, r.beneficiary, r.number, r.invoiceNo, r.vendor)).slice(0, 6)
+    .forEach(r => add(SP_TYPES[spType(r)], r.title, fmt(r.amount) + ' ريال' + (r.invoiceNo ? ' · فاتورة ' + r.invoiceNo : ''), 'icr:' + r.id));
+  D.pr_requests.filter(p => hit(p.title, p.vendor, p.number, p.invoiceNo, p.poNumber)).slice(0, 6)
+    .forEach(p => add('طلب شراء تواصل', `${p.number ? p.number + ' · ' : ''}${p.title}`, fmt(prCost(p)) + ' ريال', 'pr:' + p.id));
+  D.vendors.filter(v => hit(v.name, v.contact, v.category)).slice(0, 6).forEach(v => add('مورد', v.name, v.category || '', 'v:' + v.id));
   openModal(`نتائج البحث: ${q}`, R.length ? `<p class="hint" style="margin-top:0">${R.length} نتيجة. اضغطي النتيجة لفتحها.</p><div class="tw"><table><tbody>${R.map(([k, t, s, go]) => `<tr class="click" data-go="${esc(go)}" tabindex="0"><td class="nw"><span class="chip co">${esc(k)}</span></td><td><b>${esc(t)}</b></td><td class="hint">${esc(s)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">لا توجد نتائج</div>', '', m => {
     m.addEventListener('click', e => {
       const r = e.target.closest('[data-go]'); if (!r) return;
@@ -1447,7 +1470,7 @@ function monthReport(mm) {
     const D2 = X.D, pos = D2.pos.filter(o => o.status !== 'cancelled' && inM(o.date)), tot = pos.reduce((a, o) => a + num(o.total), 0);
     const prM = D2.prs.filter(p => inM(p.date)), rowsM = X.poRows(y).filter(r => inM(r.date)), totM = rowsM.reduce((a, r) => a + r.total, 0), byDept = {}; rowsM.forEach(r => { byDept[r.dept] = (byDept[r.dept] || 0) + r.total; });
     const kM = X.kpi(mm), kY = X.kpi(String(y));
-    body += `<h2>مؤشرات الأداء</h2><table><tr><th>المؤشر</th><th>المستهدف</th><th>${esc(label)}</th><th>تراكمي ${y}</th></tr>${X.K_DEF.map((d, i) => `<tr><td>${esc(d.name)}</td><td>${esc(d.tgt)}</td><td class="${X.kState(i, kM.vals[i])}">${esc(X.kFmt(i, kM.vals[i]))}</td><td class="${X.kState(i, kY.vals[i])}">${esc(X.kFmt(i, kY.vals[i]))}</td></tr>`).join('')}</table>`;
+    body += `<h2>مؤشرات الأداء</h2><table><tr><th>المؤشر</th><th>المستهدف</th><th>${esc(label)}</th><th>تراكمي ${y}</th></tr>${X.K_DEF.map((d, i) => `<tr><td>${esc(d.name)}</td><td>${esc(d.tgt)}</td><td class="${X.kCellState ? X.kCellState(mm, i, kM.vals[i]) : X.kState(i, kM.vals[i])}">${esc(X.kCell ? X.kCell(mm, i, kM.vals[i]) : X.kFmt(i, kM.vals[i]))}</td><td class="${X.kState(i, kY.vals[i])}">${esc(X.kFmt(i, kY.vals[i]))}</td></tr>`).join('')}</table>`;
     body += `<h2>المشتريات</h2><div class="boxes">${box('طلبات الشراء', prM.length, `${prM.filter(p => p.status === 'new').length} بانتظار الاعتماد`)}${box('المشتريات المنفذة', rowsM.length, 'ملف المتابعة + أوامر الموقع')}${box('قيمة المشتريات', fmt(totM), 'ريال')}</div>
       ${T(['الإدارة', 'القيمة'], Object.entries(byDept).sort((a, b) => b[1] - a[1]).map(([k, v]) => [esc(k), fmt(v)]))}
       ${T(['رقم الأمر', 'التاريخ', 'المورد', 'الإدارة', 'التصنيف', 'القيمة', 'الحالة'], pos.map(o => [esc(o.no), esc(String(o.date).slice(0, 10)), esc(o.vendorName || ''), esc(o.dept || ''), esc(o.cat || '—'), fmt(o.total), esc(X.PO_ST[o.status] || o.status)]))}`;
@@ -1462,7 +1485,7 @@ function monthReport(mm) {
   const ent = M().entries.filter(e => inM(e.date)), evs = D.ic_events.filter(e => inM(e.date)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   body += `<h2>التواصل الداخلي</h2><div class="boxes">${box('صرف الشهر', fmt(ent.reduce((a, e) => a + e.amount, 0)), 'ريال، كل تكلفة مرة واحدة')}${box('الفعاليات', `${evs.filter(e => e.status === 'done').length} / ${evs.length}`, 'منفذة من المخطط')}</div>
     ${T(['التاريخ', 'الفعالية', 'الحالة', 'التكلفة'], evs.map(e => [esc(e.date), esc(e.name), esc(EV_ST[e.status] || e.status), fmt(eventCost(e.id).reduce((a, x) => a + x.amount, 0))]))}`;
-  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير القسم — ${esc(label)}</title><link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&display=swap" rel="stylesheet"><style>
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مدار قيمة — ${esc(label)}</title><link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&display=swap" rel="stylesheet"><style>
 body{font-family:'Almarai',Tahoma,Arial,sans-serif;max-width:900px;margin:30px auto;color:#1D1733;line-height:1.7;padding:0 16px}
 .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #3E2C82;padding-bottom:12px}.hd img{height:54px}
 h1{margin:0;color:#3E2C82;font-size:22px}h2{color:#3E2C82;font-size:17px;margin:26px 0 8px;border-bottom:1px solid #ECE9F3;padding-bottom:4px}
@@ -1470,7 +1493,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{bord
 .boxes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.box{border:1px solid #E2DDEE;border-radius:10px;padding:10px 12px}.box .l{font-size:12px;color:#6E6787}.box .v{font-size:22px;font-weight:700}.box .s{font-size:11.5px;color:#6E6787}
 td.ok{color:#1B6E45;font-weight:700}td.bad{color:#C8327A;font-weight:700}.mut{color:#6E6787}
 @media print{body{margin:0}h2{break-after:avoid}table,.boxes{break-inside:avoid}.noprint{display:none}}</style></head><body>
-<div class="hd"><div><h1>تقرير القسم — ${esc(label)}</h1><div class="mut">قيمة المالية · المشتريات والعهدة والتواصل الداخلي · أُعدّ ${esc(dateAr(today()))}</div></div><img src="${LOGO}" alt="قيمة المالية"></div>
+<div class="hd"><div><h1>تقرير مدار قيمة — ${esc(label)}</h1><div class="mut">قيمة المالية · المشتريات والعهدة والتواصل الداخلي · أُعدّ ${esc(dateAr(today()))}</div></div><img src="${LOGO}" alt="قيمة المالية"></div>
 ${body}<p class="mut noprint" style="margin-top:30px">للحفظ PDF: اطبعي الصفحة (Ctrl+P) واختاري «حفظ كـ PDF».</p></body></html>`;
 }
 

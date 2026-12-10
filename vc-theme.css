@@ -1,5 +1,5 @@
 /* =====================================================================
-   هوية موحدة لصفحات الإدارة: لوحة القسم (dashboard.html) ومكتب المشتريات (index.html)
+   هوية موحدة لصفحات الإدارة: مدار قيمة (dashboard.html) ومكتب المشتريات (index.html)
    تنحمّل آخر شي في <head> عشان تغلب الطبقات القديمة. الخط المراعي (Almarai)، والبنفسجي #442182 وتدرجاته فقط.
    ===================================================================== */
 :root{
@@ -12,7 +12,7 @@
   --vc-sh2:0 12px 32px -12px rgba(40,20,90,.22);
   --vc-ring:0 0 0 3px rgba(68,33,130,.14);
   --vc-font:'Almarai',Tahoma,sans-serif;
-  /* متغيرات لوحة القسم */
+  /* متغيرات مدار قيمة */
   --bg:var(--vc-bg);--card:var(--vc-card);--line:var(--vc-line);--ink:var(--vc-ink);--muted:var(--vc-muted);--soft:var(--vc-brand-50);
   --brand:var(--vc-brand);--brand-bg:var(--vc-brand);--tile:var(--vc-brand-50);--tile-ink:var(--vc-brand);
   --radius:var(--vc-rl);--shadow:var(--vc-sh);
@@ -121,7 +121,7 @@ tr:hover td,tr.click:hover td{background:var(--vc-hover)!important}
 
 /* ---------- عرض فقط: القسم اللي ما يعدّل فيه المستخدم (الحماية الفعلية في قواعد Firebase) ---------- */
 .vc-ro-bar{margin-bottom:14px}
-/* لوحة القسم */
+/* مدار قيمة */
 body.vc-ro #main .page-head .actions > :not(.keep),
 body.vc-ro #main .btn.pri:not(.keep), body.vc-ro #main .btn.bad, body.vc-ro #main .btn.danger,
 body.vc-ro #main [data-edit], body.vc-ro #main [data-del], body.vc-ro #main [data-agedit], body.vc-ro #main [data-agdel],
@@ -134,3 +134,18 @@ body.vc-ro [data-dx="up"], body.vc-ro [data-dx="del"], body.vc-ro [data-dx="inv-
 body.vc-ro [data-p2="hold"], body.vc-ro [data-p2="resume"], body.vc-ro [data-p2="vsave"]{display:none!important}
 body.vc-ro #main select.f-cat{pointer-events:none;opacity:.7}
 body.vc-ro > #main::before{content:"عرض فقط: التعديل في المشتريات لفريق المشتريات";display:block;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--vc-brand-50);color:var(--vc-brand);font-weight:600;font-size:14px}
+
+/* ---------- الجوال: الشريط العلوي والجداول العريضة ---------- */
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tw table th:first-child,.tw table td:first-child{position:sticky;inset-inline-start:0;z-index:1;background:var(--vc-card);box-shadow:-1px 0 0 var(--vc-line2)}
+.tw table th:first-child{z-index:2;background:var(--vc-hover)}
+@media (max-width:600px){
+  .top:not(header .top){gap:8px!important;padding:10px 12px!important}
+  .top:not(header .top) .menu-btn{order:1;flex:none}
+  .top:not(header .top) h1{order:2;flex:1 1 auto;min-width:0;font-size:17px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top:not(header .top) .who{order:3;flex:none;white-space:nowrap}
+  .top:not(header .top) #thB{order:4;flex:none}
+  .top:not(header .top) .years{order:5;flex:none}
+  .top:not(header .top) #gq{order:6;flex:1 1 100%;width:100%!important;min-width:0}
+  .tw table th,.tw table td{padding-inline:9px!important}
+}
