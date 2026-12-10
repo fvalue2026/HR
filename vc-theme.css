@@ -379,3 +379,39 @@ body.vc-ready #app,body.vc-ready main{animation:vcPageRise .3s ease both}
   #pr-sheet .sheet.pr .sheet-header{grid-template-columns:200px minmax(0,1fr) 160px!important}
   #pr-sheet .sheet.pr .header-center{text-align:center!important}
 }
+
+
+/* ---------- نقطة مدار نابضة: تنبيه الطلبات الجديدة اليوم (للفريق فقط) ---------- */
+.vc-orbit-alert{position:relative;display:inline-flex;align-items:center;gap:9px;min-height:42px;padding:7px 13px 7px 10px;border:1px solid var(--vc-brand-100);border-radius:99px;background:var(--vc-brand-50);color:var(--vc-brand);font:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;white-space:nowrap;flex:none}
+.vc-orbit-alert:hover{border-color:var(--vc-brand-500);background:var(--vc-brand-100)}
+.vc-orbit-alert .vc-orbit{position:relative;width:26px;height:26px;flex:none;display:grid;place-items:center}
+.vc-orbit-alert .vc-orbit::before{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--vc-brand-500);opacity:.55;transform:rotate(-18deg) scaleY(.62)}
+.vc-orbit-alert .vc-orbit::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--vc-brand);opacity:0;animation:vcOrbitPulse 2.4s ease-out infinite}
+.vc-orbit-alert .vc-dot{width:11px;height:11px;border-radius:50%;background:var(--vc-brand);box-shadow:0 0 0 3px var(--vc-brand-100);animation:vcOrbitDot 2.4s ease-in-out infinite}
+.vc-orbit-alert .vc-sat{position:absolute;top:1px;inset-inline-end:2px;width:6px;height:6px;border-radius:50%;background:var(--vc-brand-500)}
+.vc-orbit-alert .vc-count{min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:var(--vc-brand);color:#fff;display:inline-grid;place-items:center;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.vc-orbit-alert.is-empty{opacity:.72}
+.vc-orbit-alert.is-empty .vc-orbit::after,.vc-orbit-alert.is-empty .vc-dot{animation:none}
+.vc-orbit-alert.is-empty .vc-count{background:var(--vc-muted)}
+@keyframes vcOrbitPulse{0%{transform:scale(.72);opacity:.55}70%{transform:scale(1.18);opacity:0}100%{transform:scale(1.18);opacity:0}}
+@keyframes vcOrbitDot{0%,100%{transform:scale(1)}50%{transform:scale(1.16)}}
+@media (prefers-reduced-motion:reduce){
+  .vc-orbit-alert .vc-orbit::after,.vc-orbit-alert .vc-dot{animation:none!important}
+}
+.vc-new-card{border-color:var(--vc-brand-100)!important;background:linear-gradient(180deg,var(--vc-brand-50),var(--vc-card) 72%)!important}
+.vc-new-list{display:grid;gap:8px;margin-top:10px}
+.vc-new-row{display:flex;width:100%;font:inherit;text-align:start;cursor:pointer;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--vc-line);border-radius:12px;background:var(--vc-card);color:var(--vc-ink);text-decoration:none}
+.vc-new-row:hover{border-color:var(--vc-brand-500);background:var(--vc-hover)}
+.vc-new-row b{color:var(--vc-brand)}
+.vc-new-row .vc-new-meta{color:var(--vc-muted);font-size:12.5px}
+.vc-new-row .vc-new-open{margin-inline-start:auto;color:var(--vc-brand);font-weight:700;font-size:13px;white-space:nowrap}
+@media screen and (max-width:720px){
+  .vc-orbit-alert{min-height:42px;padding:6px 11px 6px 8px;font-size:12.5px}
+  .vc-new-row .vc-new-open{margin-inline-start:0}
+}
+@media print{.vc-orbit-alert{display:none!important}}
+@media screen and (max-width:720px){
+  body.adm .hwho{grid-template-columns:auto 1fr 1fr!important;align-items:stretch}
+  .vc-orbit-alert .vc-orbit-label{display:none}
+  .vc-orbit-alert{justify-content:center;padding-inline:10px}
+}
