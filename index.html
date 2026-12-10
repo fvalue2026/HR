@@ -511,7 +511,7 @@ body.capturing{padding:0!important}
 .lg-forgot{background:none;border:0;padding:8px 0 0;color:#442182;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .lg-ok,.lg-bad{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6}.lg-ok{background:#E8F5EE;color:#18794E}.lg-bad{background:#FDECEA;color:#B42318}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=13">
+<link rel="stylesheet" href="vc-theme.css?v=14">
 <script defer src="vc-splash.js?v=2" data-mode="auto"></script>
 </head>
 <body>
@@ -545,7 +545,7 @@ const SIG_ROLES = [['مسؤول المشتريات','إعداد ومراجعة �
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const today = () => new Date().toISOString().slice(0,10);
+const today = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value])); return `${p.year}-${p.month}-${p.day}`; };
 const fmtDate = d => d ? String(d).slice(0,10) : '—';
 const fmtDateDMY = d => { const m=String(d||'').slice(0,10).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'; };
 const fmtDT = t => { try { return new Date(t).toLocaleString('ar-SA-u-nu-latn',{dateStyle:'medium',timeStyle:'short'}); } catch(e){ return ''; } };
@@ -716,12 +716,12 @@ function vDash(){
 }
 function prTable(list, showReq){
   if (!list.length) return '<div class="empty">لا توجد طلبات.</div>';
-  return `<div style="overflow:auto"><table><tr><th>رقم الطلب</th><th>التاريخ</th>${showReq?'<th>مقدّم الطلب</th>':''}<th>القسم</th><th>الغرض</th><th>الأصناف</th><th>الحالة</th></tr>`+
+  return `<div class="tw vc-wide-table" tabindex="0" aria-label="جدول قابل للتمرير أفقيًا"><table><tr><th>رقم الطلب</th><th>التاريخ</th>${showReq?'<th>مقدّم الطلب</th>':''}<th>القسم</th><th>الغرض</th><th>الأصناف</th><th>الحالة</th></tr>`+
    list.map(p=>`<tr class="click" data-pr="${esc(p.id)}"><td><b>${esc(PROC.displayNo(p))}</b></td><td>${fmtDate(p.date)}</td>${showReq?`<td>${esc(p.requester)}</td>`:''}<td>${esc(p.dept)}</td><td>${esc((p.purpose||'').slice(0,60))}</td><td>${(p.items||[]).length}</td><td>${stBadge(PR_ST,p.status)}</td></tr>`).join('')+'</table></div>';
 }
 function poTable(list){
   if (!list.length) return '<div class="empty">لا توجد أوامر شراء.</div>';
-  return `<div style="overflow:auto"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>القسم</th><th>مرجع الطلب</th><th>الإجمالي</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th><th>المطابقة</th></tr>`+
+  return `<div class="tw vc-wide-table" tabindex="0" aria-label="جدول قابل للتمرير أفقيًا"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>القسم</th><th>مرجع الطلب</th><th>الإجمالي</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th><th>المطابقة</th></tr>`+
    list.map(o=>{ const m=S.admin&&o.status!=='cancelled'?PROC.poMatch(o,S.pos):null;
      return `<tr class="click" data-po="${esc(o.id)}"><td><b>${esc(PROC.displayNo(o))}</b></td><td>${fmtDate(o.date)}</td><td>${esc(o.vendorName)}</td><td>${esc(o.dept||'—')}</td><td>${esc(o.prNo||'—')}</td><td>${money(o.total)}</td><td>${stBadge(PO_ST,o.status)}</td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}</td><td class="nw">${m?`<span class="p2tag ${m.status==='review'?'late':m.status==='complete'?'':'hold'}">${esc(m.label)}</span>`:'—'}</td></tr>`; }).join('')+'</table></div>';
 }
@@ -1357,6 +1357,6 @@ async function savePDF(btn,mode){
 }
 </script>
 <script src="po-docs.js?v=3"></script>
-<script src="po-phase2.js?v=5"></script>
+<script src="po-phase2.js?v=6"></script>
 </body>
 </html>

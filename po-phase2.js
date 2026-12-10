@@ -351,7 +351,7 @@ const p2Active = f => !!(f.q || f.st || f.dept || f.per || f.ven || f.min || f.m
 
 function p2PrTable(list) {
   if (!list.length) return '<div class="empty">ما فيه طلبات تطابق الفلاتر.</div>';
-  return `<div style="overflow:auto"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>القسم</th><th>الغرض</th><th>الأصناف</th><th>الحالة</th></tr>` +
+  return `<div class="tw vc-wide-table" tabindex="0" aria-label="جدول قابل للتمرير أفقيًا"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>القسم</th><th>الغرض</th><th>الأصناف</th><th>الحالة</th></tr>` +
     list.map(p => `<tr class="click" data-pr="${esc(p.id)}"><td><b>${esc(PROC.displayNo(p))}</b></td><td>${fmtDate(p.date)}</td><td>${esc(p.requester)}</td><td>${esc(p.dept)}</td><td>${esc((p.purpose || '').slice(0, 60))}</td><td>${(p.items || []).length}</td>
       <td class="nw">${stBadge(PR_ST, p.status)}${(() => { const st = PROC.prStage(p); return st ? ` <span class="p2tag ${st.onHold ? 'hold' : st.late ? 'late' : ''}">${esc(PROC.stageText(st))}</span>` : ''; })()}</td></tr>`).join('') + '</table></div>';
 }
