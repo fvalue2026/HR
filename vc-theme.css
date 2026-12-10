@@ -149,3 +149,158 @@ body.vc-ro > #main::before{content:"عرض فقط: التعديل في المش�
   .top:not(header .top) #gq{order:6;flex:1 1 100%;width:100%!important;min-width:0}
   .tw table th,.tw table td{padding-inline:9px!important}
 }
+
+/* =====================================================================
+   الدفعة الأولى: شكل هادئ موحد + شاشة شعار قيمة
+   طبقة أخيرة مقصودة: توحّد الهوية والمسافات دون تغيير وظائف أو بيانات.
+   ===================================================================== */
+:root{
+  --vc-space-1:4px;--vc-space-2:8px;--vc-space-3:12px;--vc-space-4:16px;--vc-space-5:24px;--vc-space-6:32px;
+  --vc-good:#18794E;--vc-good-bg:#E8F5EE;--vc-warn:#9A5B00;--vc-warn-bg:#FFF4DF;
+  --vc-bad:#B42318;--vc-bad-bg:#FDECEA;--vc-info:var(--vc-brand);--vc-info-bg:var(--vc-brand-50);
+  --brand:var(--vc-brand);--brand-bg:var(--vc-brand);--tile:var(--vc-brand-50);--tile-ink:var(--vc-brand);
+  --purple:var(--vc-brand);--purple-mid:var(--vc-brand-500);--purple-light:var(--vc-brand-500);--purple-pale:var(--vc-brand-100);
+  --border:var(--vc-line);--text:var(--vc-ink);--muted:var(--vc-muted);--bg:var(--vc-bg);
+  --occ:var(--vc-brand);--occ-bg:var(--vc-brand-50);--co:var(--vc-brand);--co-bg:var(--vc-brand-50);
+  --nat:var(--vc-good);--nat-bg:var(--vc-good-bg);--good:var(--vc-good);--warn:var(--vc-warn);--warn-bg:var(--vc-warn-bg);
+  --bad:var(--vc-bad);--bad-bg:var(--vc-bad-bg);
+}
+@media screen{
+  body{font-size:14.5px;line-height:1.65}
+  .main{padding:24px clamp(16px,3vw,32px) 48px}
+  .page-head{margin-bottom:16px;align-items:center}
+  .page-head h2{font-size:24px!important;line-height:1.3}
+  .page-head p{font-size:13px;margin-top:4px}
+  .card.pad,.pad{padding:16px}
+  .grid{gap:16px}.gap{height:16px}
+  .card,.panel,.kpi,.stat,.section,.totals-box,.login,.dxbox,.paper,.stage{border-radius:14px!important;box-shadow:var(--vc-sh)!important}
+  .btn,.sbtn,.who,.inp,.field input,.field select,.field textarea{border-radius:10px!important}
+  .btn,.sbtn{min-height:40px}
+  .btn.sm,.sbtn.sm{min-height:34px}
+  .stat,.kpi{min-height:112px!important;padding:16px!important}
+  .stat::before,.kpi::before{opacity:.12!important}
+  .stat .val,.kpi .v{font-size:28px!important}
+  .ico{width:40px;height:40px;border-radius:10px;background:var(--vc-brand-50)!important;color:var(--vc-brand)!important}
+  .hero.hero-calm{min-height:0;margin-bottom:16px;border-radius:14px;background:linear-gradient(120deg,#33186A,#442182 58%,#5A35A8);box-shadow:var(--vc-sh)}
+  .hero.hero-calm .txt{padding:20px 24px;max-width:720px}
+  .hero.hero-calm h2{font-size:24px}
+  .hero.hero-calm p{font-size:14px;opacity:.92}
+  .hero.hero-calm .when{margin-top:12px}
+  .dash-home{display:flex;flex-direction:column;gap:16px}
+  .dash-home .gap{display:none}
+  .dash-home-follow{order:-1}
+  .nav{gap:2px!important}
+  .nav button.grp,.xg{margin-top:14px;padding-top:8px!important;border-top:1px solid var(--vc-line2)}
+  .nav button.grp:first-child{border-top:0;margin-top:2px}
+  .top:not(header .top){gap:12px;padding:10px clamp(16px,3vw,32px)!important;flex-wrap:nowrap}
+  .top:not(header .top) h1{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top:not(header .top) #gq{flex:1 1 220px;max-width:340px}
+  table{font-size:14px}
+  table th{font-size:12.5px!important;padding:10px 12px!important}
+  table td{padding:10px 12px}
+  .chip.occ,.chip.co,.dxtag{background:var(--vc-brand-50)!important;color:var(--vc-brand)!important}
+  .dbox span,.ev{background:var(--vc-brand)!important}
+  .dbox.nat span,.ev.nat{background:var(--vc-good)!important}
+  .feature{border-inline-start-color:var(--vc-brand)!important;background:var(--vc-brand-50)!important;border-radius:14px}
+  .uplist .bl{background:var(--vc-brand)!important}.uplist .bl.nat{background:var(--vc-good)!important}
+  /* مكتب المشتريات وصفحة الموظف */
+  .sheet{border-radius:14px!important}
+  .sheet-header{padding:18px 24px!important}
+  .header-center h1{font-size:20px!important}
+  .header-center p{font-size:12px!important;letter-spacing:.2px!important}
+  .header-meta{border:1px solid var(--vc-line)!important;background:var(--vc-brand-50)!important;border-radius:99px!important;padding:6px 14px!important}
+  .meta-label{display:inline;margin-inline-end:6px;font-size:12px!important}
+  .meta-value{display:inline;font-size:13px!important}
+  .section-head{padding:10px 16px!important}
+  .section-head h2{font-size:14px!important}
+  .section-body{padding:16px!important}
+  .field{gap:6px}.field label{font-size:12.5px!important;color:var(--vc-ink2)!important}
+  .field input,.field select,.field textarea,.val{font-size:14px!important;min-height:42px;padding:9px 12px!important}
+  .field textarea{min-height:64px}
+  .field input::placeholder,.field textarea::placeholder{color:var(--vc-muted)!important;opacity:.92}
+  .remember-row,.help-note{font-size:12.5px!important}
+  .help-ico{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:var(--vc-brand);color:#fff;font-size:15px}
+  .sheet th{font-size:12.5px!important;padding:10px!important}
+  .sheet td input,.sheet td select{font-size:13.5px!important;min-height:40px;padding:8px 10px!important}
+  .del-btn{min-height:40px;border-radius:10px!important;background:var(--vc-bad-bg)!important;color:var(--vc-bad)!important;border-color:#F0C4BF!important;box-shadow:none!important;font-size:16px!important}
+  .pr-clear{color:var(--vc-bad)!important;border-color:#F0C4BF!important}
+  .pr-sendbar{display:none}
+  .footer-text,.footer-silver{font-size:12px!important;color:var(--vc-muted)!important}
+}
+@media screen and (max-width:900px){
+  .top:not(header .top){flex-wrap:wrap;gap:8px;padding:10px 12px!important}
+  .top:not(header .top) h1{flex:1 1 auto;font-size:17px}
+  .top:not(header .top) #gq{order:6;flex:1 1 180px;max-width:none}
+  .top:not(header .top) .years{order:5}
+  .main{padding:16px 12px 40px}
+  .stat,.kpi{min-height:96px!important}
+}
+@media screen and (max-width:720px){
+  header .top{padding:10px 12px!important}
+  .brand-logo img{height:32px!important}
+  .top h1{font-size:17px!important}
+  .top p{font-size:12px!important}
+  nav{padding:0 8px 8px!important;overflow-x:auto;flex-wrap:nowrap!important;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{white-space:nowrap;padding:9px 12px!important}
+  main{padding:14px 10px 36px!important}
+  .stool.w760{margin-bottom:10px}
+  .toolbar-brand{display:none!important}
+  .toolbar-actions{width:100%;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .toolbar-actions .sbtn{justify-content:center;padding-inline:8px!important}
+  .toolbar-actions #pr-send{display:none}
+  .sheet.pr .sheet-header{display:grid!important;grid-template-columns:1fr auto!important;text-align:start!important;align-items:center!important;gap:10px!important;padding:14px 16px!important}
+  .sheet.pr .logo-wrap{display:none!important}
+  .sheet.pr .header-center{text-align:start!important}
+  .sheet.pr .header-center h1{font-size:18px!important;margin:0!important}
+  .sheet.pr .header-center p{display:none!important}
+  .sheet.pr .header-meta{white-space:nowrap}
+  .sheet-body{padding:12px!important;gap:12px!important}
+  .g3{grid-template-columns:1fr 1fr!important;gap:12px!important}
+  .g3 .field:last-child{grid-column:1/-1}
+  .section-body{padding:14px!important}
+  /* أصناف الطلب على الجوال: بطاقة لكل صنف، بلا فيض أو زر حذف مقصوص */
+  #pr-sheet .tbl-wrap{border:0!important;overflow:visible!important;background:transparent!important}
+  #pr-sheet table,#pr-sheet tbody,#pr-sheet tr,#pr-sheet td{display:block;width:100%}
+  #pr-sheet thead{display:none}
+  #pr-sheet tbody{display:grid;gap:12px}
+  #pr-sheet tr[data-i]{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;border:1px solid var(--vc-line);border-radius:14px;background:var(--vc-card)}
+  #pr-sheet td{border:0!important;padding:0!important}
+  #pr-sheet td:nth-child(1),#pr-sheet td:nth-child(4){grid-column:1/-1}
+  #pr-sheet td:nth-child(5){position:absolute;top:10px;inset-inline-end:10px;width:40px}
+  #pr-sheet td:nth-child(1) input{padding-inline-end:48px!important}
+  .pr-sendbar{display:block;position:sticky;bottom:10px;z-index:5;padding-top:8px}
+  .pr-sendbar .sbtn{width:100%;min-height:48px;font-size:15px!important;box-shadow:var(--vc-sh2)!important}
+  .sheet-footer{padding:10px 14px!important}
+}
+@media screen and (max-width:420px){
+  .g3{grid-template-columns:1fr!important}
+  .toolbar-actions{grid-template-columns:1fr 1fr 1fr}
+  .sheet.pr .sheet-header{grid-template-columns:1fr!important}
+  .sheet.pr .header-meta{justify-self:start}
+}
+
+/* ---------- شاشة شعار قيمة عند الفتح ---------- */
+.vc-splash{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:var(--vc-bg);opacity:0;transition:opacity .25s ease}
+.vc-splash.on{opacity:1}
+.vc-splash.out{opacity:0;pointer-events:none}
+.vc-splash-card{display:flex;flex-direction:column;align-items:center;text-align:center;transform:translateY(8px);transition:transform .35s ease}
+.vc-splash.on .vc-splash-card{transform:none}
+.vc-splash-mark{position:relative;width:132px;height:132px;display:grid;place-items:center;margin-bottom:16px}
+.vc-splash-ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--vc-brand-100);border-top-color:var(--vc-brand);animation:vcSplashRing .9s linear infinite}
+.vc-splash-v{position:relative;width:92px;height:54px;overflow:hidden;animation:vcSplashFlip .85s cubic-bezier(.2,.7,.25,1) both;transform-origin:center}
+.vc-splash-v img{position:absolute;top:-8px;left:-92px;width:184px;height:auto;max-width:none}
+.vc-splash-name{font-size:24px;font-weight:700;color:var(--vc-ink);line-height:1.3}
+.vc-splash-sub{font-size:12.5px;color:var(--vc-muted);margin-top:4px}
+.vc-splash-light .vc-splash-mark{width:104px;height:104px}
+.vc-splash-light .vc-splash-v{width:76px;height:46px}
+.vc-splash-light .vc-splash-v img{top:-7px;left:-76px;width:152px}
+body.vc-ready #app,body.vc-ready main{animation:vcPageRise .3s ease both}
+@keyframes vcSplashRing{to{transform:rotate(360deg)}}
+@keyframes vcSplashFlip{0%{transform:perspective(520px) rotateY(0) scale(.94);opacity:.35}55%{transform:perspective(520px) rotateY(180deg) scale(1.02);opacity:1}100%{transform:perspective(520px) rotateY(360deg) scale(1);opacity:1}}
+@keyframes vcPageRise{from{opacity:.55;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .vc-splash,.vc-splash-card{transition:none!important}
+  .vc-splash-ring,.vc-splash-v,body.vc-ready #app,body.vc-ready main{animation:none!important}
+}
+@media print{.vc-splash,.pr-sendbar{display:none!important}}
