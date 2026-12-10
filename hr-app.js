@@ -650,6 +650,12 @@ function followItems() {
           meta: [o.vendorName, o.dept].filter(Boolean).join(' · '), href: PROC.poLink(o.id), age: st.age, due: st.due || '',
           sortAge: st.overdue || st.age || 0 });
       });
+      // مشكلات المطابقة الثلاثية المهمة فقط؛ غياب الفاتورة والسداد لهما مرحلتهما أعلاه فلا يتكرر التنبيه
+      PROC.matchFollowIssues(o, X.D.pos).forEach(i => {
+        out.push({ type: 'match', typeLabel: 'مطابقة ثلاثية', priority: i.severity === 'bad' ? 'urgent' : 'warn',
+          title: PROC.displayNo(o), detail: i.text,
+          meta: [o.vendorName, o.dept].filter(Boolean).join(' · '), href: PROC.poLink(o.id), due: '', sortAge: 0 });
+      });
     });
   }
   (D.hr_gov_expiry || []).forEach(r => {
@@ -694,7 +700,7 @@ PAGES['follow-up'] = {
         ${stat({ icon: 'bell', val: cnt('info'), lbl: 'معلومة (منها السداد والموقوف)' })}
       </div>
       <div class="filters" style="margin-top:14px">${search(pg, 'بحث برقم أو اسم أو مرحلة')}
-        ${sel(pg, 'ty', [['proc', 'مشتريات'], ['gov', 'حكومي'], ['ic', 'فعاليات وتواصل']], 'كل الأنواع')}
+        ${sel(pg, 'ty', [['proc', 'مشتريات'], ['match', 'مطابقة ثلاثية'], ['gov', 'حكومي'], ['ic', 'فعاليات وتواصل']], 'كل الأنواع')}
         ${sel(pg, 'pr', Object.entries(FOLLOW_PRI).map(([k, v]) => [k, v[0]]), 'كل الأولويات')}</div>
       <section class="card">${table([
         { h: 'الأولوية', v: x => chip(x.priority), nw: 1 },

@@ -26,7 +26,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=2"></script>
+<script src="proc-common.js?v=3"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -702,8 +702,9 @@ function prTable(list, showReq){
 }
 function poTable(list){
   if (!list.length) return '<div class="empty">لا توجد أوامر شراء.</div>';
-  return `<div style="overflow:auto"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>القسم</th><th>مرجع الطلب</th><th>الإجمالي</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th></tr>`+
-   list.map(o=>`<tr class="click" data-po="${esc(o.id)}"><td><b>${esc(PROC.displayNo(o))}</b></td><td>${fmtDate(o.date)}</td><td>${esc(o.vendorName)}</td><td>${esc(o.dept||'—')}</td><td>${esc(o.prNo||'—')}</td><td>${money(o.total)}</td><td>${stBadge(PO_ST,o.status)}</td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}</td></tr>`).join('')+'</table></div>';
+  return `<div style="overflow:auto"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>القسم</th><th>مرجع الطلب</th><th>الإجمالي</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th><th>المطابقة</th></tr>`+
+   list.map(o=>{ const m=S.admin&&o.status!=='cancelled'?PROC.poMatch(o,S.pos):null;
+     return `<tr class="click" data-po="${esc(o.id)}"><td><b>${esc(PROC.displayNo(o))}</b></td><td>${fmtDate(o.date)}</td><td>${esc(o.vendorName)}</td><td>${esc(o.dept||'—')}</td><td>${esc(o.prNo||'—')}</td><td>${money(o.total)}</td><td>${stBadge(PO_ST,o.status)}</td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}</td><td class="nw">${m?`<span class="p2tag ${m.status==='review'?'late':m.status==='complete'?'':'hold'}">${esc(m.label)}</span>`:'—'}</td></tr>`; }).join('')+'</table></div>';
 }
 function vReqs(){
   if (S.admin && typeof p2View==='function') return p2View('pr');   // الفلاتر المتقدمة (po-phase2.js)
@@ -912,7 +913,7 @@ function bindDetail(){
     const o = S.pos.find(z=>z.id===S.ov.id);
     const st = (s,a)=>S.db.doc('po/'+o.id).update({status:s,log:[...(o.log||[]),{t:Date.now(),by:actor(),a}]}).catch(e=>toast('تعذّر التنفيذ'));
     if (b('o-rc')) b('o-rc').onclick = ()=>openReceipt(o);
-    if (b('o-cl')) b('o-cl').onclick = ()=>st('closed','أغلق الأمر');
+    if (b('o-cl')) b('o-cl').onclick = ()=>openClosePO(o);
     if (b('o-cn')) b('o-cn').onclick = ()=>st('cancelled','ألغى الأمر');
     if (b('o-cp')) b('o-cp').onclick = ()=>copyPO(o);
     if (b('o-rp')) b('o-rp').onclick = ()=>openReplace(o);
@@ -973,6 +974,41 @@ function openReplace(o){
       closeSign(); toast('انحفظ: الأمر مستبدل بـ '+to); }
     catch(e){ btn.disabled=false; toast('تعذّر الحفظ: '+(e&&e.code||'خطأ')); }
   };
+}
+
+/* ===== إغلاق الأمر مع تحذير المطابقة الثلاثية القابل للتجاوز =====
+   النقص أو الفرق لا يمنع الإغلاق؛ يظهر تحذير محدد ويمكن الإغلاق رغم
+   التحذير مع سبب اختياري يُحفظ مع حالة المطابقة عند الإغلاق، دون اسم
+   من تجاوز. البيانات التاريخية الناقصة تظهر بهدوء دون تحذير قاسٍ. */
+function openClosePO(o){
+  closeSign();
+  const m = PROC.poMatch(o, S.pos);
+  const warns = m.issues.filter(i=>i.severity!=='info');
+  const infos = m.issues.filter(i=>i.severity==='info');
+  const w=document.createElement('div'); w.id='signov'; w.className='signov';
+  w.innerHTML=`<div class="signcard"><h2>إغلاق أمر الشراء ${esc(PROC.displayNo(o))}</h2>
+   <div class="signsum"><div><span>المورد</span><b>${esc(o.vendorName)}</b></div><div><span>المطابقة الثلاثية</span><b>${esc(m.label)}</b></div></div>
+   ${warns.length?`<p class="signnote" style="color:#B42318;font-weight:700">فيه مشكلات مطابقة قبل الإغلاق:</p>
+     <ul style="margin:0 0 12px;padding-inline-start:20px;line-height:1.9">${warns.map(i=>`<li>${esc(i.text)}</li>`).join('')}</ul>
+     <label class="signlbl">سبب الإغلاق رغم التحذير (اختياري)</label><textarea id="cl-r" class="signname" style="min-height:64px;font-size:15px" placeholder="مثال: فرق سعر معتمد، أو الفاتورة النهائية عند المالية"></textarea>
+     <p class="signnote">تقدرين تلغين وتكملين الناقص أول، أو تغلقين رغم التحذير. سبب التجاوز وحالة المطابقة ينسجلون على الأمر.</p>`
+    : infos.length?`<p class="signnote">${infos.map(i=>esc(i.text)).join(' ')}</p>`
+    : `<p class="signnote">المطابقة مكتملة: الاستلام والفاتورة والسداد مطابقة لأمر الشراء ضمن هامش ريال.</p>`}
+   <div class="signact"><button class="sbtn ${warns.length?'sbtn-bad':'sbtn-purple'}" id="cl-ok">${warns.length?'إغلاق رغم التحذير':'تأكيد إغلاق الأمر'}</button><button class="sbtn sbtn-outline" id="cl-x">إلغاء</button></div></div>`;
+  document.body.appendChild(w);
+  document.getElementById('cl-x').onclick=closeSign;
+  document.getElementById('cl-ok').onclick=async()=>{
+    const reasonEl=document.getElementById('cl-r'), reason=reasonEl?reasonEl.value.trim():'';
+    const btn=document.getElementById('cl-ok'); btn.disabled=true; btn.textContent='جارٍ الإغلاق…';
+    const now=Date.now();
+    const matchAtClose={status:m.status,label:m.label,issues:m.issues.map(i=>i.text),override:!!warns.length,reason,at:now};
+    try{
+      await S.db.doc('po/'+o.id).update({status:'closed',closedAt:now,matchAtClose,
+        log:[...(o.log||[]),{t:now,by:actor(),a:'أغلق الأمر'+(warns.length?' رغم تحذير المطابقة الثلاثية':'')}]});
+      closeSign(); toast('انغلق الأمر');
+    }catch(e){ btn.disabled=false; btn.textContent=warns.length?'إغلاق رغم التحذير':'تأكيد إغلاق الأمر'; toast('تعذّر الإغلاق: '+(e&&e.code||'خطأ')); }
+  };
+  const r=document.getElementById('cl-r'); if(r) setTimeout(()=>r.focus(),50);
 }
 
 /* ===== تسجيل الاستلام (لمؤشرات عيوب الموردين ودقة التسليم) ===== */
@@ -1192,7 +1228,7 @@ function poDetail(){
    <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>الاعتماد والتوقيعات</h2></div><div class="section-body"><div class="sig-row">
     ${SIG_ROLES.map((r,i)=>{ const s=(o.sigs||[])[i]||{}; return `<div class="sig-box"><h3>${r[0]}</h3><p>${r[1]}</p><div class="sig-fields"><div class="val">${esc(s.name||'')}</div><div class="val">${esc(s.date||'')}</div></div><div class="sig-canvas-wrap">${s.img?`<img class="sig-img" src="${s.img}" alt="">`:''}</div>${s.at?`<div class="sig-stamp">✔ وُقّع إلكترونياً — ${esc(fmtDT(s.at))}</div>`:''}</div>`; }).join('')}</div></div></div></div>
    ${o.receipt?receiptBox(o):''}${poFooter}</div>
-  ${typeof docsSection==='function'?docsSection('po',o)+invSection(o):''}
+  ${typeof docsSection==='function'?docsSection('po',o)+matchSection(o)+invSection(o):''}
   ${typeof tlSection==='function'?tlSection('po',o):logHtml(o.log)}`;
 }
 async function copyPO(o){
@@ -1248,7 +1284,7 @@ async function savePDF(btn,mode){
   finally{ document.body.classList.remove('capturing'); if (btn){ btn.disabled=false; btn.textContent=old; } }
 }
 </script>
-<script src="po-docs.js?v=2"></script>
-<script src="po-phase2.js?v=3"></script>
+<script src="po-docs.js?v=3"></script>
+<script src="po-phase2.js?v=4"></script>
 </body>
 </html>

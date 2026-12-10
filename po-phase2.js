@@ -309,6 +309,7 @@ const P2_FLAGS = {
     ['nosig', 'بدون توقيع', o => PROC.poStages(o).some(x => x.key === 'signature')],
     ['noinv', 'مستلم بدون فاتورة', o => PROC.poStages(o).some(x => x.key === 'invoice')],
     ['due', 'عليه متبقٍ للسداد', o => o.status !== 'cancelled' && p2fresh(o) && (Number(o.total) || 0) - p2paid(o) > 0.5],
+    ['match', 'مطابقة تحتاج مراجعة', o => PROC.matchFollowIssues(o, S.pos).length > 0],
     ['late', 'استلام متأخر', o => PROC.poStages(o).some(x => x.key === 'receipt' && x.late)]]
 };
 function p2Range(f) {

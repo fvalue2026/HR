@@ -219,6 +219,127 @@
   }
   const poStage = (po, now) => poStages(po, now)[0] || null;
 
+  /*
+   * المطابقة الثلاثية على مستوى المستند (أمر الشراء والاستلام والفاتورة،
+   * ويرتبط بها السداد): البيانات الحالية لا تحمل كميات استلام لكل بند،
+   * فلا ندّعي مطابقة بنود تفصيلية. الاستلام من receipt.qtyOk/specOk،
+   * والفواتير من inv[] (no/amount/paid).
+   * هامش التقريب ريال واحد: فرق إجمالي الفواتير عن الأمر، أو متبقٍّ
+   * للسداد، أو سداد زائد، بمقدار ريال أو أقل لا يُحذَّر منه.
+   * البيانات التاريخية: أمر قبل TRACK_FROM (بدء تتبع الاستلام والفوترة
+   * والسداد) تنقصه بيانات الاستلام أو الفاتورة يظهر بهدوء كـ«بيانات
+   * تاريخية غير مكتملة» دون تحذير قاسٍ؛ أما الفرق أو التكرار أو عيوب
+   * الاستلام المسجلة فعلًا فتُحذَّر مهما كان تاريخ الأمر، والأوامر
+   * الحديثة الناقصة تُحذَّر كاملة.
+   * رقم الفاتورة الفارغ أو «-» لا يدخل في كشف التكرار، والتكرار يُقارن
+   * بعد توحيد الأرقام العربية والفواصل وحالة الأحرف واسم المورد.
+   */
+  const MATCH_MARGIN = 1;
+  const normKey = v => String(v == null ? '' : v).trim().toLowerCase()
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+  const moneyTxt = n => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ريال';
+
+  function poMatch(po, allPos) {
+    const empty = { status: 'cancelled', label: 'ملغى', issues: [], complete: false, historical: false, fresh: false,
+      orderTotal: 0, vat: 0, receipt: { state: 'none', label: 'غير مسجل' },
+      invoice: { count: 0, total: 0, diff: 0, numbers: [], duplicates: [] },
+      payment: { paid: 0, remaining: 0, state: 'none', label: 'غير مسدد' } };
+    if (!po || po.status === 'cancelled') return empty;
+    const fresh = poFresh(po);
+    const total = Number(po.total) || 0;
+    const inv = invoiceList(po);
+    const invTotal = invoiceTotal(po);
+    const paid = paidTotal(po);
+    const diff = invTotal - total;
+    const remaining = Math.max(0, invTotal - paid);
+    const issues = [];
+    const add = (key, severity, text) => issues.push({ key, severity, text });
+
+    /* الاستلام */
+    const r = po.receipt || null;
+    let receipt;
+    if (r) {
+      const defects = [];
+      if (!r.qtyOk) defects.push('الكمية غير مطابقة');
+      if (!r.specOk) defects.push('المواصفات غير مطابقة أو يوجد تلف');
+      receipt = { state: defects.length ? 'defect' : 'ok', label: defects.length ? 'استلام بملاحظات' : 'استلام كامل مطابق',
+        date: dateKey(r.date) || String(r.date || ''), qtyOk: !!r.qtyOk, specOk: !!r.specOk, note: String(r.note || '') };
+      if (defects.length) add('receipt-defect', 'warn', 'ملاحظات استلام لم تُغلق: ' + defects.join('، ') + (r.note ? ' — ' + r.note : '') + '.');
+    } else if (['received', 'closed'].includes(po.status)) {
+      receipt = { state: 'missing', label: 'لا توجد بيانات استلام مسجلة' };
+      if (fresh) add('no-receipt', 'warn', 'الأمر بحالة مستلم لكن لا توجد بيانات استلام مسجلة (الكمية والمواصفات).');
+    } else {
+      receipt = { state: 'none', label: 'لم يُستلم بعد' };
+    }
+
+    /* الفاتورة والتكرار */
+    const numbers = inv.map(x => String(x.no || '').trim()).filter(Boolean);
+    const duplicates = [];
+    const vendorKey = normKey(po.vendorName);
+    inv.forEach(x => {
+      const no = String(x.no || '').trim(), nk = normKey(no);
+      if (!nk) return; // فارغ أو «-» لا يُعد تكرارًا
+      const inSame = inv.filter(y => normKey(y.no) === nk).length > 1;
+      const other = (allPos || []).find(p => p && p.id !== po.id && p.status !== 'cancelled' &&
+        normKey(p.vendorName) === vendorKey && invoiceList(p).some(y => normKey(y.no) === nk));
+      if ((inSame || other) && !duplicates.includes(no)) {
+        duplicates.push(no);
+        add('duplicate-invoice', 'bad', 'رقم الفاتورة ' + no + ' مكرر' +
+          (other ? ' على الأمر ' + displayNo(other) + ' لنفس المورد' : ' أكثر من مرة على هذا الأمر') + '. تأكدي إنها مو فاتورة مكررة.');
+      }
+    });
+    if (!inv.length && ['received', 'closed'].includes(po.status) && fresh) {
+      add('no-invoice', 'warn', 'لا توجد فاتورة مسجلة على هذا الأمر.');
+    }
+    if (inv.length && Math.abs(diff) > MATCH_MARGIN && (diff > 0 || ['received', 'closed'].includes(po.status))) {
+      add('invoice-diff', 'warn', 'إجمالي الفواتير ' + moneyTxt(invTotal) + (diff > 0 ? ' أكبر' : ' أقل') +
+        ' من إجمالي الأمر ' + moneyTxt(total) + ' بفرق ' + moneyTxt(Math.abs(diff)) + '.');
+    }
+
+    /* السداد */
+    let payment;
+    if (!inv.length) payment = { paid, remaining: 0, state: 'none', label: 'لا فاتورة بعد' };
+    else if (paid > invTotal + MATCH_MARGIN) {
+      payment = { paid, remaining: 0, state: 'over', label: 'سداد زائد' };
+      add('overpaid', 'bad', 'المدفوع ' + moneyTxt(paid) + ' يتجاوز إجمالي الفواتير ' + moneyTxt(invTotal) + '.');
+    } else if (remaining > MATCH_MARGIN) {
+      payment = { paid, remaining, state: paid > 0 ? 'partial' : 'unpaid', label: paid > 0 ? 'سداد جزئي' : 'غير مسدد' };
+      add('unpaid', 'warn', 'يوجد مبلغ متبقٍ غير مسدد: ' + moneyTxt(remaining) + ' من إجمالي الفواتير ' + moneyTxt(invTotal) + '.');
+    } else {
+      payment = { paid, remaining, state: 'paid', label: 'مسدد كاملًا' };
+    }
+
+    /* النتيجة الإجمالية */
+    const historical = !fresh && ['received', 'closed'].includes(po.status) && (!r || !inv.length);
+    if (historical && !issues.some(i => i.severity !== 'info')) {
+      add('historical', 'info', 'بيانات تاريخية غير مكتملة: الأمر قبل بدء تتبع الاستلام والفوترة في النظام (' + TRACK_FROM + ')، فلا تُحسب عليه تنبيهات النقص.');
+    }
+    const review = issues.some(i => ['duplicate-invoice', 'invoice-diff', 'receipt-defect', 'overpaid'].includes(i.key));
+    const missing = issues.some(i => ['no-receipt', 'no-invoice', 'unpaid'].includes(i.key));
+    const complete = receipt.state === 'ok' && inv.length > 0 && Math.abs(diff) <= MATCH_MARGIN &&
+      !duplicates.length && payment.state === 'paid';
+    let status, label;
+    if (complete) { status = 'complete'; label = 'مطابقة مكتملة'; }
+    else if (review) { status = 'review'; label = 'فيها فرق يحتاج مراجعة'; }
+    else if (historical && !missing) { status = 'historical'; label = 'بيانات تاريخية غير مكتملة'; }
+    else if (po.status === 'issued' && !missing) { status = 'pending'; label = 'بانتظار الاستلام والفوترة'; }
+    else { status = 'incomplete'; label = 'مطابقة ناقصة'; }
+
+    return { status, label, issues, complete, historical, fresh,
+      orderTotal: total, vat: Number(po.vat) || 0, receipt,
+      invoice: { count: inv.length, total: invTotal, diff, numbers, duplicates },
+      payment };
+  }
+  /* مشكلات تستحق الظهور في «يحتاج متابعة»: الفرق والتكرار وعيوب الاستلام
+     والسداد الزائد وغياب بيانات الاستلام. غياب الفاتورة والسداد لهما
+     مرحلتهما أصلًا في المتابعة فلا يتكرر التنبيه. */
+  const MATCH_FOLLOW_KEYS = Object.freeze(['duplicate-invoice', 'invoice-diff', 'receipt-defect', 'overpaid', 'no-receipt']);
+  const matchFollowIssues = (po, allPos) =>
+    (!po || ['cancelled', 'closed'].includes(po.status)) ? [] :
+      poMatch(po, allPos).issues.filter(i => MATCH_FOLLOW_KEYS.includes(i.key));
+
   function stageText(stage) {
     if (!stage) return '';
     if (stage.onHold) return stage.label + ' · موقوف' + (stage.age == null ? '' : ' · العمر ' + stage.age + ' يوم عمل') + (stage.holdUntil ? ' · متابعة ' + stage.holdUntil : '');
@@ -253,7 +374,10 @@
     poStage,
     poSigned,
     poFresh,
-    stageText
+    stageText,
+    MATCH_MARGIN,
+    poMatch,
+    matchFollowIssues
   });
 
   global.PROC = api;
