@@ -76,9 +76,11 @@ const B_ST = { approved: 'معتمدة', proposed: 'مقترحة', unknown: 'ب�
 const EV_ST = { planned: 'مخطط', done: 'منفذ', cancelled: 'ملغى' };
 const EV_TYPES = ['مناسبة وطنية', 'مناسبة إسلامية', 'يوم عالمي', 'مناسبة مؤسسية', 'مناسبة موظفين'];
 const PRIOS = ['عالية', 'متوسطة', 'منخفضة'];
-const ROLES = { admin: 'صاحبة النظام', all: 'الفريق' };
-const OWNERS = ['procurement@valuecapital.sa', 'hr@valuecapital.sa'];
-const TEAM = [...OWNERS, 'marah@valuecapital.sa', 'aalnafisah@valuecapital.sa'];
+const ROLES = { admin: 'مالك النظام', all: 'الفريق' };
+/* الصلاحيات من access.js (نفسها في firestore.rules) */
+const ACC = window.VC_ACCESS || { team: [], owners: [], edit: {}, hidden: [], names: {}, can: () => false, isHidden: () => false, editorsOf: () => [] };
+const OWNERS = ACC.owners;
+const TEAM = ACC.team;
 const DEF_SETTINGS = {
   amtBirthday: 250, amtYear1: 1000, amtYear5: 10175, amtYear10: 30175,
   lvl2: 5000, lvl3: 10000, lvlNames: ['مدير الإدارة', 'نائب الرئيس', 'الرئيس التنفيذي'],
@@ -115,11 +117,15 @@ const set = () => ({ ...DEF_SETTINGS, ...S.settings });
 
 /* ---------- الصلاحيات: الفريق يعدّل، والإعدادات والاستعادة لصاحبة النظام ---------- */
 const role = () => S.isOwner ? 'admin' : 'all';
+/* القسم في الصلاحيات: طلبات شراء التواصل والموردين جزء من التواصل الداخلي */
+const areaOfSec = sec => sec === 'pr' ? 'ic' : sec;
 function can(sec) {
   if (S.readonly) return false;
-  if (sec === 'sys') return S.isOwner;
-  return true;
+  return ACC.can(S.uid, areaOfSec(sec));
 }
+/* قسم الصفحة الحالية: للتعديل وشريط «عرض فقط» */
+const AREA_OF_GROUP = { ic: 'ic', proc: 'proc', fin: 'cust', ben: 'ben', sys: 'sys' };
+const areaOfRoute = r => { const n = allNav.find(x => x.k === r); return n && n.g ? AREA_OF_GROUP[n.g] || '' : ''; };
 const who = e => String(e || '').split('@')[0] || '—';
 
 /* ---------- الحفظ والسجل ---------- */
@@ -143,7 +149,7 @@ async function audit(sec, entity, action, label, changes = '') {
 }
 function dbErr(e) {
   const c = e && e.code;
-  if (c === 'permission-denied') return 'ما عندك صلاحية الحفظ هنا. تأكدي إن قواعد Firebase محدثة وإن إيميلك ضمن الفريق.';
+  if (c === 'permission-denied') return 'ما عندك صلاحية التعديل في هذا القسم. لو تحتاجينها كلمي مالك النظام.';
   if (c === 'invalid-argument') return 'البيانات غير صالحة للحفظ.';
   if (c === 'resource-exhausted') return 'عمليات كثيرة في وقت قصير. انتظري قليلًا ثم أعيدي المحاولة.';
   if (c === 'unavailable') return 'انقطع الاتصال. تحققي من الإنترنت وأعيدي المحاولة.';
@@ -473,7 +479,7 @@ const ALIAS = {
   'ic-messages': ['ic-employees'], 'ic-reports': ['ic-dashboard'], 'pr-requests': ['ic-spend'], 'pr-vendors': ['ic-spend']
 };
 /* رابط بتبويب محدد: #الصفحة~التبويب (مثل #ic-events~cal) */
-const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] ? r : 'home'; };
+const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] && !ACC.isHidden(areaOfRoute(r)) ? r : 'home'; };
 /* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
 const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r] || r.includes('~')) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
 const NOYEAR = new Set(['cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
@@ -512,6 +518,7 @@ function renderNav() {
   $('#nav').innerHTML = NAV.map(n => {
     if (!n.items) return a(n);
     if (n.g === 'sys' && !S.isOwner) return '';
+    if (ACC.isHidden(AREA_OF_GROUP[n.g])) return '';
     const open = S.open[n.g] || n.items.some(i => i.k === r);
     return `<button class="grp" data-grp="${n.g}" aria-expanded="${open}">${esc(n.l)}<span class="pm">${open ? '−' : '+'}</span></button>
       <div class="sub" ${open ? '' : 'hidden'}>${n.items.map(a).join('')}</div>`;
@@ -548,7 +555,10 @@ function render() {
   let html;
   try { html = p.html(); } catch (e) { console.error(e); html = `<div class="banner bad">حدث خطأ في عرض هذه الصفحة. جرّبي صفحة أخرى أو حدّثي الصفحة.</div>`; }
   const slow = S.slow ? `<div class="banner warn">${ico('alert')}<span>تعذّر الوصول إلى بعض بيانات التواصل الداخلي. تأكدي من تحديث قواعد Firebase.</span></div>` : '';
-  $('#main').innerHTML = slow + html;
+  const ar = areaOfRoute(S.route), ro = !!ar && ar !== 'sys' && !ACC.can(S.uid, ar);
+  document.body.classList.toggle('vc-ro', ro);
+  const roBar = ro ? `<div class="banner info vc-ro-bar">${ico('shield')}<span><b>عرض فقط.</b> التعديل في قسم ${esc(ACC.names[ar] || '')} لـ ${esc(ACC.editorsOf(ar).join('، ') || '—')}.</span></div>` : '';
+  $('#main').innerHTML = slow + roBar + html;
   $('#main')._act = {};
   try { p.mount && p.mount($('#main')); } catch (e) { console.error(e); }
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
@@ -596,7 +606,7 @@ const DPAGE = {
 const dashBody = k => { const X = DASH(); if (!X) return ''; X.D.year = X.D.ky = S.year;
   return (X.D.err ? `<div class="warnbox" style="margin-bottom:14px">${esc(X.D.err)}</div>` : '') + (X.ready() ? X.views[k]() : '<div class="empty">جارٍ تحميل البيانات…</div>'); };
 for (const [k, [t, sub, yr]] of Object.entries(DPAGE)) PAGES[k] = {
-  html() { const rb = (k === 'proc' || k === 'cust') ? `<button class="btn" id="mrep">${ico('file')}${k === 'cust' ? 'تقرير العهدة الشهري' : 'التقرير الشهري'}</button>` : '';
+  html() { const rb = (k === 'proc' || k === 'cust') ? `<button class="btn keep" id="mrep">${ico('file')}${k === 'cust' ? 'تقرير العهدة الشهري' : 'التقرير الشهري'}</button>` : '';
     return head(t + (yr ? ' · ' + S.year : ''), sub, rb + (k === 'proc' ? `<a class="btn" href="index.html#requests">${ico('cart')}فتح مكتب المشتريات</a>` : '')) + dashBody(k); },
   mount(root) { const X = DASH(); if (X && X.ready()) { X.bind(); kicons(root, k); } const r = $('#mrep', root); if (r) r.onclick = () => monthRepDlg(k === 'cust' ? 'cust' : 'proc'); }
 };
@@ -636,7 +646,7 @@ PAGES.home = {
     const noReq = D.ic_events.filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 && !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id));
     if (noReq.length) alerts.push(['warn', `${noReq.length} فعالية خلال أسبوعين بدون طلب شراء: ${noReq.slice(0, 3).map(e => e.name).join('، ')}`, 'ic-events']);
     if (X && X.ready()) alerts.unshift(...X.alerts());
-    if (window.BEN) try { alerts.unshift(...window.BEN.alerts()); } catch (e) {}   // مزايا الموظفين
+    if (window.BEN && !ACC.isHidden('ben')) try { alerts.unshift(...window.BEN.alerts()); } catch (e) {}   // مزايا الموظفين
     return heroHtml(feat) + head(`ملخص ${y}`, 'التواصل الداخلي والمشتريات والعهدة في مكان واحد. كل تكلفة تُحتسب مرة واحدة.',
       `<button class="btn" data-act="rep">${ico('file')}تقرير الشهر</button><a class="btn" href="index.html#new">${ico('cart')}طلب شراء رسمي</a><button class="btn pri" data-act="newIC">${ico('plus')}حركة صرف</button>`) +
       (empty ? `<div class="banner info">${ico('upload')}<span>بيانات التواصل الداخلي لم تُنقل بعد. انقليها من <a href="#sys-backup">النسخ الاحتياطي</a> بملف النسخة من النظام السابق.</span></div>` : '') +
@@ -1294,13 +1304,16 @@ function vendorForm(rec) {
    ===================================================================== */
 PAGES['sys-users'] = {
   html() {
-    return head('المستخدمون والصلاحيات', 'الدخول بحساب Firebase، والصلاحيات محددة في قواعد Firebase (ملف firestore.rules).') +
-      `<div class="grid g2"><section class="card"><div class="card-h"><h3>الفريق</h3></div>${table([{ h: 'البريد', v: e => `<span class="ltr">${esc(e)}</span>` }, { h: 'الدور', v: e => OWNERS.includes(e) ? '<span class="chip co">صاحبة النظام</span>' : '<span class="chip good">الفريق</span>' }], TEAM)}</section>
+    const areas = ['proc', 'cust', 'ic', 'ben'];
+    const mark = (e, a) => ACC.can(e, a) ? '<span class="chip good">يعدّل</span>' : '<span class="chip mut">عرض</span>';
+    return head('المستخدمون والصلاحيات', 'كل الفريق يشوف كل الأقسام، والتعديل حسب القسم. القائمة في access.js ونفسها في firestore.rules.') +
+      `<div class="grid g2"><section class="card"><div class="card-h"><h3>الفريق</h3></div>${table([{ h: 'البريد', v: e => `<span class="ltr">${esc(e)}</span>${OWNERS.includes(e) ? ' <span class="chip co">مالك</span>' : ''}` },
+        ...areas.map(a => ({ h: (ACC.names[a] || a) + (ACC.isHidden(a) ? ' (مخفي)' : ''), v: e => mark(e, a) }))], TEAM)}</section>
       <section class="card pad"><h3 style="margin-top:0">كيف تعمل الصلاحيات</h3><ul style="margin:0;padding-inline-start:18px;font-size:14px;color:var(--muted);line-height:2">
-        <li>إيميل المشتريات وإيميل الموارد البشرية لهما صلاحية صاحبة النظام.</li>
-        <li>كل الفريق يضيف ويعدّل في التواصل الداخلي والمشتريات والعهدة.</li>
-        <li>حذف حركات العهدة وإقفالها، والإعدادات، والاستعادة من نسخة: لصاحبة النظام فقط.</li>
-        <li>إضافة عضو جديد تكون بإنشاء حسابه في Firebase وإضافة بريده إلى قائمة الفريق في قواعد Firebase.</li>
+        <li>كل الفريق يدخل ويشوف كل الأقسام. القسم اللي ما يعدّل فيه يطلع له «عرض فقط».</li>
+        <li>المالك: الإعدادات والاستيراد وإدارة النظام، وحذف حركات العهدة وإقفالها.</li>
+        <li>قواعد Firebase هي اللي تمنع التعديل فعليًا، حتى لو أحد حاول من خارج الموقع.</li>
+        <li>عضو جديد: يتسوى حسابه في Firebase Authentication، وينضاف بريده في access.js وفي firestore.rules، وبعدها تُنشر القواعد.</li>
         <li>كل تعديل في التواصل الداخلي يُسجّل باسم صاحبه في «سجل التغييرات».</li></ul></section></div>`;
   }
 };
@@ -1400,7 +1413,7 @@ function monthRepDlg(kind) {
       <label class="btn"><input type="radio" name="mrk" value="proc" ${kind !== 'cust' ? 'checked' : ''}> تقرير المشتريات</label>
       <label class="btn"><input type="radio" name="mrk" value="cust" ${kind === 'cust' ? 'checked' : ''}> تقرير العهدة</label></div></div>
     <p class="hint">ينفتح في تبويب جديد، ومنه تطبعينه أو تحفظينه PDF.</p>`,
-    `<span></span><span class="actions"><button class="btn" data-close>إلغاء</button><button class="btn pri" id="mrGo">${ico('file')}فتح التقرير</button></span>`,
+    `<span></span><span class="actions"><button class="btn" data-close>إلغاء</button><button class="btn pri keep" id="mrGo">${ico('file')}فتح التقرير</button></span>`,
     m => { $('#mrGo', m).onclick = () => { const X = DASH(); if (!X) return; const v = $('#mrM', m).value || mv, kk = ($('input[name=mrk]:checked', m) || {}).value || kind;
       const html = X.report(kk, v), name = `${kk === 'cust' ? 'تقرير-العهدة' : 'تقرير-المشتريات'}-${v}.html`, url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
       const w = window.open(url, '_blank'); if (!w) saveFile(name, html); setTimeout(() => URL.revokeObjectURL(url), 60000); closeModal(); }; });

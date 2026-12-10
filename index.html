@@ -14,6 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
+<script src="access.js?v=1"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -496,7 +497,7 @@ body.capturing{padding:0!important}
 @media print{.dxbox,.dxv{display:none!important}}
 .p-hint{font-size:11.5px;color:#6D6784;margin-top:3px;line-height:1.5}.p-hint:empty{display:none}.p-hint .ph-bad{color:#B42318}.p-hint .ph-ok{color:#18794E}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=2">
+<link rel="stylesheet" href="vc-theme.css?v=3">
 </head>
 <body>
 <header>
@@ -578,11 +579,15 @@ let unsubs = [];
   }
   S.auth.onAuthStateChanged(async u => {
     if (!u) { try { await S.auth.signInAnonymously(); } catch(e){ S.err='تعذّر تسجيل الدخول المبدئي ('+(e&&e.code||'')+')'; render(); } return; }
-    S.uid = u.uid; S.admin = !u.isAnonymous; S.email = u.email || '';
-    $('#who').textContent = S.admin ? 'مسؤول المشتريات · خروج' : 'دخول المسؤول';
+    const AC = window.VC_ACCESS;
+    S.uid = u.uid; S.email = u.email || ''; S.admin = !u.isAnonymous && (!AC || AC.isTeam(S.email));
+    S.ro = S.admin && !!AC && !AC.can(S.email, 'proc');   // الفريق يشوف المشتريات، والتعديل لمحرري المشتريات
+    document.body.classList.toggle('vc-ro', S.ro);
+    if (!u.isAnonymous && !S.admin) toast('هذا الحساب مو ضمن فريق القسم، فيطلع لك مثل الموظف.');
+    $('#who').textContent = !u.isAnonymous ? (S.ro ? 'عرض فقط · خروج' : S.admin ? 'مسؤول المشتريات · خروج' : 'خروج') : 'دخول المسؤول';
     subscribe(); route();
   });
-  $('#who').onclick = () => { if (S.admin) S.auth.signOut().then(()=>{ S.prs=[]; S.pos=[]; S.draft=null; closeOv(); location.hash='new'; }); else loginDlg(); };
+  $('#who').onclick = () => { if (S.auth.currentUser && !S.auth.currentUser.isAnonymous) S.auth.signOut().then(()=>{ S.prs=[]; S.pos=[]; S.draft=null; closeOv(); location.hash='new'; }); else loginDlg(); };
   setTimeout(()=>{ if(!S.loaded.pr) { S.err='تأخر الوصول إلى البيانات؛ قد تكون المعروضة غير محدّثة.'; render(); } }, 10000);
 })();
 
