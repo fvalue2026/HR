@@ -18,6 +18,10 @@
     },
     // أقسام مخفية من اللوحة. الكود والبيانات محفوظة، وترجع بحذف اسمها من هنا
     hidden: ['ben'],
+    // صفحات مخفية من القائمة (الكود محفوظ، وترجع بحذف اسمها من هنا)
+    hiddenPages: ['sys-users'],
+    // صفحات لأشخاص محددين بس (نفسها في firestore.rules)
+    pageOnly: { 'sys-audit': ['marah@valuecapital.sa'] },
     // الاسم اللي يطلع في الترحيب
     people: { 'falamri@valuecapital.sa': 'فاطمة', 'marah@valuecapital.sa': 'مرح', 'aalnafisah@valuecapital.sa': 'عفراء' },
     names: { proc: 'المشتريات', cust: 'العهدة', ic: 'التواصل الداخلي', ben: 'مزايا الموظفين', sys: 'النظام' }
@@ -27,6 +31,8 @@
   A.isOwner = e => A.owners.includes(low(e));
   A.can = (e, area) => area === 'sys' ? A.isOwner(e) : !!(A.edit[area] && A.edit[area].includes(low(e)));
   A.nameOf = e => A.people[low(e)] || '';
+  A.canSeePage = (e, k) => !(A.pageOnly && A.pageOnly[k]) || A.pageOnly[k].includes(low(e));
+  A.isPageHidden = k => (A.hiddenPages || []).includes(k);
   A.isHidden = area => A.hidden.includes(area);
   A.editorsOf = area => (A.edit[area] || []).map(x => x.split('@')[0]);
   window.VC_ACCESS = A;
