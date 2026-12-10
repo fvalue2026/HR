@@ -108,6 +108,21 @@
       return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
     }
   }
+  /*
+   * «طلب جديد اليوم»: وصل اليوم بتوقيت الرياض، ما زال بانتظار الاعتماد،
+   * ولم يفتحه الفريق بعد. seenAt اختياري ويُكتب مرة واحدة عند أول فتح
+   * من محرر مشتريات، دون اسم من فتحه. السجلات القديمة بلا createdAt
+   * لا تظهر فجأة كجديدة.
+   */
+  function isNewToday(pr, now) {
+    if (!pr || pr.status !== 'new' || pr.seenAt) return false;
+    const arrived = dateKey(pr.createdAt);
+    return !!arrived && arrived === dateKey(now == null ? Date.now() : now);
+  }
+  function newToday(list, now) {
+    return (list || []).filter(p => isNewToday(p, now))
+      .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+  }
   const keyTime = key => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN; };
   const addDays = (key, n) => { const t = keyTime(key); if (!isFinite(t)) return ''; const d = new Date(t + n * DAY_MS); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); };
   const isBusinessDay = value => { const t = keyTime(dateKey(value)); if (!isFinite(t)) return false; const d = new Date(t).getUTCDay(); return d !== 5 && d !== 6; };
@@ -420,6 +435,8 @@
     STAGE_TARGETS,
     TRACK_FROM,
     dateKey,
+    isNewToday,
+    newToday,
     isBusinessDay,
     businessDaysBetween,
     businessDaysUntil,

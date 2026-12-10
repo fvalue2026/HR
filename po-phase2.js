@@ -304,7 +304,7 @@ S.f2 = (() => { try { const v = JSON.parse(localStorage.getItem(P2F_KEY) || 'nul
 const p2fSave = () => { try { localStorage.setItem(P2F_KEY, JSON.stringify(S.f2)); } catch (e) {} };
 const P2_PER = [['', 'كل الفترات'], ['m', 'هذا الشهر'], ['pm', 'الشهر الماضي'], ['q', 'هذا الربع'], ['y', 'هذه السنة'], ['c', 'فترة محددة…']];
 const P2_FLAGS = {
-  pr: [['late', 'تجاوز هدف المرحلة (أيام عمل)', p => p2isLate(p)], ['hold', 'موقوف مؤقتًا', p => !!p.onHold], ['nopo', 'معتمد بدون أمر شراء', p => p.status === 'approved']],
+  pr: [['today', 'الجديدة اليوم', p => PROC.isNewToday(p)], ['late', 'تجاوز هدف المرحلة (أيام عمل)', p => p2isLate(p)], ['hold', 'موقوف مؤقتًا', p => !!p.onHold], ['nopo', 'معتمد بدون أمر شراء', p => p.status === 'approved']],
   po: [['noq', 'بدون عرض سعر', o => o.status !== 'cancelled' && p2fresh(o) && !p2hasQuote(o)],
     ['nosig', 'بدون توقيع', o => PROC.poStages(o).some(x => x.key === 'signature')],
     ['noinv', 'مستلم بدون فاتورة', o => PROC.poStages(o).some(x => x.key === 'invoice')],
@@ -384,7 +384,9 @@ function p2View(kind) {
     <div class="p2frow" id="f2-flags">${p2Flags(kind)}</div></div>`;
   const head = kind === 'pr' ? `<div class="row"><h2 style="margin:0">جميع طلبات الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-pr">⬇ تصدير Excel</button></div>`
     : `<div class="row"><h2 style="margin:0">أوامر الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-po">⬇ تصدير Excel</button><button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button></div>`;
-  return `<div class="panel">${head}${bar}<div id="f2-res">${p2Results(kind)}</div></div>`;
+  const fresh = kind === 'pr' ? PROC.newToday(S.prs) : [];
+  const freshCard = fresh.length ? `<div class="panel vc-new-card"><div class="row"><span class="vc-orbit-alert" aria-hidden="true"><span class="vc-orbit"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">طلبات جديدة اليوم</span><span class="vc-count">${fresh.length}</span></span><span class="sp"></span><span class="p2hint2">وصلت اليوم ولم تُفتح بعد؛ فتح الطلب ينقص العداد</span></div><div class="vc-new-list">${fresh.map(p => `<button type="button" class="vc-new-row" data-pr="${esc(p.id)}"><b>${esc(PROC.displayNo(p))}</b><span>${esc(p.dept || '—')}</span><span class="vc-new-meta">وصل ${esc(fmtDT(p.createdAt))}</span><span class="vc-new-open">فتح الطلب</span></button>`).join('')}</div></div>` : '';
+  return freshCard + `<div class="panel">${head}${bar}<div id="f2-res">${p2Results(kind)}</div></div>`;
 }
 /* تحديث النتائج فقط (بدون إعادة رسم شريط الفلاتر عشان ما تنقطع الكتابة) */
 function p2Refresh() {

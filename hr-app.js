@@ -512,6 +512,7 @@ function shell() {
         <button class="btn sm menu-btn" id="menuB" aria-label="القائمة" aria-controls="side" aria-expanded="false">${ico('menu')}</button>
         <h1 id="topT">…</h1>
         <input class="inp" id="gq" type="search" placeholder="بحث: طلب، فاتورة، موظف، ترخيص…" aria-label="بحث شامل" style="width:min(300px,100%)">
+        <a class="vc-orbit-alert is-empty" id="orbitNew" href="index.html?newToday=1#requests" aria-label="الطلبات الجديدة اليوم"><span class="vc-orbit" aria-hidden="true"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">جديدة اليوم</span><span class="vc-count" id="orbitNewCount">0</span></a>
         <div class="years" id="years" role="tablist" aria-label="السنة"></div>
         <button class="btn sm" id="thB" type="button"></button>
         <div class="who" id="who"></div>
@@ -549,6 +550,14 @@ function renderNav() {
     (cu ? `<div style="margin-top:8px">رصيد ${esc(cu.name)}</div><div style="font-size:18px;font-weight:700;color:var(--ink)" class="num">${fmt(cu.balance)} <small style="font-size:12px;color:var(--muted)">ريال</small></div>` : '');
 }
 function renderTop() {
+  const orbit = $('#orbitNew');
+  if (orbit) {
+    const X = DASH(), fresh = (X && window.PROC) ? PROC.newToday(X.D.prs || []) : [];
+    orbit.classList.toggle('is-empty', !fresh.length);
+    orbit.setAttribute('aria-label', fresh.length ? `الطلبات الجديدة اليوم: ${fresh.length} لم تُفتح بعد` : 'لا توجد طلبات جديدة اليوم لم تُفتح');
+    orbit.title = orbit.getAttribute('aria-label');
+    const oc = $('#orbitNewCount'); if (oc) oc.textContent = fresh.length;
+  }
   const n = allNav.find(x => x.k === S.route);
   $('#topT').textContent = n ? n.l : (DPAGE[S.route] || ['اللوحة الرئيسية'])[0];
   const yb = $('#years'); yb.hidden = NOYEAR.has(S.route);
@@ -638,6 +647,8 @@ function followItems() {
   const rank = { urgent: 0, warn: 1, normal: 2, info: 3 };
   if (X && X.ready()) {
     (X.D.prs || []).forEach(p => {
+      if (PROC.isNewToday(p)) out.push({ type: 'proc', typeLabel: 'مشتريات', priority: 'normal', title: PROC.displayNo(p),
+        detail: 'طلب جديد وصل اليوم ولم يُفتح بعد', meta: p.dept || '', href: PROC.prLink(p.id), age: 0, due: '', sortAge: 0 });
       const st = PROC.prStage(p); if (!st) return;
       // الاعتماد يظهر عند الاقتراب من الهدف أو تجاوزه؛ المعتمد يظهر دائمًا حتى يُصدر أمره، والموقوف يظهر كمعلومة بتاريخ متابعته
       if (st.key === 'approval' && !st.onHold && !st.late && !st.near) return;

@@ -26,8 +26,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=4"></script>
-<script src="hr-app.js?v=32"></script>
+<script src="proc-common.js?v=5"></script>
+<script src="hr-app.js?v=33"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -107,7 +107,7 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 .okbox{background:#E8F5EE;color:#18794E;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.6}
 .ic-link[hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=10">
+<link rel="stylesheet" href="vc-theme.css?v=11">
 <script defer src="vc-splash.js?v=1" data-mode="full"></script>
 </head>
 <body>
@@ -530,7 +530,9 @@ function vHome(){
     ...D.prs.filter(p=>(p.status==='new'||p.status==='approved') && inSelYear(p)).map(p=>{ const st=PROC.prStage(p); return {k:'pr',id:p.id,no:PROC.displayNo(p),stage:st,who:p.dept||'',st:p.status,map:PR_ST}; }),
     ...D.pos.filter(o=>o.status!=='cancelled' && inSelYear(o)).flatMap(o=>PROC.poStages(o).map(st=>({k:'po',id:o.id,no:PROC.displayNo(o),stage:st,who:o.vendorName||'',st:o.status,map:PO_ST})))
   ].filter(w=>w.stage).sort((a,b)=>(prio[a.stage.priority]-prio[b.stage.priority]) || ((b.stage.overdue||b.stage.age||0)-(a.stage.overdue||a.stage.age||0)));
-  return `<div class="dash-home"><div class="grid k4 dash-home-stats">
+  const fresh = PROC.newToday(D.prs);
+  const freshCard = fresh.length ? `<div class="card pad vc-new-card" style="margin-bottom:16px"><div class="tools"><a class="vc-orbit-alert" href="index.html?newToday=1#requests" aria-label="فتح الطلبات الجديدة اليوم في مكتب المشتريات"><span class="vc-orbit" aria-hidden="true"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">طلبات جديدة اليوم</span><span class="vc-count">${fresh.length}</span></a><span class="sub">وصلت اليوم ولم تُفتح بعد</span></div><div class="vc-new-list">${fresh.map(p=>`<a class="vc-new-row" href="${PROC.prLink(p.id)}"><b>${esc(PROC.displayNo(p))}</b><span>${esc(p.dept||'—')}</span><span class="vc-new-meta">وصل ${esc(new Date(p.createdAt).toLocaleString('ar-SA-u-nu-latn',{dateStyle:'medium',timeStyle:'short'}))}</span><span class="vc-new-open">فتح الطلب</span></a>`).join('')}</div></div>` : '';
+  return `<div class="dash-home">${freshCard}<div class="grid k4 dash-home-stats">
     <div class="kpi click" data-tab="proc"><span class="l">طلبات جديدة</span><span class="v">${N(nNew)}</span><span class="s">تنتظر الاعتماد</span></div>
     <div class="kpi click" data-tab="proc"><span class="l">معتمدة بدون أمر شراء</span><span class="v">${N(nApp)}</span><span class="s">جاهزة لإصدار الأمر</span></div>
     <div class="kpi click" data-tab="proc"><span class="l">أوامر قيد الانتظار</span><span class="v">${N(nIss)}</span><span class="s">ما انسجل استلامها</span></div>

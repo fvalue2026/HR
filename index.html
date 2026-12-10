@@ -26,7 +26,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=4"></script>
+<script src="proc-common.js?v=5"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -511,7 +511,7 @@ body.capturing{padding:0!important}
 .lg-forgot{background:none;border:0;padding:8px 0 0;color:#442182;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .lg-ok,.lg-bad{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6}.lg-ok{background:#E8F5EE;color:#18794E}.lg-bad{background:#FDECEA;color:#B42318}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=10">
+<link rel="stylesheet" href="vc-theme.css?v=11">
 <script defer src="vc-splash.js?v=1" data-mode="auto"></script>
 </head>
 <body>
@@ -521,7 +521,7 @@ body.capturing{padding:0!important}
   </div>
   <nav id="nav"></nav>
   <nav id="xnav" class="xnav" hidden></nav>
-  <div class="hwho"><a class="who home-link" id="dashL" href="dashboard.html" hidden aria-label="الرجوع إلى الصفحة الرئيسية في مدار قيمة" title="مدار قيمة"><svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
+  <div class="hwho"><button class="vc-orbit-alert is-empty" id="orbitNew" type="button" hidden aria-label="الطلبات الجديدة اليوم"><span class="vc-orbit" aria-hidden="true"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">جديدة اليوم</span><span class="vc-count" id="orbitNewCount">0</span></button><a class="who home-link" id="dashL" href="dashboard.html" hidden aria-label="الرجوع إلى الصفحة الرئيسية في مدار قيمة" title="مدار قيمة"><svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
 </header>
 <main id="main"><div class="empty">جارٍ تحميل البيانات…</div></main>
 <div id="layer"></div>
@@ -569,6 +569,7 @@ const XLINKS = [['home','الرئيسية','home'],['ic-dashboard','التواص
 const QS = (()=>{ try { return new URLSearchParams(location.search); } catch(e){ return new Map(); } })();
 let EVQ = QS.get && QS.get('event') ? {eventId:QS.get('event'), eventName:QS.get('title')||''} : null;
 let OPENQ = QS.get && (QS.get('pr')||QS.get('po')) ? {pr:QS.get('pr'), po:QS.get('po')} : null;
+let NEWQ = !!(QS.get && QS.get('newToday'));   // من نقطة مدار في اللوحة: افتح قائمة الجديدة اليوم مفلترة
 function openFromQuery(){
   if (!OPENQ || !S.admin) return;
   if (OPENQ.pr && S.loaded.pr && S.prs.some(p=>p.id===OPENQ.pr)) { const id=OPENQ.pr; OPENQ=null; openPR(id); }
@@ -654,8 +655,24 @@ function route(){
 }
 function go(v){ if (location.hash === '#'+v) route(); else location.hash = v; }
 
+function showNewToday(){
+  if (S.f2 && S.f2.pr) { S.f2.pr.fl = [...new Set([...(S.f2.pr.fl||[]), 'today'])]; if (typeof p2fSave==='function') p2fSave(); }
+  S.flt = 'today';
+  if (S.view !== 'requests') go('requests'); else render();
+}
 function render(){
   const newCount = S.prs.filter(p=>p.status==='new').length;
+  const fresh = S.admin ? PROC.newToday(S.prs) : [];
+  const orbit = $('#orbitNew');
+  if (orbit) {
+    orbit.hidden = !S.admin;
+    orbit.classList.toggle('is-empty', !fresh.length);
+    orbit.setAttribute('aria-label', fresh.length ? `الطلبات الجديدة اليوم: ${fresh.length} لم تُفتح بعد` : 'لا توجد طلبات جديدة اليوم لم تُفتح');
+    orbit.title = orbit.getAttribute('aria-label');
+    const oc = $('#orbitNewCount'); if (oc) oc.textContent = fresh.length;
+    orbit.onclick = showNewToday;
+  }
+  if (NEWQ && S.admin && S.loaded.pr) { NEWQ = false; showNewToday(); return; }
   const tabs = [];
   tabs.push(['new','طلب شراء جديد']);
   tabs.push(['requests', S.admin ? 'طلبات الشراء' : 'طلباتي']);
@@ -710,8 +727,8 @@ function poTable(list){
 }
 function vReqs(){
   if (S.admin && typeof p2View==='function') return p2View('pr');   // الفلاتر المتقدمة (po-phase2.js)
-  let list = S.prs; const f = S.flt; if (f!=='all') list = list.filter(p=>p.status===f);
-  const chips = [['all','الكل'],...Object.entries(PR_ST)].map(([k,l])=>`<button class="chip ${f===k?'on':''}" data-flt="${k}">${l}</button>`).join('');
+  let list = S.prs; const f = S.flt; if (f==='today') list = PROC.newToday(S.prs); else if (f!=='all') list = list.filter(p=>p.status===f);
+  const chips = [['all','الكل'],...(S.admin?[['today','الجديدة اليوم']]:[]),...Object.entries(PR_ST)].map(([k,l])=>`<button class="chip ${f===k?'on':''}" data-flt="${k}">${l}</button>`).join('');
   return `<div class="panel"><h2>${S.admin?'جميع طلبات الشراء':'طلباتي (على هذا الجهاز)'}</h2><div class="row"><div class="flt" style="margin:0">${chips}</div><span class="sp"></span>${S.admin?'<button class="sbtn sbtn-outline" id="x-pr">⬇ تصدير Excel</button>':''}</div><div style="height:10px"></div>${prTable(list,S.admin)}</div>`;
 }
 function vOrders(){
@@ -734,7 +751,7 @@ function saveXlsx(sheets, name){
   toast('تم تنزيل ملف Excel');
 }
 function exportPR(){
-  let list = S.prs; if (S.admin && typeof p2List==='function') list = p2List('pr'); else if (S.flt!=='all') list = list.filter(p=>p.status===S.flt);   // التصدير يطلع النتائج المفلترة
+  let list = S.prs; if (S.admin && typeof p2List==='function') list = p2List('pr'); else if (S.flt==='today') list = PROC.newToday(S.prs); else if (S.flt!=='all') list = list.filter(p=>p.status===S.flt);   // التصدير يطلع النتائج المفلترة
   if (!list.length){ toast('لا توجد طلبات للتصدير'); return; }
   const rows = [];
   list.forEach(p=>{
@@ -862,7 +879,14 @@ function prSheetRO(p){
 const logHtml = log => (log&&log.length)?`<div class="logbox nopr"><b>سجل الطلب</b>${log.map(l=>`<div>• ${esc(l.a)} — ${esc(l.by)} <span style="color:var(--muted)">${fmtDT(l.t)}</span></div>`).join('')}</div>`:'';
 
 /* ===== النوافذ ===== */
-function openPR(id){ S.ov={type:'pr',id}; updateOverlay(); }
+function openPR(id){
+  S.ov={type:'pr',id}; updateOverlay();
+  const p = S.prs.find(x=>x.id===id);
+  if (p && S.admin && !S.ro && PROC.isNewToday(p)) {
+    const seenAt = Date.now(); p.seenAt = seenAt; render();
+    S.db.doc('pr/'+p.id).update({seenAt}).catch(()=>{ if (p.seenAt===seenAt) { delete p.seenAt; render(); } });
+  }
+}
 function openPO(id){ S.ov={type:'po',id}; updateOverlay(); }
 function closeOv(){ S.ov=null; S.poDraft=null; updateOverlay(); }
 function updateOverlay(){
@@ -1333,6 +1357,6 @@ async function savePDF(btn,mode){
 }
 </script>
 <script src="po-docs.js?v=3"></script>
-<script src="po-phase2.js?v=4"></script>
+<script src="po-phase2.js?v=5"></script>
 </body>
 </html>
