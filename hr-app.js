@@ -479,6 +479,7 @@ const NAV = [
   { g: 'fin', l: 'المالية', items: [
     { k: 'cust', l: 'العهدة', i: 'wallet', d: 'الرصيد والحركات' }] },
   { g: 'rep', l: 'التقارير', items: [   // صفحاتها في deptcost.js
+    { k: 'management-report', l: 'تصدير تقرير الإدارة', i: 'download', d: 'تقرير شهري PDF وExcel وCSV' },
     { k: 'dept-cost', l: 'تكاليف الإدارات', i: 'chart', d: 'تكلفة كل إدارة حسب التصنيف' }] },
   { g: 'sys', l: 'النظام', items: [
     { k: 'sys-users', l: 'المستخدمون والصلاحيات', i: 'shield' },
@@ -498,7 +499,7 @@ const ALIAS = {
 const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] && !ACC.isHidden(areaOfRoute(r)) && !(ACC.isPageHidden && ACC.isPageHidden(r)) && !(ACC.canSeePage && !ACC.canSeePage(S.uid, r)) ? r : 'home'; };
 /* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
 const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r] || r.includes('~')) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
-const NOYEAR = new Set(['follow-up', 'dept-cost', 'cust', 'bud', 'hr-gov', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
+const NOYEAR = new Set(['follow-up', 'management-report', 'dept-cost', 'cust', 'bud', 'hr-gov', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
 
 function shell() {
   $('#app').innerHTML = `<div class="app">
@@ -729,6 +730,246 @@ PAGES['follow-up'] = {
 };
 
 /* =====================================================================
+   ملخص اليوم وتصدير تقرير الإدارة
+   أرقام الملخص من بيانات المنصة الحالية فقط، دون أسماء مسؤولين.
+   مدد المشتريات بأيام العمل من proc-common.js، والانتهاءات الحكومية
+   بأيام تقويمية. رضا المشتريات في Microsoft Forms خارج المنصة،
+   فلا يدخل التقرير؛ رضا الانضمام الداخلي يظهر بملخص دون أسماء.
+   ===================================================================== */
+function morningItems() {
+  const X = DASH(), t = today();
+  const prs = X && X.ready() ? (X.D.prs || []) : [];
+  const pos = X && X.ready() ? (X.D.pos || []) : [];
+  const fresh = window.PROC ? PROC.newToday(prs) : [];
+  const awaiting = prs.filter(p => p.status === 'new');
+  const lateKeys = new Set(), signature = [], invoice = [];
+  prs.forEach(p => { const st = PROC.prStage(p); if (st && st.late) lateKeys.add('pr:' + p.id); });
+  pos.forEach(o => PROC.poStages(o).forEach(st => {
+    if (st.late) lateKeys.add('po:' + o.id);
+    if (st.key === 'signature') signature.push(o);
+    if (st.key === 'invoice') invoice.push(o);
+  }));
+  const gov = govSort((D.hr_gov_expiry || []).filter(r => govAlertLevel(r)));
+  const offPR = new Set(prs.map(p => p.eventId).filter(Boolean));
+  const events = (D.ic_events || []).filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 &&
+    !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return [
+    { key: 'fresh', icon: 'cart', label: 'طلبات جديدة اليوم', count: fresh.length, href: 'index.html?newToday=1#requests',
+      detail: fresh.length ? 'وصلت اليوم ولم تُفتح بعد' : 'لا طلبات جديدة غير مفتوحة', tone: fresh.length ? 'info' : 'mut' },
+    { key: 'approval', icon: 'list', label: 'بانتظار الاعتماد', count: awaiting.length, href: '#follow-up',
+      detail: awaiting.length ? 'طلبات شراء بحالة جديد' : 'لا طلبات بانتظار الاعتماد', tone: awaiting.length ? 'warn' : 'mut' },
+    { key: 'late', icon: 'alert', label: 'متأخرات المشتريات', count: lateKeys.size, href: '#follow-up',
+      detail: lateKeys.size ? 'تجاوزت هدف المرحلة بأيام العمل' : 'لا متأخرات عن أهداف المراحل', tone: lateKeys.size ? 'bad' : 'mut' },
+    { key: 'signature', icon: 'doc', label: 'بانتظار التوقيع', count: signature.length, href: '#follow-up',
+      detail: signature.length ? 'أوامر بانتظار توقيع المعتمد' : 'لا أوامر بانتظار التوقيع', tone: signature.length ? 'warn' : 'mut' },
+    { key: 'invoice', icon: 'file', label: 'بانتظار فاتورة', count: invoice.length, href: '#follow-up',
+      detail: invoice.length ? 'مستلمة ولم تُسجل فاتورتها' : 'لا أوامر مستلمة بلا فاتورة', tone: invoice.length ? 'warn' : 'mut' },
+    { key: 'gov', icon: 'shield', label: 'انتهاءات حكومية قريبة', count: gov.length, href: '#hr-gov',
+      detail: gov.length ? `${gov[0].title || 'بند حكومي'} · ${gov[0].expiryDate || ''}` : 'لا انتهاءات ضمن مهلة التنبيه', tone: gov.some(r => govAlertLevel(r) === 'urgent') ? 'bad' : gov.length ? 'warn' : 'mut' },
+    { key: 'events', icon: 'cal', label: 'فعاليات قريبة بلا طلب', count: events.length, href: '#follow-up',
+      detail: events.length ? `${events[0].name || 'فعالية'} · ${events[0].date || ''}` : 'لا فعاليات خلال 14 يومًا بلا طلب', tone: events.length ? 'warn' : 'mut' }
+  ];
+}
+function morningSummaryHtml() {
+  const items = morningItems();
+  return `<section class="card vc-morning" aria-label="ملخص اليوم">
+    <div class="card-h"><h3><span class="ico">${ico('clock')}</span>ملخص اليوم<small>${esc(dateAr(today()))} · للفريق</small></h3>
+      <a class="btn sm" href="#management-report">${ico('download')}تصدير تقرير الإدارة</a></div>
+    <div class="vc-morning-grid">${items.map(x => `<a class="vc-morning-item ${x.tone}${x.count ? '' : ' is-zero'}" href="${esc(x.href)}">
+      <span class="vc-morning-ico">${ico(x.icon)}</span><span class="vc-morning-txt"><b>${esc(x.label)}</b><small>${esc(x.detail)}</small></span>
+      <span class="vc-morning-count">${x.count}</span></a>`).join('')}</div>
+    <p class="hint vc-morning-note">المتأخرات حسب أهداف أيام العمل بدون الجمعة والسبت، والانتهاءات الحكومية بأيام تقويمية. اضغطي أي بند لفتح قائمته.</p>
+  </section>`;
+}
+
+const repMonth = mm => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(mm || '')) ? String(mm) : today().slice(0, 7);
+const repLabel = mm => `${MONTHS[Number(mm.slice(5, 7)) - 1]} ${mm.slice(0, 4)}`;
+function managementData(mm) {
+  mm = repMonth(mm);
+  const y = Number(mm.slice(0, 4)), X = DASH(), ready = !!(X && X.ready());
+  const prs = ready ? (X.D.prs || []) : [], pos = ready ? (X.D.pos || []) : [];
+  const dateOf = r => PROC.dateKey(r && (r.date || r.createdAt));
+  const inMonth = r => dateOf(r).slice(0, 7) === mm;
+  const prMonth = prs.filter(inMonth).sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
+  const poMonthAll = pos.filter(inMonth).sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
+  const poMonth = poMonthAll.filter(o => o.status !== 'cancelled');
+  const countBy = (rows, key) => rows.reduce((a, r) => { const k = r[key] || 'غير محدد'; a[k] = (a[k] || 0) + 1; return a; }, {});
+  const invOf = o => (o.inv || []).reduce((a, x) => a + num(x.amount), 0);
+  const paidOf = o => (o.inv || []).filter(x => x.paid).reduce((a, x) => a + num(x.amount), 0);
+  const committed = poMonth.reduce((a, o) => a + num(o.total), 0);
+  const invoiced = poMonth.reduce((a, o) => a + invOf(o), 0);
+  const paid = poMonth.reduce((a, o) => a + paidOf(o), 0);
+  const late = [];
+  prs.forEach(p => { const st = PROC.prStage(p); if (st && st.late) late.push({ kind: 'طلب شراء', no: PROC.displayNo(p), dept: p.dept || '', vendor: '', stage: PROC.stageText(st), href: PROC.prLink(p.id) }); });
+  pos.forEach(o => PROC.poStages(o).filter(st => st.late).forEach(st => late.push({ kind: 'أمر شراء', no: PROC.displayNo(o), dept: o.dept || '', vendor: o.vendorName || '', stage: PROC.stageText(st), href: PROC.poLink(o.id) })));
+  const custodyTx = ready ? (X.D.ctx || []).filter(t => (t.type === 'exp' || t.type === 'fin') && String(t.date || '').slice(0, 7) === mm) : [];
+  const custodyByCat = {};
+  custodyTx.forEach(t => { const k = t.cat || 'متنوعات'; custodyByCat[k] = (custodyByCat[k] || 0) + num(t.amount); });
+  const openCustody = ready && X.openCus ? X.openCus() : null;
+  const custodyCalc = openCustody && X.cusCalc ? X.cusCalc(openCustody) : null;
+  let budget = null;
+  if (ready && y >= 2027 && X.budgetTotals && X.budgetTotals()) {
+    const bt = X.budgetTotals(), act = X.actuals(2027);
+    budget = (X.BUD_CATS || []).map(k => { const a = act[k] || { po: 0, cus: 0 }, used = num(a.po) + num(a.cus), amount = num(bt.rec[k]);
+      return { category: k, budget: amount, orders: num(a.po), custody: num(a.cus), used, remaining: amount - used, pct: amount ? used / amount * 100 : null }; });
+  }
+  const gov = govSort((D.hr_gov_expiry || []).filter(r => govAlertLevel(r)));
+  const kpiMonth = ready && X.kpi ? X.kpi(mm) : null;
+  const kpiYear = ready && X.kpi ? X.kpi(String(y)) : null;
+  const icEntries = M().entries.filter(e => String(e.date || '').slice(0, 7) === mm);
+  const events = (D.ic_events || []).filter(e => String(e.date || '').slice(0, 7) === mm)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const onbResponses = (D.onb_responses || []).filter(r => PROC.dateKey(r.at).slice(0, 7) === mm);
+  const onbScores = onbResponses.map(r => num(r.overall)).filter(v => v >= 1 && v <= 5);
+  const onbHires = (D.onb_hires || []).filter(h => String(h.startDate || '').slice(0, 7) === mm);
+  return { mm, y, label: repLabel(mm), ready, prMonth, poMonth, poMonthAll,
+    prStatus: countBy(prMonth, 'status'), poStatus: countBy(poMonthAll, 'status'),
+    committed, invoiced, paid, remaining: Math.max(0, committed - paid), late,
+    custodyTx, custodyTotal: custodyTx.reduce((a, t) => a + num(t.amount), 0), custodyByCat,
+    openCustody, custodyCalc, budget, gov, kpiMonth, kpiYear,
+    icTotal: icEntries.reduce((a, e) => a + num(e.amount), 0), icEntries, events,
+    onb: { hires: onbHires.length, responses: onbResponses.length, scores: onbScores.length,
+      avg: onbScores.length ? onbScores.reduce((a, b) => a + b, 0) / onbScores.length : null } };
+}
+function managementSummaryRows(d) {
+  const st = (map, labels) => Object.entries(labels).map(([k, l]) => `${l}: ${map[k] || 0}`).join(' · ');
+  return [
+    ['الفترة', d.label, 'شهر التقرير المختار'],
+    ['طلبات الشراء في الشهر', d.prMonth.length, st(d.prStatus, PROC.PR_ST)],
+    ['أوامر الشراء غير الملغاة', d.poMonth.length, st(d.poStatus, PROC.PO_ST)],
+    ['قيمة أوامر الشراء', Math.round(d.committed * 100) / 100, 'ريال، شامل الضريبة كما في الأوامر'],
+    ['المفوتر من أوامر الشهر', Math.round(d.invoiced * 100) / 100, 'ريال'],
+    ['المدفوع من أوامر الشهر', Math.round(d.paid * 100) / 100, 'ريال'],
+    ['المتبقي للسداد من أوامر الشهر', Math.round(d.remaining * 100) / 100, 'الملتزم به ناقص المدفوع'],
+    ['متأخرات المشتريات الحالية', d.late.length, 'مراحل تجاوزت هدفها بأيام العمل حتى تاريخ الإصدار'],
+    ['مصروفات العهدة في الشهر', Math.round(d.custodyTotal * 100) / 100, `ريال · ${d.custodyTx.length} حركة مصروف`],
+    ['رصيد العهدة المفتوحة', d.custodyCalc ? Math.round(d.custodyCalc.closing * 100) / 100 : '—', d.openCustody ? d.openCustody.name || 'العهدة الحالية' : 'لا توجد عهدة مفتوحة'],
+    ['انتهاءات حكومية ضمن مهلة التنبيه', d.gov.length, 'منتهية أو خلال 90 يومًا أو مهلة أبكر مسجلة'],
+    ['صرف التواصل الداخلي في الشهر', Math.round(d.icTotal * 100) / 100, 'ريال، كل تكلفة مرة واحدة'],
+    ['فعاليات الشهر', d.events.length, `${d.events.filter(e => e.status === 'done').length} منفذة`],
+    ['رضا الانضمام', d.onb.avg == null ? '—' : Math.round(d.onb.avg * 100) / 100, d.onb.scores ? `من 5 · ${d.onb.scores} رد في الشهر` : 'لا ردود رضا انضمام في الشهر'],
+    ['رضا خدمة المشتريات', 'غير مضمّن', 'نتائجه في Microsoft Forms خارج المنصة']
+  ];
+}
+function managementSheets(d) {
+  const X = DASH();
+  const kpiRows = (X && X.K_DEF && d.kpiMonth && d.kpiYear) ? X.K_DEF.map((def, i) => ({
+    'المؤشر': def.name, 'المستهدف': def.tgt,
+    [d.label]: X.kCell ? X.kCell(d.mm, i, d.kpiMonth.vals[i]) : X.kFmt(i, d.kpiMonth.vals[i]),
+    [`تراكمي ${d.y}`]: X.kFmt(i, d.kpiYear.vals[i]) })) : [];
+  return [
+    ['الملخص', managementSummaryRows(d).map(([a, b, c]) => ({ 'البند': a, 'القيمة': b, 'ملاحظة': c }))],
+    ['طلبات الشراء', d.prMonth.map(p => ({ 'رقم الطلب': PROC.displayNo(p), 'التاريخ': PROC.dateKey(p.date || p.createdAt), 'الإدارة': p.dept || '', 'الحالة': PROC.PR_ST[p.status] || p.status || '' }))],
+    ['أوامر الشراء', d.poMonthAll.map(o => ({ 'رقم الأمر': PROC.displayNo(o), 'التاريخ': PROC.dateKey(o.date || o.createdAt), 'المورد': o.vendorName || '', 'الإدارة': o.dept || '', 'التصنيف': o.cat || '', 'القيمة': num(o.total), 'المفوتر': (o.inv || []).reduce((a, x) => a + num(x.amount), 0), 'المدفوع': (o.inv || []).filter(x => x.paid).reduce((a, x) => a + num(x.amount), 0), 'الحالة': PROC.PO_ST[o.status] || o.status || '' }))],
+    ['المتأخرات الحالية', d.late.map(x => ({ 'النوع': x.kind, 'الرقم': x.no, 'الإدارة': x.dept, 'المورد': x.vendor, 'المرحلة والعمر': x.stage }))],
+    ['العهدة', Object.entries(d.custodyByCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ 'التصنيف': k, 'المبلغ': Math.round(v * 100) / 100 }))],
+    ['الميزانية', d.budget ? d.budget.map(r => ({ 'التصنيف': r.category, 'الميزانية': r.budget, 'أوامر الشراء': r.orders, 'العهدة': r.custody, 'المصروف': r.used, 'المتبقي': r.remaining, 'النسبة': r.pct == null ? '' : Math.round(r.pct * 10) / 10 })) : [{ 'ملاحظة': 'لا ميزانية معروضة لهذه الفترة في المنصة' }]],
+    ['الانتهاءات الحكومية', d.gov.map(r => ({ 'البند': r.title || '', 'النوع': GOV_CAT[r.category] || r.category || '', 'الجهة': r.agency || '', 'الرقم المرجعي': r.referenceNo || '', 'تاريخ الانتهاء': r.expiryDate || '', 'الحالة': GOV_ST[r.status] || r.status || 'ساري', 'القيمة': r.value === '' || r.value == null ? '' : num(r.value) }))],
+    ['مؤشرات الأداء', kpiRows],
+    ['التواصل والفعاليات', d.events.map(e => ({ 'التاريخ': e.date || '', 'الفعالية': e.name || '', 'النوع': e.type || e.dept || '', 'الحالة': EV_ST[e.status] || e.status || '', 'التكلفة': Math.round(eventCost(e.id).reduce((a, x) => a + num(x.amount), 0) * 100) / 100 }))],
+    ['رضا الانضمام', [{ 'موظفون جدد بدأوا في الشهر': d.onb.hires, 'ردود الاستبيان في الشهر': d.onb.responses, 'الرضا العام من 5': d.onb.avg == null ? '' : Math.round(d.onb.avg * 100) / 100, 'ملاحظة': 'ملخص دون أسماء؛ رضا المشتريات خارج المنصة' }]]
+  ];
+}
+function managementCsv(d) {
+  const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const lines = [['تقرير الإدارة', d.label], ['تاريخ الإصدار', today()], [], ['البند', 'القيمة', 'ملاحظة'],
+    ...managementSummaryRows(d)].map(r => r.map(q).join(','));
+  return '\uFEFF' + lines.join('\r\n');
+}
+function managementReportHtml(mm) {
+  const d = managementData(mm), X = DASH();
+  const money = n => fmt(n, 2);
+  const T = (cols, rows) => rows.length ? `<table><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="mut">لا توجد بيانات.</p>';
+  const box = (l, v, s = '') => `<div class="box"><div class="l">${esc(l)}</div><div class="v">${v}</div>${s ? `<div class="s">${esc(s)}</div>` : ''}</div>`;
+  const kpi = (X && X.K_DEF && d.kpiMonth && d.kpiYear) ? T(['المؤشر', 'المستهدف', d.label, `تراكمي ${d.y}`],
+    X.K_DEF.map((def, i) => [esc(def.name), esc(def.tgt), esc(X.kCell ? X.kCell(d.mm, i, d.kpiMonth.vals[i]) : X.kFmt(i, d.kpiMonth.vals[i])), esc(X.kFmt(i, d.kpiYear.vals[i]))])) : '<p class="mut">لا توجد بيانات مؤشرات.</p>';
+  const budget = d.budget ? T(['التصنيف', 'الميزانية', 'المصروف', 'المتبقي', 'النسبة'],
+    d.budget.map(r => [esc(r.category), fmt(r.budget, 0), fmt(r.used, 0), fmt(r.remaining, 0), r.pct == null ? '—' : r.pct.toFixed(1) + '%'])) : '<p class="mut">لا ميزانية معروضة لهذه الفترة في المنصة.</p>';
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير الإدارة — ${esc(d.label)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet"><style>
+*{box-sizing:border-box}body{font-family:'Almarai',Tahoma,Arial,sans-serif;max-width:920px;margin:28px auto;color:#1B1530;line-height:1.65;padding:0 16px;background:#fff}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:3px solid #442182;padding-bottom:14px}.hd img{width:210px;max-width:42vw;height:auto;max-height:64px;object-fit:contain}
+h1{margin:0;color:#442182;font-size:23px}.mut{color:#6D6784}h2{color:#442182;font-size:17px;margin:26px 0 8px;border-bottom:1px solid #ECE9F3;padding-bottom:4px;break-after:avoid}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{border:1px solid #E2DDEE;padding:6px 9px;text-align:right;vertical-align:top}th{background:#F6F3FC;color:#442182}tr{break-inside:avoid}
+.boxes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.box{border:1px solid #E2DDEE;border-radius:10px;padding:10px 12px}.box .l{font-size:12px;color:#6D6784}.box .v{font-size:21px;font-weight:800;color:#442182}.box .s{font-size:11.5px;color:#6D6784}
+.pb{text-align:center;margin:26px 0}.pb button{font:inherit;font-weight:700;background:#442182;color:#fff;border:0;border-radius:10px;padding:10px 22px;cursor:pointer}
+footer{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #ECE9F3;margin-top:28px;padding-top:10px;color:#6D6784;font-size:12px}
+@media(max-width:700px){.boxes{grid-template-columns:1fr 1fr}.hd{align-items:flex-start}table{font-size:12px}}
+@media print{body{margin:0;max-width:none}.pb{display:none}@page{size:A4;margin:12mm}h2{break-after:avoid}table,.boxes{break-inside:auto}}
+</style></head><body>
+<header class="hd"><div><h1>تقرير الإدارة — ${esc(d.label)}</h1><div class="mut">قيمة المالية · الموارد البشرية والمشتريات · تاريخ الإصدار ${esc(dateAr(today()))}</div></div><img src="${LOGO}" alt="قيمة المالية"></header>
+<h2>الملخص</h2><div class="boxes">
+${box('طلبات الشراء', d.prMonth.length, `بانتظار الاعتماد ${d.prStatus.new || 0}`)}
+${box('أوامر الشراء', d.poMonth.length, `قيمتها ${money(d.committed)} ريال`)}
+${box('المتبقي للسداد', money(d.remaining), 'ريال من أوامر الشهر')}
+${box('متأخرات حالية', d.late.length, 'مراحل بأيام العمل')}</div>
+${T(['البند', 'القيمة', 'ملاحظة'], managementSummaryRows(d).map(([a, b, c]) => [esc(a), esc(b), esc(c)]))}
+<h2>طلبات وأوامر الشراء</h2>
+${T(['رقم الطلب', 'التاريخ', 'الإدارة', 'الحالة'], d.prMonth.map(p => [`<b>${esc(PROC.displayNo(p))}</b>`, esc(PROC.dateKey(p.date || p.createdAt)), esc(p.dept || '—'), esc(PROC.PR_ST[p.status] || p.status || '—')]))}
+${T(['رقم الأمر', 'التاريخ', 'المورد', 'الإدارة', 'القيمة', 'الحالة'], d.poMonthAll.map(o => [`<b>${esc(PROC.displayNo(o))}</b>`, esc(PROC.dateKey(o.date || o.createdAt)), esc(o.vendorName || '—'), esc(o.dept || '—'), money(o.total), esc(PROC.PO_ST[o.status] || o.status || '—')]))}
+<h2>المتأخرات الحالية</h2>
+${T(['النوع', 'الرقم', 'الإدارة / المورد', 'المرحلة والعمر'], d.late.map(x => [esc(x.kind), `<b>${esc(x.no)}</b>`, esc([x.dept, x.vendor].filter(Boolean).join(' · ') || '—'), esc(x.stage)]))}
+<h2>العهدة والميزانية</h2><div class="boxes">
+${box('مصروفات العهدة', money(d.custodyTotal), `ريال · ${d.custodyTx.length} حركة`)}
+${box('رصيد العهدة المفتوحة', d.custodyCalc ? money(d.custodyCalc.closing) : '—', d.openCustody ? d.openCustody.name || 'العهدة الحالية' : 'لا عهدة مفتوحة')}</div>
+${T(['تصنيف العهدة', 'المبلغ'], Object.entries(d.custodyByCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => [esc(k), money(v)]))}
+${budget}
+<h2>الانتهاءات الحكومية القريبة</h2>
+${T(['البند', 'الجهة', 'الانتهاء', 'الحالة'], d.gov.map(r => [esc(r.title || '—'), esc(r.agency || '—'), esc(r.expiryDate || '—'), esc(GOV_ST[r.status] || r.status || 'ساري')]))}
+<h2>مؤشرات الأداء</h2>${kpi}
+<h2>التواصل الداخلي ورضا الانضمام</h2><div class="boxes">
+${box('صرف التواصل الداخلي', money(d.icTotal), 'ريال')}
+${box('فعاليات الشهر', d.events.length, `${d.events.filter(e => e.status === 'done').length} منفذة`)}
+${box('رضا الانضمام', d.onb.avg == null ? '—' : d.onb.avg.toFixed(2), d.onb.scores ? `من 5 · ${d.onb.scores} رد` : 'لا ردود في الشهر')}</div>
+<p class="mut">رضا خدمة المشتريات غير مضمّن لأن نتائجه في Microsoft Forms خارج المنصة.</p>
+<footer><span>تقرير الإدارة — قيمة المالية</span><span dir="ltr">Value Capital · Internal Use Only</span></footer>
+<div class="pb"><button onclick="print()">طباعة أو حفظ PDF</button></div></body></html>`;
+}
+function openManagementPrint(mm) {
+  const html = managementReportHtml(mm), name = `تقرير-الإدارة-${repMonth(mm)}.html`;
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+  const w = window.open(url, '_blank');
+  if (!w) saveFile(name, html);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+PAGES['management-report'] = {
+  html() {
+    const mm = repMonth(S.reportMonth || today().slice(0, 7)); S.reportMonth = mm;
+    const d = managementData(mm);
+    const rows = managementSummaryRows(d);
+    return head('تصدير تقرير الإدارة', 'اختر الشهر، راجع الملخص، ثم اطبع أو احفظ PDF أو نزّل Excel أو CSV. التصدير يبدأ بضغطتك فقط.') +
+      `<section class="card pad vc-report-tools">
+        <label class="f"><span>الشهر والسنة</span><input class="inp" type="month" id="mgMonth" value="${esc(mm)}"></label>
+        <div class="actions">
+          <button class="btn pri" data-act="mgPrint">${ico('file')}طباعة / PDF</button>
+          <button class="btn" data-act="mgExcel">${ico('download')}Excel</button>
+          <button class="btn" data-act="mgCsv">${ico('download')}CSV للملخص</button>
+        </div>
+      </section>
+      <section class="card pad" style="margin-top:14px"><div class="card-h"><h3>معاينة ${esc(d.label)}</h3><small>تاريخ الإصدار ${esc(dateAr(today()))}</small></div>
+        <div class="grid g4" style="margin-bottom:14px">
+          ${stat({ icon: 'cart', val: d.prMonth.length, lbl: 'طلبات الشراء', delta: `${d.prStatus.new || 0} بانتظار الاعتماد` })}
+          ${stat({ icon: 'list', val: d.poMonth.length, lbl: 'أوامر الشراء', delta: `${fmt(d.committed, 0)} ريال` })}
+          ${stat({ icon: 'alert', val: d.late.length, lbl: 'متأخرات حالية', delta: 'بأيام العمل', tone: d.late.length ? 'bad' : '' })}
+          ${stat({ icon: 'shield', val: d.gov.length, lbl: 'انتهاءات حكومية قريبة', delta: 'ضمن مهلة التنبيه' })}
+        </div>
+        ${table([{ h: 'البند', v: r => `<b>${esc(r[0])}</b>` }, { h: 'القيمة', v: r => esc(r[1]), nw: 1 }, { h: 'ملاحظة', v: r => esc(r[2]) }], rows, { empty: 'لا توجد بيانات' })}
+        <p class="hint">Excel يشمل الملخص وطلبات وأوامر الشهر والمتأخرات الحالية والعهدة والميزانية المتاحة والانتهاءات الحكومية ومؤشرات الأداء والفعاليات ورضا الانضمام بملخص دون أسماء. رضا المشتريات خارج المنصة فلا يُضمّن.</p>
+      </section>`;
+  },
+  mount(root) {
+    const input = $('#mgMonth', root);
+    if (input) input.onchange = () => { S.reportMonth = repMonth(input.value); render(); };
+    onAct(root, {
+      mgPrint: () => openManagementPrint(S.reportMonth),
+      mgExcel: () => exportXlsx(`تقرير-الإدارة-${repMonth(S.reportMonth)}.xlsx`, managementSheets(managementData(S.reportMonth))),
+      mgCsv: () => saveFile(`ملخص-تقرير-الإدارة-${repMonth(S.reportMonth)}.csv`, new Blob([managementCsv(managementData(S.reportMonth))], { type: 'text/csv;charset=utf-8' }))
+    });
+  }
+};
+
+/* =====================================================================
    اللوحة الرئيسية
    ===================================================================== */
 PAGES.home = {
@@ -766,7 +1007,8 @@ PAGES.home = {
     if (X && X.ready()) alerts.unshift(...X.alerts());
     if (window.BEN && !ACC.isHidden('ben')) try { alerts.unshift(...window.BEN.alerts()); } catch (e) {}   // مزايا الموظفين
     return heroHtml(feat) + head(`متابعة اليوم · ${y}`, 'التواصل الداخلي والمشتريات والعهدة في مكان واحد. كل تكلفة تُحتسب مرة واحدة.',
-      `<button class="btn" data-act="rep">${ico('file')}تقرير الشهر</button><a class="btn" href="index.html#new">${ico('cart')}طلب شراء رسمي</a><button class="btn pri" data-act="newIC">${ico('plus')}حركة صرف</button>`) +
+      `<button class="btn" data-act="rep">${ico('download')}تصدير تقرير الإدارة</button><a class="btn" href="index.html#new">${ico('cart')}طلب شراء رسمي</a><button class="btn pri" data-act="newIC">${ico('plus')}حركة صرف</button>`) +
+      morningSummaryHtml() +
       (empty ? `<div class="banner info">${ico('upload')}<span>بيانات التواصل الداخلي لم تُنقل بعد. انقليها من <a href="#sys-backup">النسخ الاحتياطي</a> بملف النسخة من النظام السابق.</span></div>` : '') +
       (alerts.length ? `<section class="card" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('bell')}</span>تنبيهات<small>${alerts.length} تحتاج متابعة</small></h3></div><div class="pad" style="padding-bottom:4px">${alerts.map(([t2, x, h]) => `<a class="banner ${t2}" href="#${h}" style="text-decoration:none">${ico(t2 === 'info' ? 'gift' : 'alert')}<span>${esc(x)}</span></a>`).join('')}</div></section>` : '') +
       `<div class="grid g4">
@@ -1673,10 +1915,16 @@ function globalSearch(q) {
   });
 }
 function reportDlg() {
-  const m0 = today().slice(0, 7);
-  openModal('تقرير الشهر', `<label class="f">الشهر<input class="inp" type="month" id="rpM" value="${m0}"></label><p class="hint">ملف واحد للطباعة أو الحفظ PDF فيه: مؤشرات الأداء، وصرف المشتريات، والعهدة، وميزانية 2027، والتواصل الداخلي.</p>`,
-    `<span></span><span class="actions"><button class="btn" data-close>إلغاء</button><button class="btn pri" id="rpGo">${ico('download')}تنزيل التقرير</button></span>`,
-    m => { $('#rpGo', m).onclick = () => { const v = $('#rpM', m).value || m0; closeModal(); saveFile(`تقرير-القسم-${v}.html`, monthReport(v)); }; });
+  const m0 = repMonth(S.reportMonth || today().slice(0, 7));
+  openModal('تصدير تقرير الإدارة', `<label class="f">الشهر والسنة<input class="inp" type="month" id="rpM" value="${m0}"></label>
+    <p class="hint">تقرير مختصر بهوية قيمة المالية: طلبات وأوامر الشراء والمبالغ والحالات والمتأخرات والعهدة والميزانية المتاحة والانتهاءات الحكومية ومؤشرات الأداء والفعاليات ورضا الانضمام بملخص دون أسماء. رضا المشتريات خارج المنصة فلا يُضمّن.</p>`,
+    `<span></span><span class="actions"><button class="btn" data-close>إلغاء</button><button class="btn" id="rpCsv">${ico('download')}CSV</button><button class="btn" id="rpExcel">${ico('download')}Excel</button><button class="btn pri" id="rpGo">${ico('file')}طباعة / PDF</button></span>`,
+    m => {
+      const month = () => { S.reportMonth = repMonth($('#rpM', m).value || m0); return S.reportMonth; };
+      $('#rpGo', m).onclick = () => { const v = month(); closeModal(); openManagementPrint(v); };
+      $('#rpExcel', m).onclick = () => { const v = month(); closeModal(); exportXlsx(`تقرير-الإدارة-${v}.xlsx`, managementSheets(managementData(v))); };
+      $('#rpCsv', m).onclick = () => { const v = month(); closeModal(); saveFile(`ملخص-تقرير-الإدارة-${v}.csv`, new Blob([managementCsv(managementData(v))], { type: 'text/csv;charset=utf-8' })); };
+    });
 }
 /* التقارير الشهرية من لوحة المشتريات والعهدة: تنفتح في تبويب جديد للطباعة أو الحفظ PDF */
 function monthRepDlg(kind) {
