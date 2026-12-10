@@ -450,6 +450,7 @@ async function writeMany(ops, title = 'جارٍ الحفظ') {
    ===================================================================== */
 const NAV = [
   { k: 'home', l: 'اللوحة الرئيسية', i: 'home' },
+  { k: 'follow-up', l: 'يحتاج متابعة', i: 'bell' },
   /* التواصل الداخلي بعد الدمج: لوحة القيادة، المصروفات، الفعاليات والتقويم، الموظفون والاستحقاقات، الاستبيانات ↗،
      تخطيط الميزانية، طلب اعتماد الميزانية، الميزانيات والبنود، الاستيراد */
   { g: 'ic', l: 'التواصل الداخلي', items: [
@@ -497,7 +498,7 @@ const ALIAS = {
 const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] && !ACC.isHidden(areaOfRoute(r)) && !(ACC.isPageHidden && ACC.isPageHidden(r)) && !(ACC.canSeePage && !ACC.canSeePage(S.uid, r)) ? r : 'home'; };
 /* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
 const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r] || r.includes('~')) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
-const NOYEAR = new Set(['dept-cost', 'cust', 'bud', 'hr-gov', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
+const NOYEAR = new Set(['follow-up', 'dept-cost', 'cust', 'bud', 'hr-gov', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
 
 function shell() {
   $('#app').innerHTML = `<div class="app">
@@ -627,6 +628,90 @@ for (const [k, [t, sub, yr]] of Object.entries(DPAGE)) PAGES[k] = {
 };
 
 /* =====================================================================
+   يحتاج متابعة: قائمة عمل واحدة للفريق كله، دون إسناد شخصي.
+   مدد المشتريات بأيام العمل من proc-common.js، والبنود الحكومية
+   بأيام تقويمية كما هي لأن تاريخ الانتهاء القانوني لا يتأجل بالويكند.
+   ===================================================================== */
+const FOLLOW_PRI = { urgent: ['عاجل', 'bad'], warn: ['قريب من الهدف', 'warn'], normal: ['متابعة', 'mut'], info: ['معلومة', 'mut'] };
+function followItems() {
+  const out = [], X = DASH(), t = today();
+  const rank = { urgent: 0, warn: 1, normal: 2, info: 3 };
+  if (X && X.ready()) {
+    (X.D.prs || []).forEach(p => {
+      const st = PROC.prStage(p); if (!st) return;
+      // الاعتماد يظهر عند الاقتراب من الهدف أو تجاوزه؛ المعتمد يظهر دائمًا حتى يُصدر أمره، والموقوف يظهر كمعلومة بتاريخ متابعته
+      if (st.key === 'approval' && !st.onHold && !st.late && !st.near) return;
+      out.push({ type: 'proc', typeLabel: 'مشتريات', priority: st.priority, title: PROC.displayNo(p), detail: PROC.stageText(st),
+        meta: [p.dept, p.purpose].filter(Boolean).join(' · '), href: PROC.prLink(p.id), age: st.age, due: st.holdUntil || '', sortAge: st.age || 0 });
+    });
+    (X.D.pos || []).forEach(o => {
+      PROC.poStages(o).forEach(st => {
+        out.push({ type: 'proc', typeLabel: 'مشتريات', priority: st.priority, title: PROC.displayNo(o), detail: PROC.stageText(st),
+          meta: [o.vendorName, o.dept].filter(Boolean).join(' · '), href: PROC.poLink(o.id), age: st.age, due: st.due || '',
+          sortAge: st.overdue || st.age || 0 });
+      });
+    });
+  }
+  (D.hr_gov_expiry || []).forEach(r => {
+    const lvl = govAlertLevel(r); if (!lvl) return;
+    out.push({ type: 'gov', typeLabel: 'حكومي', priority: lvl, title: r.title || 'بند حكومي',
+      detail: 'الانتهاء ' + (r.expiryDate || '—') + ' · ' + govDueText(r) + ' (أيام تقويمية)',
+      meta: [GOV_CAT[r.category] || r.category, r.agency].filter(Boolean).join(' · '), href: '#hr-gov', due: r.expiryDate || '', sortAge: -(govDays(r) || 0) });
+  });
+  const offPR = new Set(X ? (X.D.prs || []).map(p => p.eventId).filter(Boolean) : []);
+  (D.ic_events || []).filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 &&
+    !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id))
+    .forEach(e => {
+      const d = daysBetween(t, e.date);
+      out.push({ type: 'ic', typeLabel: 'فعاليات وتواصل', priority: d <= 3 ? 'urgent' : d <= 7 ? 'warn' : 'info',
+        title: e.name || 'فعالية', detail: 'فعالية قريبة بدون طلب شراء · ' + e.date + ' (بعد ' + d + ' يوم)',
+        meta: e.type || e.dept || '', act: 'ev', id: e.id, due: e.date, sortAge: -d });
+    });
+  (D.pr_requests || []).filter(p => p.status === 'submitted').forEach(p => {
+    const age = p.date ? PROC.businessDaysBetween(p.date, t) : null;
+    out.push({ type: 'ic', typeLabel: 'فعاليات وتواصل', priority: age != null && age > 3 ? 'urgent' : age != null && age >= 2 ? 'warn' : 'normal',
+      title: p.title || 'طلب شراء تواصل', detail: 'طلب تواصل بانتظار الاعتماد' + (age == null ? '' : ' · ' + age + ' يوم عمل من هدف 3'),
+      meta: [p.dept, p.vendor].filter(Boolean).join(' · '), act: 'icpr', id: p.id, age, due: p.date || '', sortAge: age || 0 });
+  });
+  return out.sort((a, b) => (rank[a.priority] - rank[b.priority]) || (b.sortAge - a.sortAge) ||
+    String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.title).localeCompare(String(b.title), 'ar'));
+}
+PAGES['follow-up'] = {
+  html() {
+    const pg = 'follow-up', all = followItems();
+    const ty = F(pg, 'ty'), pr = F(pg, 'pr'), q = F(pg, 'q');
+    const rows = all.filter(x => (!ty || x.type === ty) && (!pr || x.priority === pr) && match(q, x.title, x.detail, x.meta, x.typeLabel));
+    const cnt = k => all.filter(x => x.priority === k).length;
+    const chip = p => `<span class="chip ${FOLLOW_PRI[p][1]}">${FOLLOW_PRI[p][0]}</span>`;
+    const open = x => x.href
+      ? `<a class="btn sm" href="${esc(x.href)}">فتح السجل</a>`
+      : `<button class="btn sm" data-act="${esc(x.act)}" data-id="${esc(x.id)}">فتح السجل</button>`;
+    return head('يحتاج متابعة', 'قائمة عمل الفريق كله مرتبة بالأولوية. مدد المشتريات بأيام العمل بدون الجمعة والسبت، والانتهاءات الحكومية بأيام تقويمية.') +
+      `<div class="grid g4">
+        ${stat({ icon: 'alert', val: cnt('urgent'), lbl: 'عاجل / متأخر', tone: cnt('urgent') ? 'bad' : '' })}
+        ${stat({ icon: 'clock', val: cnt('warn'), lbl: 'قريب من الهدف' })}
+        ${stat({ icon: 'list', val: cnt('normal'), lbl: 'متابعة عادية' })}
+        ${stat({ icon: 'bell', val: cnt('info'), lbl: 'معلومة (منها السداد والموقوف)' })}
+      </div>
+      <div class="filters" style="margin-top:14px">${search(pg, 'بحث برقم أو اسم أو مرحلة')}
+        ${sel(pg, 'ty', [['proc', 'مشتريات'], ['gov', 'حكومي'], ['ic', 'فعاليات وتواصل']], 'كل الأنواع')}
+        ${sel(pg, 'pr', Object.entries(FOLLOW_PRI).map(([k, v]) => [k, v[0]]), 'كل الأولويات')}</div>
+      <section class="card">${table([
+        { h: 'الأولوية', v: x => chip(x.priority), nw: 1 },
+        { h: 'النوع', v: x => `<span class="chip mut">${esc(x.typeLabel)}</span>`, nw: 1 },
+        { h: 'السجل', v: x => `<b>${esc(x.title)}</b>${x.meta ? `<div class="hint">${esc(x.meta)}</div>` : ''}` },
+        { h: 'المرحلة والعمر', v: x => esc(x.detail) },
+        { h: '', v: open, nw: 1 }
+      ], rows, { empty: 'ما فيه شي يحتاج متابعة بهذه الفلاتر' })}</section>
+      <p class="hint" style="margin-top:10px">الأهداف: الاعتماد 3 أيام عمل، إصدار أمر الشراء 3، توقيع المعتمد يومان، الاستلام بتاريخه المطلوب، الفاتورة بعد الاستلام 7 أيام عمل. المفوتر بانتظار السداد معلومة فقط ولا يُحسب متأخرًا.</p>`;
+  },
+  mount(root) {
+    bindFilters(root, 'follow-up');
+    onAct(root, { ev: id => evDetail(id), icpr: id => prView(id) });
+  }
+};
+
+/* =====================================================================
    اللوحة الرئيسية
    ===================================================================== */
 PAGES.home = {
@@ -652,14 +737,14 @@ PAGES.home = {
     if (openIss.length) alerts.push(['bad', `${openIss.length} ملاحظات مطابقة مفتوحة في التواصل الداخلي`, 'ic-dashboard']);
     const over = ic.lines.filter(l => { const u = ic.byL[l.id]; return u && u.spent + u.committed > num(l.amount) && num(l.amount) > 0; });
     if (over.length) alerts.push(['bad', `${over.length} بنود تجاوزت المعتمد: ${over.slice(0, 3).map(l => l.name).join('، ')}`, 'ic-dashboard']);
-    if (prPend) alerts.push(['warn', `${prPend} طلبات شراء تواصل بانتظار الاعتماد`, 'ic-spend']);
+    if (prPend) alerts.push(['warn', `${prPend} طلبات شراء تواصل بانتظار الاعتماد`, 'follow-up']);
     const noQ = prs.filter(p => !['draft', 'rejected', 'cancelled'].includes(p.status) && prCost(p) > num(st.lvl2) && (p.quotes || []).length < num(st.minQuotes));
     if (noQ.length) alerts.push(['warn', `${noQ.length} طلبات شراء فوق ${fmt(st.lvl2)} ريال بعروض أسعار أقل من ${st.minQuotes}`, 'ic-spend']);
     const bdWeek = annivs(yOf(t)).filter(a => a.kind === 'birthday' && a.date >= t && daysBetween(t, a.date) <= 7);
     if (bdWeek.length) alerts.push(['info', `${bdWeek.length} أعياد ميلاد خلال 7 أيام: ${bdWeek.map(a => firstName(a.emp.name)).join('، ')}`, 'ic-employees~ent']);
     const X = DASH(), offPR = new Set(X ? X.D.prs.map(p => p.eventId).filter(Boolean) : []);
     const noReq = D.ic_events.filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 && !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id));
-    if (noReq.length) alerts.push(['warn', `${noReq.length} فعالية خلال أسبوعين بدون طلب شراء: ${noReq.slice(0, 3).map(e => e.name).join('، ')}`, 'ic-events']);
+    if (noReq.length) alerts.push(['warn', `${noReq.length} فعالية خلال أسبوعين بدون طلب شراء: ${noReq.slice(0, 3).map(e => e.name).join('، ')}`, 'follow-up']);
     alerts.unshift(...govHomeAlerts());
     if (X && X.ready()) alerts.unshift(...X.alerts());
     if (window.BEN && !ACC.isHidden('ben')) try { alerts.unshift(...window.BEN.alerts()); } catch (e) {}   // مزايا الموظفين

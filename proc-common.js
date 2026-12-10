@@ -68,6 +68,171 @@
     });
   }
 
+  /*
+   * مدد المراحل بأيام العمل السعودية فقط: الجمعة والسبت خارج الحساب،
+   * ولا يوجد تقويم إجازات رسمية في المنصة فلا يُستبعد أي يوم آخر.
+   * تعريف العمر: يوم بدء المرحلة نفسه لا يُحسب؛ العمر هو عدد أيام العمل
+   * بعد تاريخ البدء حتى اليوم الحالي شاملًا. مثال: بدء الخميس = 0،
+   * الأحد التالي 1، الاثنين 2، الثلاثاء 3، الأربعاء 4.
+   * الهدف 3 يعني أن المرحلة في حدّها عند عمر 3، وتصبح متأخرة عند عمر 4.
+   * تاريخ الاستلام المطلوب استثناء بموعد محدد: لا تأخير في يومه، وبعده
+   * يُحسب التأخير بأيام العمل التالية له (موعد الجمعة يصبح متأخرًا الأحد).
+   * التواريخ النصية YYYY-MM-DD تؤخذ كما هي، والطوابع الزمنية تُحوّل
+   * إلى تاريخ الرياض حتى لا يتغير اليوم بسبب توقيت جهاز المستخدم.
+   */
+  const STAGE_TARGETS = Object.freeze({ approval: 3, order: 3, signature: 2, invoice: 7 });
+  const TRACK_FROM = '2026-12-08'; // بدء تتبع التوقيع والفوترة والسداد في النظام
+  const DAY_MS = 864e5;
+  const pad2 = n => String(n).padStart(2, '0');
+
+  function dateKey(value) {
+    if (value == null || value === '') return '';
+    if (typeof value === 'string') {
+      const s = value.trim();
+      const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(s);
+      if (m) {
+        const y = +m[1], mo = +m[2], d = +m[3];
+        const dt = new Date(Date.UTC(y, mo - 1, d));
+        return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? s.slice(0, 10) : '';
+      }
+    }
+    const t = value instanceof Date ? value.getTime() : (typeof value === 'number' ? value : Date.parse(value));
+    if (!isFinite(t) || !t) return '';
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(t));
+      const get = type => (parts.find(p => p.type === type) || {}).value || '';
+      const key = get('year') + '-' + get('month') + '-' + get('day');
+      return /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : '';
+    } catch (e) {
+      const d = new Date(t);
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    }
+  }
+  const keyTime = key => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN; };
+  const addDays = (key, n) => { const t = keyTime(key); if (!isFinite(t)) return ''; const d = new Date(t + n * DAY_MS); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); };
+  const isBusinessDay = value => { const t = keyTime(dateKey(value)); if (!isFinite(t)) return false; const d = new Date(t).getUTCDay(); return d !== 5 && d !== 6; };
+  function businessDaysBetween(start, end) {
+    const a = dateKey(start), b = dateKey(end == null ? Date.now() : end);
+    if (!a || !b) return null;
+    if (b <= a) return 0;
+    let n = 0;
+    for (let k = addDays(a, 1); k && k <= b; k = addDays(k, 1)) if (isBusinessDay(k)) n++;
+    return n;
+  }
+  function businessDaysUntil(due, from) {
+    const a = dateKey(from == null ? Date.now() : from), b = dateKey(due);
+    if (!a || !b) return null;
+    if (b <= a) return 0;
+    return businessDaysBetween(a, b);
+  }
+  const firstDate = (...vals) => { for (const v of vals) { const k = dateKey(v); if (k) return k; } return ''; };
+  const logDate = (record, re) => { const l = ((record && record.log) || []).find(x => re.test(String((x && x.a) || ''))); return l ? dateKey(l.t) : ''; };
+  const validAge = v => Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : null;
+
+  function stageResult(key, label, started, target, now, extra) {
+    const age = started ? businessDaysBetween(started, now == null ? Date.now() : now) : null;
+    const late = target != null && age != null && age > target;
+    const near = target != null && age != null && !late && age >= Math.max(0, target - 1);
+    return Object.assign({ key, label, started: started || '', age, target: target == null ? null : target, late, near, priority: late ? 'urgent' : near ? 'warn' : 'normal' }, extra || {});
+  }
+
+  /*
+   * الإيقاف يجمّد عمر المرحلة. عند الإيقاف يُحفظ holdAgeDays وholdStage،
+   * وبعد الاستئناف يكمل العد من العمر المحفوظ لا من الصفر.
+   * الإيقافات القديمة بلا holdAgeDays تُحسب من بداية المرحلة حتى holdAt،
+   * ثم يكمل العد بعد resumedAt؛ مدة الإيقاف نفسها لا تدخل في العمر.
+   */
+  function prStage(pr, now) {
+    if (!pr || !['new', 'approved'].includes(pr.status)) return null;
+    const key = pr.status === 'new' ? 'approval' : 'order';
+    const label = key === 'approval' ? 'بانتظار الاعتماد' : 'معتمد وبانتظار أمر شراء';
+    const baseStart = key === 'approval'
+      ? firstDate(pr.createdAt, pr.date)
+      : firstDate(pr.decidedAt, logDate(pr, /اعتمد الطلب/));
+    const sameHold = !pr.holdStage || pr.holdStage === key;
+    const saved = sameHold ? validAge(pr.holdAgeDays) : null;
+    let started = baseStart, baseAge = 0, age = null;
+    if (pr.onHold) {
+      age = saved != null ? saved : (baseStart && pr.holdAt ? businessDaysBetween(baseStart, pr.holdAt) : null);
+      started = baseStart;
+    } else if (saved != null && pr.resumedAt) {
+      baseAge = saved;
+      started = dateKey(pr.resumedAt);
+      age = started ? baseAge + businessDaysBetween(started, now == null ? Date.now() : now) : null;
+    } else if (pr.resumedAt && pr.holdAt && baseStart) {
+      baseAge = businessDaysBetween(baseStart, pr.holdAt) || 0;
+      started = dateKey(pr.resumedAt);
+      age = started ? baseAge + businessDaysBetween(started, now == null ? Date.now() : now) : null;
+    } else if (baseStart) {
+      age = businessDaysBetween(baseStart, now == null ? Date.now() : now);
+    }
+    const target = STAGE_TARGETS[key];
+    const late = !pr.onHold && age != null && age > target;
+    const near = !pr.onHold && age != null && !late && age >= Math.max(0, target - 1);
+    return {
+      key, label, started: started || '', baseStarted: baseStart || '', baseAge, age, target,
+      late, near, onHold: !!pr.onHold,
+      holdUntil: dateKey(pr.holdUntil),
+      priority: pr.onHold ? 'info' : late ? 'urgent' : near ? 'warn' : 'normal'
+    };
+  }
+
+  const poSigned = po => !!(po && (po.signedAt || (po.sigs && po.sigs[1] && po.sigs[1].img)));
+  const poFresh = po => { const k = firstDate(po && po.createdAt, po && po.date); return !!k && k >= TRACK_FROM; };
+  const invoiceList = po => Array.isArray(po && po.inv) ? po.inv.filter(Boolean) : [];
+  const invoiceTotal = po => invoiceList(po).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+  const paidTotal = po => invoiceList(po).filter(x => x.paid).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+
+  /* كل مراحل أمر الشراء القابلة للمتابعة؛ قد يجتمع التوقيع والاستلام معًا حتى لا يخفي أحدهما الآخر. */
+  function poStages(po, now) {
+    if (!po || po.status === 'cancelled') return [];
+    const at = now == null ? Date.now() : now;
+    const out = [];
+    const issued = firstDate(po.createdAt, po.date);
+    const fresh = poFresh(po);
+    if (!poSigned(po) && fresh) out.push(stageResult('signature', 'بانتظار توقيع المعتمد', issued, STAGE_TARGETS.signature, at));
+    if (po.status === 'issued' && !po.receipt) {
+      const due = dateKey(po.delivery);
+      const overdue = due ? businessDaysBetween(due, at) : null;
+      const until = due ? businessDaysUntil(due, at) : null;
+      const late = !!due && dateKey(at) > due && overdue > 0;
+      const near = !!due && !late && until != null && until <= 2;
+      out.push({ key: 'receipt', label: 'بانتظار الاستلام', started: issued, age: issued ? businessDaysBetween(issued, at) : null,
+        target: null, due, overdue, until, late, near, priority: late ? 'urgent' : near ? 'warn' : 'normal' });
+    }
+    const inv = invoiceList(po);
+    if (['received', 'closed'].includes(po.status) && !inv.length && fresh) {
+      const received = po.receipt ? firstDate(po.receipt.at, po.receipt.date) : logDate(po, /الاستلام/);
+      out.push(stageResult('invoice', 'مستلم وبانتظار فاتورة', received, STAGE_TARGETS.invoice, at));
+    }
+    if (inv.length) {
+      const total = Number(po.total) || invoiceTotal(po);
+      const paid = paidTotal(po);
+      if (paid < total - 0.5) {
+        const started = inv.map(x => firstDate(x.date, x.at)).filter(Boolean).sort()[0] || '';
+        const st = stageResult('payment', 'مفوتر وبانتظار سداد', started, null, at, { amountDue: Math.max(0, total - paid), infoOnly: true });
+        st.late = false; st.near = false; st.priority = 'info';
+        out.push(st);
+      }
+    }
+    return out;
+  }
+  const poStage = (po, now) => poStages(po, now)[0] || null;
+
+  function stageText(stage) {
+    if (!stage) return '';
+    if (stage.onHold) return stage.label + ' · موقوف' + (stage.age == null ? '' : ' · العمر ' + stage.age + ' يوم عمل') + (stage.holdUntil ? ' · متابعة ' + stage.holdUntil : '');
+    if (stage.key === 'receipt') {
+      if (!stage.due) return stage.label + ' · بدون تاريخ تسليم مطلوب';
+      if (stage.late) return stage.label + ' · متأخر ' + stage.overdue + ' يوم عمل عن ' + stage.due;
+      if (stage.until === 0) return stage.label + ' · التسليم اليوم ' + stage.due;
+      return stage.label + ' · التسليم ' + stage.due + ' (بعد ' + stage.until + ' يوم عمل)';
+    }
+    if (stage.age == null) return stage.label + ' · تاريخ بداية المرحلة غير مسجل';
+    const target = stage.target == null ? '' : ' من هدف ' + stage.target;
+    return stage.label + ' · ' + stage.age + ' يوم عمل' + target + (stage.late ? ' · متأخر' : stage.near ? ' · قريب من الهدف' : '');
+  }
+
   const api = Object.freeze({
     PR_ST,
     PO_ST,
@@ -76,7 +241,19 @@
     poLink: id => link('po', id),
     formatNumber,
     counterId,
-    createNumbered
+    createNumbered,
+    STAGE_TARGETS,
+    TRACK_FROM,
+    dateKey,
+    isBusinessDay,
+    businessDaysBetween,
+    businessDaysUntil,
+    prStage,
+    poStages,
+    poStage,
+    poSigned,
+    poFresh,
+    stageText
   });
 
   global.PROC = api;
