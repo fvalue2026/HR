@@ -511,7 +511,7 @@ body.capturing{padding:0!important}
 .lg-forgot{background:none;border:0;padding:8px 0 0;color:#442182;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .lg-ok,.lg-bad{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6}.lg-ok{background:#E8F5EE;color:#18794E}.lg-bad{background:#FDECEA;color:#B42318}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=5">
+<link rel="stylesheet" href="vc-theme.css?v=6">
 <script defer src="vc-splash.js?v=1" data-mode="auto"></script>
 </head>
 <body>
@@ -521,7 +521,7 @@ body.capturing{padding:0!important}
   </div>
   <nav id="nav"></nav>
   <nav id="xnav" class="xnav" hidden></nav>
-  <div class="hwho"><a class="who" id="dashL" href="dashboard.html" style="text-decoration:none">مدار قيمة</a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
+  <div class="hwho"><a class="who home-link" id="dashL" href="dashboard.html" hidden aria-label="الرجوع إلى الصفحة الرئيسية في مدار قيمة" title="مدار قيمة"><svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a><button class="who" id="who" type="button">جارٍ التحميل…</button></div>
 </header>
 <main id="main"><div class="empty">جارٍ تحميل البيانات…</div></main>
 <div id="layer"></div>
@@ -660,7 +660,7 @@ function render(){
   tabs.push(['requests', S.admin ? 'طلبات الشراء' : 'طلباتي']);
   if (S.admin) tabs.push(['orders','أوامر الشراء']);
   document.body.classList.toggle('adm', S.admin);
-  const xn=$('#xnav'); xn.hidden=!S.admin; $('#dashL').hidden=S.admin;
+  const xn=$('#xnav'); xn.hidden=!S.admin; $('#dashL').hidden=!S.admin;   // زر الرئيسية للفريق فقط، ولا يظهر للموظف
   if (S.admin) xn.innerHTML = '<div class="xg">مدار قيمة</div>'+XLINKS.map(([h,l,i])=>`<a href="dashboard.html#${h}">${NI(i)}<span>${l}</span></a>`).join('');
   $('#nav').innerHTML = tabs.map(([k,l])=>`<button class="${S.view===k?'on':''}" data-go="${k}">${NI(NAVI[k])}<span>${l}</span>${k==='requests'&&S.admin&&newCount?`<span class="badge">${newCount}</span>`:''}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.go));

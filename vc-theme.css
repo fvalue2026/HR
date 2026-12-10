@@ -280,6 +280,25 @@ body.vc-ro > #main::before{content:"عرض فقط: التعديل في المش�
   .sheet.pr .header-meta{justify-self:start}
 }
 
+/* ---------- زر الرئيسية في مكتب المشتريات ---------- */
+#dashL[hidden]{display:none!important}
+#dashL.home-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;background:var(--vc-brand)!important;border-color:var(--vc-brand)!important;color:#fff!important;min-height:40px}
+#dashL.home-link:hover{background:var(--vc-brand-700)!important;border-color:var(--vc-brand-700)!important;color:#fff!important}
+#dashL.home-link .ni{width:18px;height:18px;color:#fff;flex:none}
+@media screen and (max-width:720px){
+  /* التبويبات كاملة بلا قص: ثلاث خانات للفريق وخانتان للموظف */
+  #nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px!important;overflow:visible!important;padding:0 8px 8px!important}
+  body.adm #nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #nav button{justify-content:center;min-width:0;padding:9px 4px!important;gap:6px!important;font-size:13px!important;white-space:nowrap}
+  #nav button .ni{width:18px;height:18px}
+  #nav button .badge{padding:0 6px;min-width:18px}
+  /* الرئيسية والخروج في صف واضح تحت التبويبات، دون الاعتماد على روابط الأقسام المخفية */
+  .hwho{flex-basis:100%;padding:0 8px 10px!important}
+  body.adm .hwho{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  body.adm .hwho .who{min-height:42px;padding:8px 10px!important;white-space:nowrap}
+  body:not(.adm) .hwho{display:flex;justify-content:flex-end}
+}
+
 /* ---------- شاشة شعار قيمة عند الفتح ---------- */
 .vc-splash{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:var(--vc-bg);opacity:0;transition:opacity .25s ease}
 .vc-splash.on{opacity:1}
