@@ -11,7 +11,7 @@ button,input,select,textarea{font-family:inherit;color:inherit;font-size:16px}
 .hd{max-width:880px;margin:0 auto;background:#fff;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;padding:22px 26px 18px;position:relative}
 .hd::after{content:"";position:absolute;inset-inline:26px;bottom:0;border-bottom:1px solid var(--line)}
 .hd-in{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
-.hd-logo{display:flex;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff}.hd-logo img{height:40px;max-width:150px;object-fit:contain;display:block}
+.hd-logo{display:flex;border:0;border-radius:0;padding:0;background:transparent;box-shadow:none;min-width:0}.hd-logo img{width:270px;max-width:100%;height:auto;object-fit:contain;display:block;background:transparent;border:0;box-shadow:none}
 .hd h1{margin:0;font-size:21px;font-weight:700;color:var(--brand);line-height:1.35}.hd p{margin:2px 0 0;color:var(--muted);font-size:13px}
 /* جسم الورقة */
 .wrap{max-width:880px;margin:0 auto;background:#fff;border:1px solid var(--line);border-top:0;border-radius:0 0 16px 16px;padding:18px 26px 22px;box-shadow:0 14px 34px -14px rgba(40,20,90,.2);counter-reset:sec}
@@ -63,6 +63,6 @@ button,input,select,textarea{font-family:inherit;color:inherit;font-size:16px}
 .err{color:var(--danger);font-size:14px;min-height:1em;margin:4px 0 10px}
 [hidden]{display:none!important}
 @media(max-width:640px){body{padding:0 0 20px}.hd,.wrap{border-radius:0;border-inline:0}.hd{padding:16px}.hd::after{inset-inline:16px}.wrap{padding:14px 12px 18px;box-shadow:none}
-  .hd-in{grid-template-columns:1fr;gap:10px}.hd-logo{justify-self:start}.hd-logo img{height:32px}.hd h1{font-size:18px}.grid{grid-template-columns:1fr}.card-b{padding:14px 12px}.foot{padding:0 12px}}
-@media print{body{background:#fff;padding:0}.hd,.wrap{border:0;box-shadow:none;max-width:none}.card{break-inside:avoid}.noprint{display:none!important}.foot::after{content:"Value Capital · Internal Use Only"}}
+  .hd-in{grid-template-columns:1fr;gap:10px}.hd-logo{justify-self:start;max-width:100%}.hd-logo img{width:min(240px,100%);height:auto}.hd h1{font-size:18px}.grid{grid-template-columns:1fr}.card-b{padding:14px 12px}.foot{padding:0 12px}}
+@media print{body{background:#fff;padding:0}.hd-logo img{width:210px;max-width:100%;height:auto}.hd,.wrap{border:0;box-shadow:none;max-width:none}.card{break-inside:avoid}.noprint{display:none!important}.foot::after{content:"Value Capital · Internal Use Only"}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
