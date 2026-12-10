@@ -3,7 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>لوحة القسم — قيمة المالية</title>
+<title>مركز الموارد البشرية — قيمة المالية</title>
+<meta name="description" content="منصة الموارد البشرية في قيمة المالية: المشتريات والعهدة والتواصل الداخلي في مكان واحد.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="قيمة المالية">
+<meta property="og:title" content="مركز الموارد البشرية — قيمة المالية">
+<meta property="og:description" content="منصة الموارد البشرية في قيمة المالية: المشتريات والعهدة والتواصل الداخلي في مكان واحد.">
+<meta property="og:url" content="https://fvalue2026.github.io/HR/dashboard.html">
+<meta property="og:image" content="https://fvalue2026.github.io/HR/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:locale" content="ar_SA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#442182">
 <link rel="icon" href="logo.png">
 <script>try{var t=localStorage.getItem('vc-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -160,7 +171,7 @@ async function resetPw(auth, inp, show){
   catch(err){ show(err && err.code==='auth/user-not-found' ? 'ما فيه حساب بهذا الإيميل بعد. اطلبي من مالك النظام يضيفه في Firebase.' : 'تعذّر الإرسال ('+(err&&err.code||'خطأ')+'). جرّبي بعد شوي.'); }
 }
 function renderLogin(msg, okMsg){
-  $('#app').innerHTML = `<form class="login" id="lg"><img src="logo.png" alt="قيمة المالية"><h2 style="margin:0">لوحة القسم</h2>
+  $('#app').innerHTML = `<form class="login" id="lg"><img src="logo.png" alt="قيمة المالية"><h2 style="margin:0">مركز الموارد البشرية</h2>
   <p class="note" style="margin:0">العهدة والمشتريات والميزانية في مكان واحد</p>
   <input type="email" id="lg-e" placeholder="البريد الإلكتروني" required autocomplete="username">
   <input type="password" id="lg-p" placeholder="كلمة المرور" required autocomplete="current-password">
