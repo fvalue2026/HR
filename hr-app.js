@@ -98,8 +98,12 @@ const S = {
   loaded: new Set(), ready: false, slow: false, readonly: false, unsub: [],
   year: Number(lsGet('vc-hr-year', '')) || Number(today().slice(0, 4)),
   route: 'home', open: JSON.parse(lsGet('vc-hr-nav2', '{"ic":true,"proc":true,"fin":true,"sys":false}')),
-  f: {}, ver: 0, calMonth: null, upTab: 'up', homeTab: 'chart'
+  f: {}, ver: 0, calMonth: null, upTab: 'up', homeTab: 'chart',
+  tabs: (() => { try { return JSON.parse(lsGet('vc-hr-tabs', '{}')) || {}; } catch (e) { return {}; } })()
 };
+/* تبويبات الصفحات المدموجة: يُحفظ آخر تبويب اختارته المستخدمة */
+const tabOf = (page, d) => S.tabs[page] || d;
+const setTab = (page, t) => { S.tabs[page] = t; lsSet('vc-hr-tabs', JSON.stringify(S.tabs)); };
 const F = (page, k, d = '') => (S.f[page] && S.f[page][k] != null ? S.f[page][k] : d);
 const setF = (page, k, v) => { (S.f[page] ||= {})[k] = v; };
 const set = () => ({ ...DEF_SETTINGS, ...S.settings });
@@ -442,8 +446,7 @@ const NAV = [
   { g: 'ic', l: 'التواصل الداخلي', items: [
     { k: 'ic-dashboard', l: 'لوحة القيادة', i: 'chart', d: 'الميزانية والاستهلاك' },
     { k: 'ic-spend', l: 'طلبات الصرف والفواتير', i: 'wallet', d: 'المصروف حسب البند' },
-    { k: 'ic-events', l: 'الفعاليات', i: 'gift', d: 'المناسبات والتكاليف' },
-    { k: 'ic-calendar', l: 'التقويم السنوي', i: 'cal', d: 'مناسبات · ميلاد · خدمة' },
+    { k: 'ic-events', l: 'الفعاليات والتقويم', i: 'cal', d: 'القائمة والتقويم السنوي' },
     { k: 'ic-employees', l: 'الموظفون', i: 'users', d: 'الميلاد والانضمام' },
     { k: 'ic-entitlements', l: 'الاستحقاقات', i: 'coin', d: 'ميلاد · سنة · 5 · 10' },
     { k: 'ic-plan', l: 'تخطيط الميزانية', i: 'list', d: 'البنود مقابل المستحقين' },
@@ -472,11 +475,13 @@ const PAGES = {};
 const allNav = NAV.flatMap(n => n.items ? n.items.filter(i => i.k).map(i => ({ ...i, g: n.g, gl: n.l })) : [n]);
 /* روابط قديمة لصفحات انحذفت أو اندمجت: تتحوّل للصفحة الجديدة بدل صفحة فاضية. [الصفحة, دالة تضبط التبويب] */
 const ALIAS = {
+  'ic-calendar': ['ic-events', () => setTab('ic-events', 'cal')],
   'ic-messages': ['ic-employees'], 'ic-reports': ['ic-dashboard'], 'pr-requests': ['ic-spend'], 'pr-vendors': ['ic-spend']
 };
-const routeOf = h => { let r = String(h || '').replace('#', ''); const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] ? r : 'home'; };
+/* رابط بتبويب محدد: #الصفحة~التبويب (مثل #ic-events~cal) */
+const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] ? r : 'home'; };
 /* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
-const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r]) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
+const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r] || r.includes('~')) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
 const NOYEAR = new Set(['cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import', 'ic-employees']);
 
 function shell() {
@@ -561,6 +566,7 @@ const sel = (page, k, options, all = 'الكل', id) => `<select class="inp" dat
 const search = (page, ph = 'بحث…') => `<input class="inp" type="search" data-f="q" id="f_${page}_q" placeholder="${esc(ph)}" value="${esc(F(page, 'q'))}">`;
 const match = (q, ...vals) => !q || vals.some(v => String(v ?? '').includes(q));
 const head = (t, p, actions = '') => `<div class="page-head"><div><h2>${esc(t)}</h2>${p ? `<p>${p}</p>` : ''}</div><div class="actions">${actions}</div></div>`;
+const pageTabs = (page, tabs, cur) => `<div class="seg" role="tablist" aria-label="عرض الصفحة" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button role="tab" type="button" aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}" data-act="pgTab" data-id="${k}">${esc(l)}</button>`).join('')}</div>`;
 const addBtn = (sec, act, label) => can(sec) ? `<button class="btn pri" data-act="${act}">${ico('plus')}${esc(label)}</button>` : '';
 function onAct(root, map) {
   root._act = map;
@@ -645,7 +651,7 @@ PAGES.home = {
         <section class="card"><div class="card-h"><h3><span class="ico">${ico('cal')}</span><span>المناسبات القادمة<small>${upcoming(200).filter(i => yOf(i.date) === yOf(t)).length} حتى نهاية السنة</small></span></h3></div>
           ${feat ? featureCard(feat) : '<div class="empty">لا توجد مناسبات قادمة</div>'}
           ${up.length > 1 ? `<div style="padding:4px 18px 0" class="hint">التالي</div>${upList(up.slice(1))}` : ''}
-          <div style="text-align:center;padding:10px;border-top:1px solid var(--line)"><a href="#ic-calendar" style="text-decoration:none;font-weight:600">عرض الكل ‹</a></div></section>
+          <div style="text-align:center;padding:10px;border-top:1px solid var(--line)"><a href="#ic-events~cal" style="text-decoration:none;font-weight:600">عرض الكل ‹</a></div></section>
         <section class="card"><div class="card-h"><h3>إنفاق التواصل الداخلي</h3>
           <div class="seg"><button class="${S.homeTab === 'chart' ? 'on' : ''}" data-act="tab" data-id="chart">الرسم البياني</button><button class="${S.homeTab === 'detail' ? 'on' : ''}" data-act="tab" data-id="detail">التفصيل</button></div></div>
           <div class="pad">${S.homeTab === 'chart' ? `<div class="hint">الإنفاق الشهري — ${yOf(t) === y ? MONTHS[mi] : MONTHS[11]}</div><div class="bigv">${fmt(cur)} <small style="font-size:15px;color:var(--muted)">ريال</small></div>
@@ -895,24 +901,20 @@ PAGES['ic-spend'] = {
   mount(root) { bindFilters(root, 'ic-spend'); onAct(root, { new: () => icReqForm({}), open: id => id.startsWith('pr:') ? prDetail(id.slice(3)) : icReqForm(D.ic_requests.find(r => r.id === id)) }); }
 };
 
-PAGES['ic-events'] = {
-  html() {
+/* الفعاليات والتقويم: تبويبان «القائمة» و«التقويم» */
+function evListHtml() {
     const y = S.year, pg = 'ic-events', q = F(pg, 'q'), st = F(pg, 'st'), ty = F(pg, 'ty');
     const rows = D.ic_events.filter(e => yOf(e.date) === y && (!st || e.status === st) && (!ty || (e.type || e.dept) === ty) && match(q, e.name, e.idea, e.nameEn)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const types = [...new Set(D.ic_events.map(e => e.type || e.dept).filter(Boolean))];
     const costs = rows.map(e => eventCost(e.id).reduce((a, x) => a + x.amount, 0) || num(e.costSpent));
-    return head(`الفعاليات ${y}`, `${rows.length} فعالية · ${rows.filter(e => e.status === 'done').length} منفذة · التكلفة الفعلية ${fmt(costs.reduce((a, b) => a + b, 0))} ريال`, addBtn('ic', 'new', 'فعالية')) +
-      `<div class="filters">${search(pg, 'بحث بالاسم أو الفكرة')}${sel(pg, 'st', Object.entries(EV_ST), 'كل الحالات')}${sel(pg, 'ty', types.map(t => [t, t]), 'كل الأنواع')}</div>
+    return `<p class="hint" style="margin:0 0 10px">${rows.length} فعالية · ${rows.filter(e => e.status === 'done').length} منفذة · التكلفة الفعلية ${fmt(costs.reduce((a, b) => a + b, 0))} ريال</p>
+      <div class="filters">${search(pg, 'بحث بالاسم أو الفكرة')}${sel(pg, 'st', Object.entries(EV_ST), 'كل الحالات')}${sel(pg, 'ty', types.map(t => [t, t]), 'كل الأنواع')}</div>
       <section class="card">${table([{ h: 'التاريخ', v: e => `${esc(e.date)}<div class="hint">${esc(e.hijri || '')}</div>`, nw: 1 }, { h: 'الفعالية', v: e => `<b>${esc(e.name)}</b><div class="hint">${esc(e.idea || '')}</div>` },
         { h: 'النوع', v: e => `<span class="chip ${evKind(e)}">${esc(e.type || e.dept || '—')}</span>` }, { h: 'الأولوية', v: e => esc(e.priority || '—') }, { h: 'الحالة', v: e => stChip(EV_ST, e.status, ['done']) },
         { h: 'التقديري', n: 1, v: e => fmt(e.estCost || e.planBudget) }, { h: 'الفعلي', n: 1, v: e => { const c = eventCost(e.id); const s = c.reduce((a, x) => a + x.amount, 0); return s ? `<b>${fmt(s)}</b><div class="hint">${c.length} طلب</div>` : e.costSpent ? `${fmt(e.costSpent)}<div class="hint">مسجّل</div>` : '—'; } }],
         rows, { empty: 'لا توجد فعاليات لهذه السنة', click: e => e.id })}</section>`;
-  },
-  mount(root) { bindFilters(root, 'ic-events'); onAct(root, { new: () => evForm({}), open: id => evDetail(id) }); }
-};
-
-PAGES['ic-calendar'] = {
-  html() {
+}
+function evCalHtml() {
     const y = S.year, t = today();
     if (!S.calMonth || yOf(S.calMonth) !== y) S.calMonth = yOf(t) === y ? t.slice(0, 7) : `${y}-01`;
     const [cy, cm] = S.calMonth.split('-').map(Number);
@@ -926,7 +928,7 @@ PAGES['ic-calendar'] = {
     const nat = items.filter(i => i.kind === 'nat').length, occ = items.filter(i => i.kind === 'occ').length, co = items.filter(i => i.kind === 'co').length;
     const nextI = upcoming(1)[0];
     const list = S.upTab === 'up' ? upcoming(14) : upcoming(14, true);
-    return head('تقويم المناسبات', 'لا تفوّتي أي مناسبة — خطّطي للأعياد الوطنية واحتفالات الشركة ومناسبات الموظفين.', addBtn('ic', 'new', 'إضافة مناسبة للشركة')) +
+    return '<p class="hint" style="margin:0 0 10px">لا تفوّتي أي مناسبة: خطّطي للأعياد الوطنية واحتفالات الشركة ومناسبات الموظفين.</p>' +
       `<div class="grid g6" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">
         <div class="card pad"><div class="hint">المناسبات الوطنية والدينية</div><div class="bigv">${nat}</div></div>
         <div class="card pad"><div class="hint">مناسبات وأيام عالمية</div><div class="bigv">${occ}</div></div>
@@ -943,12 +945,21 @@ PAGES['ic-calendar'] = {
               ${its.slice(0, 3).map(i => `<button class="ev ${i.kind}" data-act="openI" data-id="${esc(i.src === 'event' ? i.ref.id : 'emp:' + i.ref.emp.id)}" title="${esc(i.title)}">${esc(i.title)}</button>`).join('')}${its.length > 3 ? `<span class="ev more">+${its.length - 3}</span>` : ''}</div>`; }).join('')}</div></section>
         <section class="card"><div class="tabs"><button class="${S.upTab === 'up' ? 'on' : ''}" data-act="upT" data-id="up">المناسبات القادمة</button><button class="${S.upTab === 'past' ? 'on' : ''}" data-act="upT" data-id="past">المناسبات السابقة</button></div>
           ${list.length && S.upTab === 'up' ? featureCard(list[0]) + upList(list.slice(1)) : upList(list)}</section></div>`;
+}
+PAGES['ic-events'] = {
+  html() {
+    const tab = tabOf('ic-events', 'list') === 'cal' ? 'cal' : 'list';
+    return head(`الفعاليات والتقويم ${S.year}`, 'المناسبات وتكاليفها، والتقويم السنوي.', addBtn('ic', 'newCo', 'إضافة مناسبة للشركة') + addBtn('ic', 'newEv', 'فعالية')) +
+      pageTabs('ic-events', [['list', 'القائمة'], ['cal', 'التقويم']], tab) + (tab === 'cal' ? evCalHtml() : evListHtml());
   },
   mount(root) {
+    bindFilters(root, 'ic-events');
     const mv = n => { const [a, b] = S.calMonth.split('-').map(Number); const d = new Date(a, b - 1 + n, 1); if (d.getFullYear() !== S.year) { S.year = d.getFullYear(); lsSet('vc-hr-year', S.year); } S.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; render(); };
     onAct(root, {
+      pgTab: id => { setTab('ic-events', id); render(); },
+      newEv: () => evForm({}), newCo: () => evForm({ type: 'مناسبة مؤسسية' }), open: id => evDetail(id),
       prev: () => mv(-1), next: () => mv(1),
-      new: () => evForm({ type: 'مناسبة مؤسسية' }), addOn: id => evForm({ date: id, type: 'مناسبة مؤسسية' }), upT: id => { S.upTab = id; render(); },
+      addOn: id => evForm({ date: id, type: 'مناسبة مؤسسية' }), upT: id => { S.upTab = id; render(); },
       openI: id => id.startsWith('emp:') ? empForm(D.ic_employees.find(e => e.id === id.slice(4))) : evDetail(id),
       tEmp: (_, b) => { setF('cal', 'emp', b.checked ? '1' : '0'); render(); },
       qaIC: id => icReqForm({ eventId: id }), qaEv: id => evDetail(id)
