@@ -511,7 +511,7 @@ body.capturing{padding:0!important}
 .lg-forgot{background:none;border:0;padding:8px 0 0;color:#442182;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .lg-ok,.lg-bad{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6}.lg-ok{background:#E8F5EE;color:#18794E}.lg-bad{background:#FDECEA;color:#B42318}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=8">
+<link rel="stylesheet" href="vc-theme.css?v=10">
 <script defer src="vc-splash.js?v=1" data-mode="auto"></script>
 </head>
 <body>
@@ -547,6 +547,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const money = n => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const today = () => new Date().toISOString().slice(0,10);
 const fmtDate = d => d ? String(d).slice(0,10) : '—';
+const fmtDateDMY = d => { const m=String(d||'').slice(0,10).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'; };
 const fmtDT = t => { try { return new Date(t).toLocaleString('ar-SA-u-nu-latn',{dateStyle:'medium',timeStyle:'short'}); } catch(e){ return ''; } };
 const pad = x => String(x).padStart(2,'0');
 const stBadge = (map,k) => `<span class="st ${esc(k)}">${esc(map[k]||k)}</span>`;
@@ -782,7 +783,7 @@ function vNew(){
      <div class="section-body"><div class="g3">
       <div class="field" id="f-name"><label>الاسم الكامل <span class="rq">*</span></label><input data-k="name" type="text" placeholder="اسمك" value="${esc(d.name)}"></div>
       <div class="field" id="f-dept"><label>القسم / الإدارة <span class="rq">*</span></label><input data-k="dept" type="text" placeholder="مثال: المالية" value="${esc(d.dept)}"></div>
-      <div class="field"><label>تاريخ الطلب</label><input data-k="date" type="date" value="${esc(d.date)}"></div></div>
+      <div class="field"><label>تاريخ الطلب</label><input data-k="date" type="date" value="${esc(d.date)}"><span class="date-hint">التاريخ المختار: <b data-date-hint>${fmtDateDMY(d.date)}</b> (يوم/شهر/سنة)</span></div></div>
       <div class="remember-row"><input type="checkbox" id="rememberMe" data-k="remember" ${d.remember?'checked':''}><label for="rememberMe">تذكّر بياناتي على هذا الجهاز لتعبئتها تلقائيًا في المرة القادمة</label></div></div></div>
     <div class="section"><div class="section-head"><div class="step-num">2</div><h2>ما الذي تحتاجه؟</h2></div>
      <div class="section-body"><div class="field" id="f-purpose"><label>الغرض من الطلب <span class="rq">*</span></label><textarea data-k="purpose" placeholder="مثال: شراء أدوات مكتبية لقسم المالية">${esc(d.purpose)}</textarea></div>
@@ -807,7 +808,7 @@ function bind(){
   const box = $('#pr-sheet'); if (!box) return;
   const d = S.draft;
   box.addEventListener('input', e=>{
-    const k = e.target.dataset.k; if (k) { d[k] = e.target.type==='checkbox' ? e.target.checked : e.target.value; return; }
+    const k = e.target.dataset.k; if (k) { d[k] = e.target.type==='checkbox' ? e.target.checked : e.target.value; if(k==='date'){ const h=box.querySelector('[data-date-hint]'); if(h) h.textContent=fmtDateDMY(d.date); } return; }
     const tr = e.target.closest('tr[data-i]'); if (tr && e.target.dataset.f) d.items[+tr.dataset.i][e.target.dataset.f] = e.target.value;
   });
   box.addEventListener('change', e=>{ const k=e.target.dataset.k; if(k==='remember') d.remember=e.target.checked; const tr=e.target.closest('tr[data-i]'); if(tr&&e.target.dataset.f) d.items[+tr.dataset.i][e.target.dataset.f]=e.target.value; });

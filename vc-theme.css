@@ -329,3 +329,53 @@ body.vc-ready #app,body.vc-ready main{animation:vcPageRise .3s ease both}
   .vc-splash-ring,.vc-splash-v,body.vc-ready #app,body.vc-ready main{animation:none!important}
 }
 @media print{.vc-splash,.pr-sendbar{display:none!important}.sheet-header,.sheet.pr .sheet-header{grid-template-columns:200px minmax(0,1fr) 160px!important}.logo-wrap img{width:190px!important;max-width:100%!important;max-height:56px!important;height:auto!important}}
+
+
+/* ---------- إصلاحات مراجعة النسخة الحية ---------- */
+/* ظل/انعكاس الشعار جزء مقصود من هويته؛ يبقى كما هو دون قص أو إزالة. */
+.brandbox,body.adm header .top{padding:12px 18px 12px!important;gap:6px!important}
+@media screen{
+  .sheet-header{padding:12px 24px!important;grid-template-columns:250px minmax(0,1fr) minmax(190px,auto)!important}
+  .sheet.pr .sheet-header{grid-template-columns:250px minmax(0,1fr) minmax(190px,auto)!important}
+  .header-meta{white-space:nowrap!important;min-width:max-content}
+  .meta-label,.meta-value{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important}
+  .logo-wrap img{max-height:64px!important}
+  .date-hint{display:block;margin-top:5px;color:var(--vc-muted);font-size:12px;line-height:1.5}
+  .date-hint b{color:var(--vc-brand);font-variant-numeric:tabular-nums}
+}
+@media screen and (max-width:720px){
+  .sheet.pr .sheet-header{grid-template-columns:minmax(0,1fr) auto!important}
+  .sheet.pr .header-meta{min-width:max-content;max-width:100%}
+}
+@media screen and (max-width:420px){
+  .sheet.pr .sheet-header{grid-template-columns:1fr!important}
+  .sheet.pr .header-meta{justify-self:start}
+}
+/* شاشة الفتح معتمة من أول ظهور؛ التلاشي الأخير قصير فقط حتى لا تبدو الصفحة مزدوجة. */
+.vc-splash{background:var(--vc-bg)!important;opacity:1!important;transition:opacity .14s ease!important}
+.vc-splash.on{opacity:1!important}
+.vc-splash.out{opacity:0!important;pointer-events:none;transition:opacity .14s ease!important}
+@media (prefers-reduced-motion:reduce){.vc-splash{transition:none!important}}
+@media print{.header-meta{white-space:nowrap!important}.meta-label,.meta-value{white-space:nowrap!important;word-break:normal!important}}
+
+/* شعار واحد في أول شاشة طلب الشراء: شعار رأس مكتب المشتريات يكفي على الشاشة،
+   وشعار النموذج يبقى للمستند الرسمي عند الطباعة أو حفظ PDF فقط. */
+@media screen{
+  #pr-sheet .sheet.pr .logo-wrap{display:none!important}
+  #pr-sheet .sheet.pr .sheet-header{grid-template-columns:minmax(0,1fr) minmax(190px,auto)!important;align-items:center!important}
+  #pr-sheet .sheet.pr .header-center{text-align:start!important}
+  body.capturing #pr-sheet .sheet.pr .logo-wrap{display:flex!important}
+  body.capturing #pr-sheet .sheet.pr .sheet-header{grid-template-columns:200px minmax(0,1fr) 160px!important}
+  body.capturing #pr-sheet .sheet.pr .header-center{text-align:center!important}
+}
+@media screen and (max-width:720px){
+  #pr-sheet .sheet.pr .sheet-header{grid-template-columns:minmax(0,1fr) auto!important}
+}
+@media screen and (max-width:420px){
+  #pr-sheet .sheet.pr .sheet-header{grid-template-columns:1fr!important}
+}
+@media print{
+  #pr-sheet .sheet.pr .logo-wrap{display:flex!important}
+  #pr-sheet .sheet.pr .sheet-header{grid-template-columns:200px minmax(0,1fr) 160px!important}
+  #pr-sheet .sheet.pr .header-center{text-align:center!important}
+}
