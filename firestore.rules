@@ -15,6 +15,48 @@ service cloud.firestore {
     function canBen()  { return em() in ['marah@valuecapital.sa', 'falamri@valuecapital.sa']; }      // مزايا الموظفين
     function signedIn() { return request.auth != null; }
 
+    // عدّادات ترقيم المشتريات: PR-YYYY-0001 وPO-YYYY-0001 للسجلات الجديدة فقط
+    function counterSeqText(seq) {
+      return seq < 10 ? '000' + string(seq)
+        : seq < 100 ? '00' + string(seq)
+        : seq < 1000 ? '0' + string(seq)
+        : string(seq);
+    }
+    function counterRecordNo(id, seq) {
+      return (id.split('-')[0] == 'pr' ? 'PR' : 'PO') + '-' + id.split('-')[1] + '-' + counterSeqText(seq);
+    }
+    function counterRecordCreated(id, seq) {
+      let no = counterRecordNo(id, seq);
+      return id.split('-')[0] == 'pr'
+        ? getAfter(/databases/$(database)/documents/pr/$(no)).data.no == no
+          && getAfter(/databases/$(database)/documents/pr/$(no)).data.requesterId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/pr/$(no)).data.status == 'new'
+        : canProc()
+          && getAfter(/databases/$(database)/documents/po/$(no)).data.no == no;
+    }
+    function counterActor(id) {
+      return id.split('-')[0] == 'pr' ? signedIn() : canProc();
+    }
+    match /counters/{id} {
+      allow get: if signedIn() && id.matches('^(pr|po)-[0-9]{4}$');
+      allow list: if false;
+      allow create: if id.matches('^(pr|po)-[0-9]{4}$')
+                    && counterActor(id)
+                    && request.resource.data.keys().hasOnly(['seq'])
+                    && request.resource.data.seq is int
+                    && request.resource.data.seq == 1
+                    && counterRecordCreated(id, 1);
+      allow update: if id.matches('^(pr|po)-[0-9]{4}$')
+                    && counterActor(id)
+                    && resource.data.keys().hasOnly(['seq'])
+                    && request.resource.data.keys().hasOnly(['seq'])
+                    && resource.data.seq is int
+                    && request.resource.data.seq is int
+                    && request.resource.data.seq == resource.data.seq + 1
+                    && counterRecordCreated(id, request.resource.data.seq);
+      allow delete: if false;
+    }
+
     // طلبات الشراء: أي موظف يقدّم طلبه، والفريق يعتمد ويدير
     match /pr/{id} {
       allow read:   if isTeam() || (signedIn() && resource.data.requesterId == request.auth.uid);

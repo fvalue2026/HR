@@ -214,7 +214,7 @@ function M() {
       const d = String(o.date || '').slice(0, 10); if (!d || (from && d < from)) continue;
       const pr = prMap[o.prId] || {}, ev = pr.eventId ? D.ic_events.find(e => e.id === pr.eventId) : null;
       const b = D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
-      entries.push({ src: 'po', id: o.id, title: `${o.no || ''} · ${o.vendorName || ''}`, amount: num(o.total), paid: o.status === 'received' || o.status === 'closed', date: d, year: b ? Number(b.year) : yOf(d),
+      entries.push({ src: 'po', id: o.id, title: `${PROC.displayNo(o)} · ${o.vendorName || ''}`, amount: num(o.total), paid: o.status === 'received' || o.status === 'closed', date: d, year: b ? Number(b.year) : yOf(d),
         budgetId: b ? b.id : '', lineId: (ev && ev.lineId) || '', eventId: pr.eventId || '', procId: '', category: 'التواصل الداخلي' });
     }
     /* حركات العهدة بتصنيف «التواصل الداخلي» المربوطة (icLink): تنحسب مرة وحدة من العهدة */
@@ -764,7 +764,7 @@ function icReqForm(rec) {
       { k: 'vendor', l: 'المورد', t: 'list', o: () => D.vendors.map(x => x.name) },
       { k: 'eventId', l: 'الفعالية المرتبطة', t: 'select', o: () => eventOpts(0) },
       { k: 'procId', l: 'طلب الشراء المرتبط', t: 'select', o: () => prOpts(0), hint: x => x.procId ? 'يُحتسب مرة واحدة: طلب الشراء المرتبط لن يُضاف مرة أخرى للإنفاق.' : '' },
-      { k: 'poId', l: 'أمر الشراء الرسمي المرتبط', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? DASH().D.pos.filter(o => o.cat === 'التواصل الداخلي' && o.status !== 'cancelled').map(o => [o.id, `${o.no} · ${o.vendorName || ''} (${fmt(o.total)})`]) : [])], hint: x => x.poId ? 'أمر الشراء المرتبط لن يُحتسب مرة ثانية.' : 'أوامر الشراء المصنفة «التواصل الداخلي» تُحتسب تلقائيًا؛ اربطيها هنا فقط إذا سجلتِ نفس المبلغ في هذا الطلب.' },
+      { k: 'poId', l: 'أمر الشراء الرسمي المرتبط', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? DASH().D.pos.filter(o => o.cat === 'التواصل الداخلي' && o.status !== 'cancelled').map(o => [o.id, `${PROC.displayNo(o)} · ${o.vendorName || ''} (${fmt(o.total)})`]) : [])], hint: x => x.poId ? 'أمر الشراء المرتبط لن يُحتسب مرة ثانية.' : 'أوامر الشراء المصنفة «التواصل الداخلي» تُحتسب تلقائيًا؛ اربطيها هنا فقط إذا سجلتِ نفس المبلغ في هذا الطلب.' },
       { k: 'number', l: 'رقم الطلب' }, { k: 'invoiceNo', l: 'رقم الفاتورة' }, { k: 'paidDate', l: 'تاريخ السداد', t: 'date' },
       { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
     onChange: (x, k) => { if (k === 'procId' && x.procId) { const p = D.pr_requests.find(q => q.id === x.procId); if (p) return { amount: x.amount || prCost(p), title: x.title || p.title, vendor: x.vendor || p.vendor || '', eventId: x.eventId || p.eventId || '' }; } },
@@ -994,7 +994,7 @@ function prView(id) {
 /* عرض للقراءة فقط: أمر شراء رسمي من مكتب المشتريات، مع رابط لمصدره */
 function poView(id) {
   const X = DASH(), o = X ? X.D.pos.find(x => x.id === id) : null, e = M().entries.find(x => x.src === 'po' && x.id === id); if (!o || !e) return;
-  openModal(`أمر شراء ${o.no || ''}`, `<div class="banner info">${ico('link')}<span>من مكتب المشتريات، مصنف «التواصل الداخلي». يُحتسب تلقائيًا مرة واحدة، وللتعديل افتحيه من مصدره.</span></div>
+  openModal(`أمر شراء ${PROC.displayNo(o)}`, `<div class="banner info">${ico('link')}<span>من مكتب المشتريات، مصنف «التواصل الداخلي». يُحتسب تلقائيًا مرة واحدة، وللتعديل افتحيه من مصدره.</span></div>
     <dl class="kv"><dt>المورد</dt><dd>${esc(o.vendorName || '—')}</dd><dt>التاريخ</dt><dd>${esc(dateAr(e.date))}</dd><dt>المبلغ</dt><dd class="num"><b>${fmt(e.amount)} ريال</b></dd>
       <dt>الحالة</dt><dd>${esc((X.PO_ST || {})[o.status] || o.status || '—')}</dd><dt>الفعالية</dt><dd>${e.eventId ? `<span class="chip occ">${esc(evName(e.eventId))}</span>` : '—'}</dd>
       <dt>الميزانية</dt><dd>${e.budgetId ? esc(budName(e.budgetId)) + (e.lineId ? ' · ' + esc(lineName(e.lineId)) : '') : 'خارج الميزانية'}</dd></dl>`,
@@ -1403,12 +1403,12 @@ function globalSearch(q) {
   const add = (k, t, s, go) => { const key = k + '|' + go; if (!seen.has(key)) { seen.add(key); R.push([k, t, s, go]); } };
   if (X) {
     X.D.prs.filter(p => hit(p.no, p.number, p.prNo, p.id, p.purpose, p.title, p.requester, p.dept, p.eventName, p.vendor, p.vendorName, (p.items || []).map(i => i.desc))).slice(0, 8)
-      .forEach(p => add('طلب شراء', `${p.no || p.number || p.prNo || ''} · ${p.purpose || p.title || ''}`, X.PR_ST[p.status] || p.status, 'opr:' + p.id));
+      .forEach(p => add('طلب شراء', `${PROC.displayNo(p)} · ${p.purpose || p.title || ''}`, X.PR_ST[p.status] || p.status, 'opr:' + p.id));
     X.D.pos.filter(o => hit(o.no, o.number, o.poNumber, o.id, o.vendorName, o.vendor, o.prNo, o.prNumber, o.dept, o.quote, (o.inv || []).map(x => x.no), (o.items || []).map(i => i.desc))).slice(0, 8)
-      .forEach(o => add('أمر شراء', `${o.no || o.number || o.poNumber || ''} · ${o.vendorName || o.vendor || ''}`, fmt(o.total) + ' ريال', 'opo:' + o.id));
+      .forEach(o => add('أمر شراء', `${PROC.displayNo(o)} · ${o.vendorName || o.vendor || ''}`, fmt(o.total) + ' ريال', 'opo:' + o.id));
     // فواتير أوامر الشراء تظهر كنتيجة مستقلة وتفتح الأمر المرتبط بها
     X.D.pos.forEach(o => (o.inv || []).filter(x => hit(x.no)).slice(0, 4)
-      .forEach(x => add('فاتورة', `${x.no} · ${o.vendorName || o.vendor || ''}`, `أمر شراء ${o.no || ''} · ${fmt(x.amount)} ريال`, 'opo:' + o.id)));
+      .forEach(x => add('فاتورة', `${x.no} · ${o.vendorName || o.vendor || ''}`, `أمر شراء ${PROC.displayNo(o)} · ${fmt(x.amount)} ريال`, 'opo:' + o.id)));
     X.D.ctx.filter(t => hit(t.desc, t.invoice, t.cat)).slice(0, 6)
       .forEach(t => add('حركة عهدة', t.desc, `${String(t.date || '').slice(0, 10)} · ${fmt(t.amount)} ريال${t.invoice ? ' · فاتورة ' + t.invoice : ''}`, 'cus:' + t.custodyId));
     (X.D.ags || []).filter(a => hit(a.vendor, a.subject)).slice(0, 4)
@@ -1430,8 +1430,8 @@ function globalSearch(q) {
     m.addEventListener('click', e => {
       const r = e.target.closest('[data-go]'); if (!r) return;
       const g = r.dataset.go, k = g.slice(0, g.indexOf(':')), id = g.slice(g.indexOf(':') + 1); closeModal();
-      if (k === 'opr') location.href = 'index.html?pr=' + encodeURIComponent(id) + '#requests';
-      else if (k === 'opo') location.href = 'index.html?po=' + encodeURIComponent(id) + '#orders';
+      if (k === 'opr') location.href = PROC.prLink(id);
+      else if (k === 'opo') location.href = PROC.poLink(id);
       else if (k === 'cus') { if (X) X.D.sel = id; if (location.hash === '#cust') render(); else location.hash = 'cust'; }
       else if (k === 'h') location.hash = id;
       else if (k === 'ev') evDetail(id);
@@ -1473,7 +1473,7 @@ function monthReport(mm) {
     body += `<h2>مؤشرات الأداء</h2><table><tr><th>المؤشر</th><th>المستهدف</th><th>${esc(label)}</th><th>تراكمي ${y}</th></tr>${X.K_DEF.map((d, i) => `<tr><td>${esc(d.name)}</td><td>${esc(d.tgt)}</td><td class="${X.kCellState ? X.kCellState(mm, i, kM.vals[i]) : X.kState(i, kM.vals[i])}">${esc(X.kCell ? X.kCell(mm, i, kM.vals[i]) : X.kFmt(i, kM.vals[i]))}</td><td class="${X.kState(i, kY.vals[i])}">${esc(X.kFmt(i, kY.vals[i]))}</td></tr>`).join('')}</table>`;
     body += `<h2>المشتريات</h2><div class="boxes">${box('طلبات الشراء', prM.length, `${prM.filter(p => p.status === 'new').length} بانتظار الاعتماد`)}${box('المشتريات المنفذة', rowsM.length, 'ملف المتابعة + أوامر الموقع')}${box('قيمة المشتريات', fmt(totM), 'ريال')}</div>
       ${T(['الإدارة', 'القيمة'], Object.entries(byDept).sort((a, b) => b[1] - a[1]).map(([k, v]) => [esc(k), fmt(v)]))}
-      ${T(['رقم الأمر', 'التاريخ', 'المورد', 'الإدارة', 'التصنيف', 'القيمة', 'الحالة'], pos.map(o => [esc(o.no), esc(String(o.date).slice(0, 10)), esc(o.vendorName || ''), esc(o.dept || ''), esc(o.cat || '—'), fmt(o.total), esc(X.PO_ST[o.status] || o.status)]))}`;
+      ${T(['رقم الأمر', 'التاريخ', 'المورد', 'الإدارة', 'التصنيف', 'القيمة', 'الحالة'], pos.map(o => [esc(PROC.displayNo(o)), esc(String(o.date).slice(0, 10)), esc(o.vendorName || ''), esc(o.dept || ''), esc(o.cat || '—'), fmt(o.total), esc(X.PO_ST[o.status] || o.status)]))}`;
     const c = X.openCus(), tx = D2.ctx.filter(t => (t.type === 'exp' || t.type === 'fin') && inM(t.date)), byCat = {};
     tx.forEach(t => { byCat[t.cat || 'متنوعات'] = (byCat[t.cat || 'متنوعات'] || 0) + num(t.amount); });
     const k = c ? X.cusCalc(c) : null;

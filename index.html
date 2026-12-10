@@ -26,6 +26,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=4"></script>
+<script src="proc-common.js?v=1"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -534,8 +535,8 @@ const DEPTS_PO = ['الإدارة التنفيذية','الموارد البشر
 const PAY_TERMS = ['فوري عند الاستلام','30 يوم','45 يوم','60 يوم','دفعة مقدمة 50%'];
 const DELIV_METHODS = ['توصيل للمقر','استلام من المورد','شحن دولي'];
 const PO_CATS = ['التشغيل اليومي','المرافق والاتصالات','التقنية والاشتراكات','بدلات وخدمات الموظفين','الرسوم الحكومية والمهنية','الضيافة الرسمية','الهوية والمطبوعات','الأصول والأجهزة (غير متكرر)','أخرى / خارج الميزانية','التواصل الداخلي'];
-const PR_ST = {new:'جديد',approved:'معتمد',rejected:'مرفوض',ordered:'صدر أمر شراء'};
-const PO_ST = {issued:'قيد الانتظار',received:'تم الاستلام',closed:'مغلق',cancelled:'ملغى'};
+const PR_ST = PROC.PR_ST;
+const PO_ST = PROC.PO_ST;
 const PROFILE_KEY = 'vc_pr_profile';
 const SIG_ROLES = [['مسؤول المشتريات','إعداد ومراجعة أمر الشراء'],['المفوّض بالاعتماد','الاعتماد النهائي وإصدار الأمر']];
 
@@ -547,8 +548,6 @@ const today = () => new Date().toISOString().slice(0,10);
 const fmtDate = d => d ? String(d).slice(0,10) : '—';
 const fmtDT = t => { try { return new Date(t).toLocaleString('ar-SA-u-nu-latn',{dateStyle:'medium',timeStyle:'short'}); } catch(e){ return ''; } };
 const pad = x => String(x).padStart(2,'0');
-const genPON = () => { const n=new Date(); return `PO-${n.getFullYear()}${pad(n.getMonth()+1)}${pad(n.getDate())}-${Math.floor(100+Math.random()*900)}`; };
-const genPRN = () => { const n=new Date(); return `PR-${n.getFullYear()}${pad(n.getMonth()+1)}${pad(n.getDate())}-${Math.floor(1000+Math.random()*9000)}`; };
 const stBadge = (map,k) => `<span class="st ${esc(k)}">${esc(map[k]||k)}</span>`;
 function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2800); }
 function calcPO(items, pct){
@@ -682,7 +681,7 @@ function vDash(){
   const n = s => S.prs.filter(p=>p.status===s).length;
   const act = S.pos.filter(o=>o.status!=='cancelled');
   const sum = act.reduce((a,o)=>a+(o.total||0),0);
-  const prCard = (p,btn) => `<div class="paper" data-pr="${esc(p.id)}"><div class="tape"></div><div class="pm">${esc(p.no)} · ${esc(p.dept||'—')}</div><div class="pt">${esc((p.purpose||'—').slice(0,60))}</div><div class="pm">${esc(p.requester||'')} · ${(p.items||[]).length} أصناف</div><div class="pfoot"><span class="stamp ${p.status}">${esc(PR_ST[p.status]||p.status)}</span>${btn||''}</div></div>`;
+  const prCard = (p,btn) => `<div class="paper" data-pr="${esc(p.id)}"><div class="tape"></div><div class="pm">${esc(PROC.displayNo(p))} · ${esc(p.dept||'—')}</div><div class="pt">${esc((p.purpose||'—').slice(0,60))}</div><div class="pm">${esc(p.requester||'')} · ${(p.items||[]).length} أصناف</div><div class="pfoot"><span class="stamp ${p.status}">${esc(PR_ST[p.status]||p.status)}</span>${btn||''}</div></div>`;
   const newL = S.prs.filter(p=>p.status==='new');
   const appL = S.prs.filter(p=>p.status==='approved');
   const none = t => `<div class="paper-empty">${t}</div>`;
@@ -693,18 +692,18 @@ function vDash(){
       ${appL.length?appL.slice(0,6).map(p=>prCard(p,`<button type="button" class="sbtn sbtn-purple sm" data-startpo="${esc(p.id)}">إصدار أمر شراء</button>`)).join(''):none('لا توجد طلبات معتمدة')}</div>
     <div class="dcol"><div class="dh">أوامر الشراء <span class="dn">${S.pos.length}</span></div>
       <div class="sumcard"><div class="sl">إجمالي الأوامر الفعّالة</div><div class="sv">${money(sum)}</div><div class="sl">ريال سعودي · شامل الضريبة</div></div>
-      ${S.pos.slice(0,4).map(o=>`<div class="paper slim" data-po="${esc(o.id)}"><div><b>${esc(o.no)}</b><div class="pm">${esc(o.vendorName||'')}</div></div><span class="stamp ${o.status}">${esc(PO_ST[o.status]||o.status)}</span></div>`).join('') || none('لا توجد أوامر شراء')}</div>
+      ${S.pos.slice(0,4).map(o=>`<div class="paper slim" data-po="${esc(o.id)}"><div><b>${esc(PROC.displayNo(o))}</b><div class="pm">${esc(o.vendorName||'')}</div></div><span class="stamp ${o.status}">${esc(PO_ST[o.status]||o.status)}</span></div>`).join('') || none('لا توجد أوامر شراء')}</div>
   </div>`;
 }
 function prTable(list, showReq){
   if (!list.length) return '<div class="empty">لا توجد طلبات.</div>';
   return `<div style="overflow:auto"><table><tr><th>رقم الطلب</th><th>التاريخ</th>${showReq?'<th>مقدّم الطلب</th>':''}<th>القسم</th><th>الغرض</th><th>الأصناف</th><th>الحالة</th></tr>`+
-   list.map(p=>`<tr class="click" data-pr="${esc(p.id)}"><td><b>${esc(p.no)}</b></td><td>${fmtDate(p.date)}</td>${showReq?`<td>${esc(p.requester)}</td>`:''}<td>${esc(p.dept)}</td><td>${esc((p.purpose||'').slice(0,60))}</td><td>${(p.items||[]).length}</td><td>${stBadge(PR_ST,p.status)}</td></tr>`).join('')+'</table></div>';
+   list.map(p=>`<tr class="click" data-pr="${esc(p.id)}"><td><b>${esc(PROC.displayNo(p))}</b></td><td>${fmtDate(p.date)}</td>${showReq?`<td>${esc(p.requester)}</td>`:''}<td>${esc(p.dept)}</td><td>${esc((p.purpose||'').slice(0,60))}</td><td>${(p.items||[]).length}</td><td>${stBadge(PR_ST,p.status)}</td></tr>`).join('')+'</table></div>';
 }
 function poTable(list){
   if (!list.length) return '<div class="empty">لا توجد أوامر شراء.</div>';
   return `<div style="overflow:auto"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>القسم</th><th>مرجع الطلب</th><th>الإجمالي</th><th>الحالة</th></tr>`+
-   list.map(o=>`<tr class="click" data-po="${esc(o.id)}"><td><b>${esc(o.no)}</b></td><td>${fmtDate(o.date)}</td><td>${esc(o.vendorName)}</td><td>${esc(o.dept||'—')}</td><td>${esc(o.prNo||'—')}</td><td>${money(o.total)}</td><td>${stBadge(PO_ST,o.status)}</td></tr>`).join('')+'</table></div>';
+   list.map(o=>`<tr class="click" data-po="${esc(o.id)}"><td><b>${esc(PROC.displayNo(o))}</b></td><td>${fmtDate(o.date)}</td><td>${esc(o.vendorName)}</td><td>${esc(o.dept||'—')}</td><td>${esc(o.prNo||'—')}</td><td>${money(o.total)}</td><td>${stBadge(PO_ST,o.status)}</td></tr>`).join('')+'</table></div>';
 }
 function vReqs(){
   if (S.admin && typeof p2View==='function') return p2View('pr');   // الفلاتر المتقدمة (po-phase2.js)
@@ -736,7 +735,7 @@ function exportPR(){
   if (!list.length){ toast('لا توجد طلبات للتصدير'); return; }
   const rows = [];
   list.forEach(p=>{
-    const base = {'رقم الطلب':p.no,'التاريخ':fmtDate(p.date),'مقدّم الطلب':p.requester||'','القسم':p.dept||'','الغرض':p.purpose||'','الحالة':PR_ST[p.status]||p.status,'رقم أمر الشراء':p.poNo||''};
+    const base = {'رقم الطلب':PROC.displayNo(p),'التاريخ':fmtDate(p.date),'مقدّم الطلب':p.requester||'','القسم':p.dept||'','الغرض':p.purpose||'','الحالة':PR_ST[p.status]||p.status,'رقم أمر الشراء':p.poNo||''};
     const items = (p.items&&p.items.length)?p.items:[{}];
     items.forEach(i=>rows.push({...base,'الصنف':i.name||'','الكمية':i.qty??'','الوحدة':i.unit||'','ملاحظات الصنف':i.note||''}));
   });
@@ -745,10 +744,10 @@ function exportPR(){
 function exportPO(){
   const L = (S.admin && typeof p2List==='function') ? p2List('po') : S.pos;   // التصدير يطلع النتائج المفلترة
   if (!L.length){ toast('لا توجد أوامر شراء للتصدير'); return; }
-  const head = L.map(o=>({'رقم الأمر':o.no,'التاريخ':fmtDate(o.date),'مرجع الطلب':o.prNo||'','المورد':o.vendorName||'','الرقم الضريبي':o.vendorVAT||'','القسم':o.dept||'','شروط الدفع':o.terms||'','طريقة التسليم':o.method||'',
+  const head = L.map(o=>({'رقم الأمر':PROC.displayNo(o),'التاريخ':fmtDate(o.date),'مرجع الطلب':o.prNo||'','المورد':o.vendorName||'','الرقم الضريبي':o.vendorVAT||'','القسم':o.dept||'','شروط الدفع':o.terms||'','طريقة التسليم':o.method||'',
     'الإجمالي قبل الخصم':o.sub??0,'نسبة الخصم %':o.discountPct??0,'مبلغ الخصم':o.discAmt??0,'بعد الخصم':o.afterDisc??0,'ضريبة القيمة المضافة':o.vat??0,'الإجمالي شامل الضريبة':o.total??0,'الحالة':PO_ST[o.status]||o.status}));
   const lines = [];
-  L.forEach(o=>(o.items||[]).forEach(i=>lines.push({'رقم الأمر':o.no,'المورد':o.vendorName||'','الصنف':i.desc||'','الكمية':i.qty,'الوحدة':i.unit||'','سعر الوحدة':i.price,'الإجمالي':(Number(i.qty)||0)*(Number(i.price)||0)})));
+  L.forEach(o=>(o.items||[]).forEach(i=>lines.push({'رقم الأمر':PROC.displayNo(o),'المورد':o.vendorName||'','الصنف':i.desc||'','الكمية':i.qty,'الوحدة':i.unit||'','سعر الوحدة':i.price,'الإجمالي':(Number(i.qty)||0)*(Number(i.price)||0)})));
   saveXlsx([['أوامر الشراء',head,[18,12,18,26,18,18,18,16,16,12,12,12,16,18,14]],['أصناف الأوامر',lines,[18,26,32,8,10,12,14]]],'أوامر-الشراء');
 }
 
@@ -832,15 +831,15 @@ async function submitPR(){
   if(!S.db){ setMsg('❌ الموقع غير متصل بقاعدة البيانات','error'); return; }
   setMsg('⏳ جاري إرسال الطلب...','loading');
   if (d.remember) { try{ localStorage.setItem(PROFILE_KEY, JSON.stringify({name,dept})); }catch(e){} }
-  const no = genPRN();
-  const doc = { no, requester:name, requesterId:S.uid||'', dept, date:d.date||today(), purpose, items, ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||''}:{}), status:'new', createdAt:Date.now(), log:[{t:Date.now(),by:name,a:'قدّم الطلب'}] };
+  const sendBtn = $('#pr-send'); if (sendBtn) sendBtn.disabled = true;
+  const doc = { requester:name, requesterId:S.uid||'', dept, date:d.date||today(), purpose, items, ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||''}:{}), status:'new', createdAt:Date.now(), log:[{t:Date.now(),by:name,a:'قدّم الطلب'}] };
   try {
-    await S.db.doc('pr/'+no).set(doc);
+    const no = await PROC.createNumbered(S.db, 'pr', () => doc);
     if (EVQ) { EVQ=null; try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} }
     S.prSent = true; setMsg('✅ تم إرسال الطلب بنجاح برقم '+no+'! سيتم التواصل معك عند مراجعته.','success');
     const m = $('.meta-value'); if (m) m.textContent='تم الإرسال ✓';
     setTimeout(()=>{ S.draft=newDraft(); S.prSent=false; if(S.view==='new') render(); }, 3500);
-  } catch(err){ setMsg('❌ فشل الإرسال ('+(err&&err.code||'خطأ')+'). تحقق من الإنترنت وحاولي مجدداً','error'); }
+  } catch(err){ if (sendBtn) sendBtn.disabled = false; setMsg('❌ فشل الإرسال ('+(err&&err.code||'خطأ')+'). تحقق من الإنترنت وحاولي مجدداً','error'); }
 }
 
 /* ===== عرض الطلب (قراءة فقط، بنفس شكل النموذج) ===== */
@@ -849,7 +848,7 @@ function prSheetRO(p){
   return `<div class="sheet pr">
    <div class="sheet-header"><div class="logo-wrap"><img src="logo-po.png" alt=""></div>
     <div class="header-center"><h1>نموذج طلب شراء داخلي</h1><p>Internal Purchase Request · Value Capital</p></div>
-    <div class="header-meta"><div class="meta-label">${esc(p.no)}</div><div class="meta-value">${esc(PR_ST[p.status]||p.status)}</div></div></div>
+    <div class="header-meta"><div class="meta-label">${esc(PROC.displayNo(p))}</div><div class="meta-value">${esc(PR_ST[p.status]||p.status)}</div></div></div>
    <div class="sheet-body">
     <div class="section"><div class="section-head"><div class="step-num">1</div><h2>بيانات مقدّم الطلب</h2></div><div class="section-body"><div class="g3">${fv('الاسم الكامل',p.requester)}${fv('القسم / الإدارة',p.dept)}${fv('تاريخ الطلب',fmtDate(p.date))}</div></div></div>
     <div class="section"><div class="section-head"><div class="step-num">2</div><h2>ما الذي يحتاجه؟</h2></div><div class="section-body">${fv('الغرض من الطلب',p.purpose)}
@@ -878,13 +877,13 @@ function prDetail(){
   const p = S.prs.find(x=>x.id===S.ov.id); if(!p) return '';
   const pos = S.pos.filter(o=>o.prId===p.id).sort((x,y)=>String(x.no).localeCompare(String(y.no)));
   const mine = p.requesterId && p.requesterId===S.uid;
-  return `<div class="stool w760"><div class="toolbar-brand">طلب شراء ${esc(p.no)}</div><div class="toolbar-actions">
+  return `<div class="stool w760"><div class="toolbar-brand">طلب شراء ${esc(PROC.displayNo(p))}</div><div class="toolbar-actions">
     ${S.admin&&p.status==='new'?`<button class="sbtn sbtn-ok" id="a-ok">اعتماد</button><button class="sbtn sbtn-bad" id="a-no">رفض</button>`:''}
     ${S.admin&&p.status==='approved'?`<button class="sbtn sbtn-purple" id="a-po">إصدار أمر شراء</button>`:''}
     ${S.admin&&(p.status==='approved'||p.status==='rejected')?`<button class="sbtn sbtn-outline" id="a-re">إعادته إلى «جديد»</button>`:''}
     ${(mine&&p.status==='new'&&!S.admin)?`<button class="sbtn sbtn-outline" id="a-del">سحب الطلب</button>`:''}
     ${typeof p2HoldBtns==='function'?p2HoldBtns(p):''}
-    ${pos.map(po=>`<button class="sbtn sbtn-outline" data-gopo="${esc(po.id)}">أمر الشراء ${esc(po.no)} · ${esc(po.vendorName)}</button>`).join('')}
+    ${pos.map(po=>`<button class="sbtn sbtn-outline" data-gopo="${esc(po.id)}">أمر الشراء ${esc(PROC.displayNo(po))} · ${esc(po.vendorName)}</button>`).join('')}
     <button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>
   ${prSheetRO(p)}
   ${p.status==='rejected'&&p.reason?`<div class="rejnote nopr"><b>سبب الرفض:</b> ${esc(p.reason)}</div>`:''}
@@ -908,7 +907,7 @@ function bindDetail(){
     if (b('rej-go')) b('rej-go').onclick = ()=>{ const r=b('rej-t').value.trim(); if(!r){toast('اكتبي سبب الرفض');return;} prAct(p,{status:'rejected',reason:r,decidedAt:Date.now()},'رفض الطلب'); };
     if (b('a-re')) b('a-re').onclick = ()=>prAct(p,{status:'new',reason:''},'أعاد الطلب إلى «جديد»');
     if (b('a-po')) b('a-po').onclick = ()=>{ S.ov=null; startPO(p); };
-    if (b('a-del')) b('a-del').onclick = async ()=>{ if(!confirm(`سحب طلب الشراء ${p.no || ''} نهائيًا؟ لا يمكن التراجع.`)) return; try{ await S.db.doc('pr/'+p.id).delete(); toast('تم سحب الطلب'); closeOv(); }catch(e){ toast('تعذّر السحب'); } };
+    if (b('a-del')) b('a-del').onclick = async ()=>{ if(!confirm(`سحب طلب الشراء ${PROC.displayNo(p)} نهائيًا؟ لا يمكن التراجع.`)) return; try{ await S.db.doc('pr/'+p.id).delete(); toast('تم سحب الطلب'); closeOv(); }catch(e){ toast('تعذّر السحب'); } };
   } else {
     const o = S.pos.find(z=>z.id===S.ov.id);
     const st = (s,a)=>S.db.doc('po/'+o.id).update({status:s,log:[...(o.log||[]),{t:Date.now(),by:actor(),a}]}).catch(e=>toast('تعذّر التنفيذ'));
@@ -931,7 +930,7 @@ function openDates(o){
   closeSign();
   const w=document.createElement('div'); w.id='signov'; w.className='signov';
   w.innerHTML=`<div class="signcard"><h2>تعديل التواريخ</h2>
-   <div class="signsum"><div><span>الأمر</span><b>${esc(o.no)}</b></div><div><span>المورد</span><b>${esc(o.vendorName)}</b></div></div>
+   <div class="signsum"><div><span>الأمر</span><b>${esc(PROC.displayNo(o))}</b></div><div><span>المورد</span><b>${esc(o.vendorName)}</b></div></div>
    <label class="signlbl">تاريخ الإصدار</label><input id="dt-date" type="date" class="signname" value="${esc(fmtDate(o.date)==='—'?'':fmtDate(o.date))}">
    <label class="signlbl">تاريخ الاستلام المطلوب</label><input id="dt-del" type="date" class="signname" value="${esc(o.delivery||'')}">
    ${o.receipt?`<label class="signlbl">تاريخ الاستلام الفعلي</label><input id="dt-rec" type="date" class="signname" value="${esc(o.receipt.date||'')}">`:''}
@@ -959,7 +958,7 @@ function openReplace(o){
   const others = S.pos.filter(x=>x.id!==o.id && x.status!=='cancelled').sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   const w=document.createElement('div'); w.id='signov'; w.className='signov';
   w.innerHTML=`<div class="signcard"><h2>مستبدل بأمر آخر</h2>
-   <div class="signsum"><div><span>الأمر</span><b>${esc(o.no)}</b></div><div><span>المورد</span><b>${esc(o.vendorName)}</b></div></div>
+   <div class="signsum"><div><span>الأمر</span><b>${esc(PROC.displayNo(o))}</b></div><div><span>المورد</span><b>${esc(o.vendorName)}</b></div></div>
    <label class="signlbl">الأمر اللي حلّ محله</label><select id="rp-to" class="signname">${others.map(x=>`<option value="${esc(x.no)}">${esc(x.no)} · ${esc(x.vendorName||'')} · ${money(x.total)} ر.س</option>`).join('')}</select>
    <label class="signlbl">السبب</label><textarea id="rp-note" class="signname" style="min-height:70px;font-size:15px">جُمعت الفواتير في أمر شراء أخير موقّع</textarea>
    <p class="signnote">الأمر ينلغى ويطلع من المصروفات ومن مؤشرات الأداء عشان ما ينحسب مرتين، ويبقى محفوظ للرجوع له.</p>
@@ -989,7 +988,7 @@ function openReceipt(o){
   const w=document.createElement('div'); w.id='signov'; w.className='signov';
   const yn=(id)=>`<div class="rcyn" data-g="${id}"><button type="button" class="sbtn sbtn-outline" data-v="1">نعم</button><button type="button" class="sbtn sbtn-outline" data-v="0">لا</button></div>`;
   w.innerHTML=`<div class="signcard"><h2>تسجيل الاستلام</h2>
-   <div class="signsum"><div><span>رقم الأمر</span><b>${esc(o.no)}</b></div><div><span>المورد</span><b>${esc(o.vendorName)}</b></div><div><span>تاريخ الاستلام المطلوب</span><b>${fmtDate(o.delivery)}</b></div><div><span>عدد الأصناف</span><b>${o.items.length}</b></div></div>
+   <div class="signsum"><div><span>رقم الأمر</span><b>${esc(PROC.displayNo(o))}</b></div><div><span>المورد</span><b>${esc(o.vendorName)}</b></div><div><span>تاريخ الاستلام المطلوب</span><b>${fmtDate(o.delivery)}</b></div><div><span>عدد الأصناف</span><b>${o.items.length}</b></div></div>
    <label class="signlbl">تاريخ الاستلام الفعلي</label><input id="rc-date" type="date" class="signname" value="${today()}">
    <label class="signlbl">هل الكمية مطابقة لأمر الشراء؟</label>${yn('qty')}
    <label class="signlbl">هل المواصفات مطابقة وبدون تلف؟</label>${yn('spec')}
@@ -1020,7 +1019,7 @@ function openReceipt(o){
 const blankPOItem = () => ({desc:'',qty:1,unit:'',price:''});
 function startPO(p){
   if (!S.admin) return;
-  S.poDraft = { prId:p?p.id:'', prNo:p?p.no:'', no:genPON(), date:today(), buyer:'', delivery:'', dept:p?p.dept:'', cat:'', terms:'', method:'',
+  S.poDraft = { prId:p?p.id:'', prNo:p?PROC.displayNo(p):'', no:'', date:today(), buyer:'', delivery:'', dept:p?p.dept:'', cat:'', terms:'', method:'',
     vendorName:'', vendorVAT:'', vendorContact:'', vendorPhone:'', vendorEmail:'', quote:'', address:'', notes:'', discountPct:0,
     items:p&&p.items&&p.items.length ? p.items.map(i=>({desc:i.name+(i.note?' — '+i.note:''),qty:i.qty||1,unit:i.unit||'',price:''})) : [blankPOItem()],
     sigs:[{name:'',date:'',img:''},{name:'',date:'',img:''}] };
@@ -1072,10 +1071,10 @@ function poForm(){
   return `<div class="ov"><div id="po-sheet">
   <div class="stool"><div class="toolbar-brand">أمر شراء رسمي — قيمة المالية${d.prNo?' · مرجع '+esc(d.prNo):''}</div>
    <div class="toolbar-actions"><button class="sbtn sbtn-outline" id="po-add">＋ إضافة صنف</button><button class="sbtn sbtn-outline" id="po-x">✕ إلغاء</button><button class="sbtn sbtn-purple" id="po-send">✓ إصدار الأمر</button></div></div>
-  <div class="sheet">${poHeader(d.no,d.date)}
+  <div class="sheet">${poHeader(d.no||'يُخصّص عند الإصدار',d.date)}
    <div class="sheet-body"><div class="parties">
     <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>بيانات الشركة المُصدِرة</h2></div><div class="section-body">
-     <div class="g2"><div class="field"><label>رقم أمر الشراء</label><input class="readonly" readonly value="${esc(d.no)}"></div>
+     <div class="g2"><div class="field"><label>رقم أمر الشراء</label><input class="readonly" readonly value="${esc(d.no||'يُخصّص عند الإصدار')}"></div>
       ${inp('date','تاريخ الإصدار','','date')}
       <div class="field"><label>اسم الشركة</label><input class="readonly" readonly value="شركة قيمة المالية"></div>
       ${inp('buyer','اسم مسؤول المشتريات','الاسم الكامل')}
@@ -1144,31 +1143,43 @@ async function submitPO(){
   if (!d.delivery) { setMsg('❌ يرجى تحديد تاريخ الاستلام المطلوب، نحتاجه لقياس دقة التسليم','error'); return; }
   setMsg('⏳ جاري إصدار أمر الشراء...','loading');
   const t = calcPO(items,d.discountPct);
-  const doc = { no:d.no, prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer, delivery:d.delivery, dept:d.dept, cat:d.cat||'', terms:d.terms, method:d.method,
+  const doc = { prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer, delivery:d.delivery, dept:d.dept, cat:d.cat||'', terms:d.terms, method:d.method,
     vendorName:d.vendorName.trim(), vendorVAT:d.vendorVAT, vendorContact:d.vendorContact, vendorPhone:d.vendorPhone, vendorEmail:d.vendorEmail, quote:d.quote, address:d.address,
     items, discountPct:Number(d.discountPct)||0, sub:t.sub, discAmt:t.discAmt, afterDisc:t.afterDisc, vat:t.vat, total:t.total, notes:d.notes, sigs:d.sigs,
     status:'issued', createdAt:Date.now(), log:[{t:Date.now(),by:actor(),a:'أصدر أمر الشراء'}] };
+  const sendBtn = $('#po-send'); if (sendBtn) sendBtn.disabled = true;
   try {
-    await S.db.doc('po/'+d.no).set(doc);
-    const p = d.prId && S.prs.find(x=>x.id===d.prId);
-    if (p) await S.db.doc('pr/'+p.id).update({status:'ordered',poNo:d.no,log:[...(p.log||[]),{t:Date.now(),by:actor(),a:'أصدر أمر الشراء '+d.no}]});
-    toast('صدر أمر الشراء '+d.no); S.poDraft=null; S.ov={type:'po',id:d.no}; go('orders'); updateOverlay();
-  } catch(err){ setMsg('❌ تعذّر الإصدار ('+(err&&err.code||'خطأ')+')','error'); }
+    const no = await PROC.createNumbered(S.db, 'po', () => doc, {
+      prepare: async tx => {
+        if (!d.prId) return null;
+        const snap = await tx.get(S.db.doc('pr/'+d.prId));
+        if (!snap.exists) throw new Error('طلب الشراء المرتبط غير موجود؛ لم يُصدر الأمر.');
+        const pr = snap.data();
+        if (pr.status !== 'approved') throw new Error('طلب الشراء لم يعد معتمدًا بانتظار أمر شراء؛ لم يُصدر الأمر.');
+        return pr;
+      },
+      commit: (tx, no, pr) => {
+        if (pr) tx.update(S.db.doc('pr/'+d.prId), {status:'ordered',poNo:no,log:[...(pr.log||[]),{t:Date.now(),by:actor(),a:'أصدر أمر الشراء '+no}]});
+      }
+    });
+    d.no = no;
+    toast('صدر أمر الشراء '+no); S.poDraft=null; S.ov={type:'po',id:no}; go('orders'); updateOverlay();
+  } catch(err){ if (sendBtn) sendBtn.disabled = false; setMsg('❌ تعذّر الإصدار: '+((err&&err.message)||(err&&err.code)||'خطأ'),'error'); }
 }
 
 function poDetail(){
   const o = S.pos.find(x=>x.id===S.ov.id); if(!o) return '';
   const t = {sub:o.sub,discAmt:o.discAmt,afterDisc:o.afterDisc,vat:o.vat,total:o.total};
-  return `<div class="stool"><div class="toolbar-brand">أمر شراء ${esc(o.no)} · ${o.replacedBy?'مستبدل بالأمر '+esc(o.replacedBy):esc(PO_ST[o.status]||o.status)}${o.signedAt?' · 🔒 معتمد وموقّع':''}</div><div class="toolbar-actions">
+  return `<div class="stool"><div class="toolbar-brand">أمر شراء ${esc(PROC.displayNo(o))} · ${o.replacedBy?'مستبدل بالأمر '+esc(o.replacedBy):esc(PO_ST[o.status]||o.status)}${o.signedAt?' · 🔒 معتمد وموقّع':''}</div><div class="toolbar-actions">
     ${S.admin&&o.status!=='cancelled'&&!o.signedAt?`<button class="sbtn sbtn-purple" id="o-sg">✍ توقيع المعتمد</button>`:''}
     ${S.admin&&o.status==='issued'?`<button class="sbtn sbtn-ok" id="o-rc">تسجيل الاستلام</button>`:''}${S.admin&&o.status==='issued'&&!o.signedAt?`<button class="sbtn sbtn-bad" id="o-cn">إلغاء الأمر</button>`:''}
     ${S.admin&&(o.status==='received'||o.status==='closed')&&!o.receipt?`<button class="sbtn sbtn-ok" id="o-rc">تسجيل بيانات الاستلام</button>`:''}${S.admin&&o.status==='received'?`<button class="sbtn sbtn-purple" id="o-cl">إغلاق الأمر</button>`:''}
     ${S.admin?`<button class="sbtn sbtn-outline" id="o-dt">تعديل التواريخ</button>`:''}${S.admin&&o.status!=='cancelled'?`<button class="sbtn sbtn-outline" id="o-rp">مستبدل بأمر آخر</button>`:''}
     <button class="sbtn sbtn-outline" id="o-cp">نسخ الملخص</button><button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>
-  <div class="sheet">${poHeader(o.no,fmtDate(o.date))}
+  <div class="sheet">${poHeader(PROC.displayNo(o),fmtDate(o.date))}
    <div class="sheet-body"><div class="parties">
     <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>بيانات الشركة المُصدِرة</h2></div><div class="section-body">
-     <div class="g2">${fv('رقم أمر الشراء',o.no)}${fv('تاريخ الإصدار',fmtDate(o.date))}${fv('اسم الشركة',o.company)}${fv('اسم مسؤول المشتريات',o.buyer)}${fv('تاريخ الاستلام المطلوب',fmtDate(o.delivery))}${fv('القسم / الإدارة الطالبة',o.dept)}</div>
+     <div class="g2">${fv('رقم أمر الشراء',PROC.displayNo(o))}${fv('تاريخ الإصدار',fmtDate(o.date))}${fv('اسم الشركة',o.company)}${fv('اسم مسؤول المشتريات',o.buyer)}${fv('تاريخ الاستلام المطلوب',fmtDate(o.delivery))}${fv('القسم / الإدارة الطالبة',o.dept)}</div>
      <div class="g2 mt8">${fv('شروط الدفع',o.terms)}${fv('طريقة التسليم',o.method)}</div></div></div>
     <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>بيانات المورد</h2></div><div class="section-body">
      <div class="g2">${fv('اسم المورد / الشركة',o.vendorName)}${fv('الرقم الضريبي للمورد',o.vendorVAT)}${fv('جهة التواصل',o.vendorContact)}${fv('رقم الهاتف',o.vendorPhone)}${fv('البريد الإلكتروني',o.vendorEmail)}${fv('رقم عرض السعر',o.quote)}</div><div class="mt8">${fv('العنوان',o.address)}</div></div></div></div>
@@ -1185,7 +1196,7 @@ function poDetail(){
   ${typeof tlSection==='function'?tlSection('po',o):logHtml(o.log)}`;
 }
 async function copyPO(o){
-  const t = `أمر شراء ${o.no}\nالمورد: ${o.vendorName}\nالتاريخ: ${fmtDate(o.date)}\nالاستلام المطلوب: ${fmtDate(o.delivery)}\nالدفع: ${o.terms||'—'}\n`+o.items.map((i,n)=>`${n+1}. ${i.desc} × ${i.qty} ${i.unit||''} @ ${money(i.price)}`).join('\n')+`\nقبل الخصم: ${money(o.sub)}\nالخصم: ${o.discountPct||0}%\nالضريبة 15%: ${money(o.vat)}\nالإجمالي: ${money(o.total)} ر.س`;
+  const t = `أمر شراء ${PROC.displayNo(o)}\nالمورد: ${o.vendorName}\nالتاريخ: ${fmtDate(o.date)}\nالاستلام المطلوب: ${fmtDate(o.delivery)}\nالدفع: ${o.terms||'—'}\n`+o.items.map((i,n)=>`${n+1}. ${i.desc} × ${i.qty} ${i.unit||''} @ ${money(i.price)}`).join('\n')+`\nقبل الخصم: ${money(o.sub)}\nالخصم: ${o.discountPct||0}%\nالضريبة 15%: ${money(o.vat)}\nالإجمالي: ${money(o.total)} ر.س`;
   try { await navigator.clipboard.writeText(t); toast('تم نسخ الملخص'); } catch(e){ toast('تعذّر النسخ'); }
 }
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && (S.ov||S.poDraft)) closeOv(); });
@@ -1199,8 +1210,8 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && (S.ov||S.poDraf
     try{
       if (S.poDraft) return clean((S.poDraft.no||'أمر شراء')+' - '+(S.poDraft.vendorName||''));
       if (S.ov){
-        if (S.ov.type==='pr'){ const p=S.prs.find(x=>x.id===S.ov.id); if(p) return clean(p.no+' - '+(p.purpose||'')); }
-        else { const o=S.pos.find(x=>x.id===S.ov.id); if(o) return clean(o.no+' - '+(o.vendorName||'')); }
+        if (S.ov.type==='pr'){ const p=S.prs.find(x=>x.id===S.ov.id); if(p) return clean(PROC.displayNo(p)+' - '+(p.purpose||'')); }
+        else { const o=S.pos.find(x=>x.id===S.ov.id); if(o) return clean(PROC.displayNo(o)+' - '+(o.vendorName||'')); }
       }
       if (S.draft && document.getElementById('pr-sheet')) return clean('طلب شراء - '+(S.draft.purpose||S.draft.name||''));
     }catch(e){}
@@ -1237,7 +1248,7 @@ async function savePDF(btn,mode){
   finally{ document.body.classList.remove('capturing'); if (btn){ btn.disabled=false; btn.textContent=old; } }
 }
 </script>
-<script src="po-docs.js?v=1"></script>
-<script src="po-phase2.js?v=1"></script>
+<script src="po-docs.js?v=2"></script>
+<script src="po-phase2.js?v=2"></script>
 </body>
 </html>

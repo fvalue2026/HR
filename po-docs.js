@@ -63,7 +63,7 @@ async function dxUpload(kind, id, type, replace) {
   const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
   const ref = S.db.collection('docs').doc(), n = Math.max(1, Math.ceil(b64.length / DOC_PART));
   const meta = { type: replace ? replace.type : type, name: f.name, mime: f.type || 'application/octet-stream', size: f.size, parts: n, at: Date.now(), by: acct(), locked: false,
-    poId: kind === 'po' ? x.id : '', poNo: kind === 'po' ? (x.no || '') : '', prId: kind === 'po' ? (x.prId || '') : x.id, prNo: kind === 'po' ? (x.prNo || '') : (x.no || ''),
+    poId: kind === 'po' ? x.id : '', poNo: kind === 'po' ? PROC.displayNo(x) : '', prId: kind === 'po' ? (x.prId || '') : x.id, prNo: kind === 'po' ? (x.prNo || '') : PROC.displayNo(x),
     vendor: kind === 'po' ? (x.vendorName || '') : '' };
   toast('جارٍ رفع ' + f.name + '…');
   try {
@@ -158,7 +158,7 @@ function renderSignDocs() {
 function openSign(o) {
   closeSign(); SG = o;
   const w = document.createElement('div'); w.id = 'signov'; w.className = 'signov';
-  w.innerHTML = `<div class="signcard wide"><h2>اعتماد أمر الشراء ${esc(o.no)}</h2>
+  w.innerHTML = `<div class="signcard wide"><h2>اعتماد أمر الشراء ${esc(PROC.displayNo(o))}</h2>
    <div class="apg"><div>
      <div class="signsum"><div><span>المورد</span><b>${esc(o.vendorName)}</b></div><div><span>الإدارة الطالبة</span><b>${esc(o.dept || '—')}</b></div><div><span>رقم عرض السعر</span><b>${esc(o.quote || '—')}</b></div><div><span>الاستلام المطلوب</span><b>${esc(fmtDate(o.delivery))}</b></div></div>
      <div class="tbl-wrap"><table class="apt"><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${o.items.map(i => `<tr><td>${esc(i.desc)}</td><td>${esc(i.qty)} ${esc(i.unit || '')}</td><td class="n">${money(i.price)}</td><td class="n">${money(i.qty * i.price)}</td></tr>`).join('')}
