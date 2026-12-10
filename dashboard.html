@@ -599,6 +599,7 @@ function vCust(){
      <div class="kpi"><span class="l">المطلوب تعويضه من المالية</span><span class="v">${N(money(k.need))}</span><span class="s">لإرجاع العهدة للسقف</span></div>
      <div class="kpi"><span class="l">مستحق على المالية</span><span class="v">${N(money(k.owed))}</span><span class="s">بنود الشركة اللي ما استردت</span></div>
    </div><div class="gap"></div>
+   ${icOldBox(c,k,isOpen)}
    ${canEdit?`<div class="card pad"><h2>${e?'تعديل حركة':'إضافة حركة'}</h2><p class="sub">${e?'عدّلي وحفظي، أو ألغي التعديل':'مصروف من العهدة، أو مصروف على المالية، أو تعويض'}</p>
     <div class="dform" id="txf">
      <div class="df"><label>التاريخ</label><input type="date" id="t-date" value="${esc(ymd(fv.date))}"></div>
@@ -844,6 +845,7 @@ function bind(){
   on('#b-imp','onclick',()=>$('#b-file').click());
   on('#b-file','onchange',e=>importBudget(e.target.files[0]));
   on('#c-xls','onclick',()=>exportForm(D.cus.find(c=>c.id===D.sel)));
+  on('#c-iclink','onclick',linkOldIC);
   on('#c-close','onclick',async()=>{ if(!confirm('إقفال العهدة؟ بعد الإقفال ما يقدر الفريق يعدل فيها.')) return; await D.db.doc('custody/'+D.sel).update({status:'closed',closedAt:Date.now(),closedBy:actor()}); toast('انقفلت العهدة'); });
   on('#c-reopen','onclick',async()=>{ await D.db.doc('custody/'+D.sel).update({status:'open'}); toast('انفتحت العهدة'); });
   on('#c-del','onclick',async()=>{ const c=D.cus.find(x=>x.id===D.sel), tx=txOf(D.sel);
@@ -865,6 +867,23 @@ function bind(){
     try{ await D.db.doc('agreements/'+b.dataset.agdel).delete(); toast('انحذفت الاتفاقية'); }catch(e){ toast('تعذّر الحذف ('+(e.code||'')+')'); } });
 }
 
+/* حركات التواصل الداخلي القديمة (قبل الربط) في عهدة مفتوحة: تنربط كلها بضغطة، وتنحسب حسب تاريخها في ميزانية التواصل */
+const canCustEdit = () => !!(D.user && (!window.VC_ACCESS || VC_ACCESS.can(D.user.email,'cust')));
+const icOld = k => k.tx.filter(t=>(t.type==='exp'||t.type==='fin') && t.cat===IC_CAT && t.icLink===undefined);
+function icOldBox(c,k,isOpen){
+  const old = isOpen && canCustEdit() ? icOld(k) : []; if (!old.length) return '';
+  const sum = old.reduce((a,t)=>a+Number(t.amount||0),0);
+  return `<div class="card pad" id="c-icold" style="border-color:var(--vc-brand,#442182)"><div class="tools"><div><h2>حركات التواصل الداخلي في هذه العهدة</h2>
+    <p class="sub" style="margin:0">${N(old.length)} حركة بمبلغ ${N(money(sum))} ريال ما انربطت بعد. لما تربطينها تطلع عند فريق التواصل الداخلي وتنحسب في ميزانيتهم حسب تاريخها.</p></div>
+    <div class="tools right"><button class="btn pri" id="c-iclink">اربطيها بالتواصل الداخلي</button></div></div></div><div class="gap"></div>`;
+}
+async function linkOldIC(){
+  const c=D.cus.find(x=>x.id===D.sel); if(!c) return; const old=icOld(cusCalc(c)); if(!old.length) return;
+  if(!confirm(`ربط ${old.length} حركة بالتواصل الداخلي؟ تأكدي إنها ما انسجلت عندهم يدويًا عشان ما تنحسب مرتين.`)) return;
+  const b=D.db.batch(), now=Date.now();
+  old.forEach(t=>b.update(D.db.doc('custodyTx/'+t.id),{icLink:true, icLineId:'', icBudgetId:'', icEventId:'', editedAt:now, editedBy:actor()}));
+  try { await b.commit(); toast(`انربطت ${old.length} حركة`); } catch(err){ toast('ما قدرت أربطها: '+(err.message||err)); }
+}
 async function saveTx(){
   const amt = Number($('#t-amt').value), desc = $('#t-desc').value.trim(), type=$('#t-type').value;
   if (!desc) { toast('اكتبي الوصف'); return; }
