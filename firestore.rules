@@ -93,7 +93,8 @@ service cloud.firestore {
 
     // سجل التغييرات: الفريق يقرأ ويضيف فقط، ولا يُعدّل ولا يُحذف
     match /audit/{id} {
-      allow read, create: if isTeam();
+      allow create: if isTeam();
+      allow read: if em() in ['marah@valuecapital.sa'];   // نفس pageOnly['sys-audit'] في access.js
     }
     // إعدادات التواصل الداخلي: الفريق يقرأ، وصاحبة النظام تحدّث
     match /hrConfig/{id} {

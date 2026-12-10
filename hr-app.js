@@ -479,7 +479,7 @@ const ALIAS = {
   'ic-messages': ['ic-employees'], 'ic-reports': ['ic-dashboard'], 'pr-requests': ['ic-spend'], 'pr-vendors': ['ic-spend']
 };
 /* رابط بتبويب محدد: #الصفحة~التبويب (مثل #ic-events~cal) */
-const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] && !ACC.isHidden(areaOfRoute(r)) && !(ACC.isPageHidden && ACC.isPageHidden(r)) ? r : 'home'; };
+const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] && !ACC.isHidden(areaOfRoute(r)) && !(ACC.isPageHidden && ACC.isPageHidden(r)) && !(ACC.canSeePage && !ACC.canSeePage(S.uid, r)) ? r : 'home'; };
 /* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
 const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r] || r.includes('~')) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
 const NOYEAR = new Set(['cust', 'bud', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
@@ -521,7 +521,7 @@ function renderNav() {
     if (ACC.isHidden(AREA_OF_GROUP[n.g])) return '';
     const open = S.open[n.g] || n.items.some(i => i.k === r);
     return `<button class="grp" data-grp="${n.g}" aria-expanded="${open}">${esc(n.l)}<span class="pm">${open ? '−' : '+'}</span></button>
-      <div class="sub" ${open ? '' : 'hidden'}>${n.items.filter(i => !(i.k && ACC.isPageHidden && ACC.isPageHidden(i.k))).map(a).join('')}</div>`;
+      <div class="sub" ${open ? '' : 'hidden'}>${n.items.filter(i => !(i.k && ACC.isPageHidden && ACC.isPageHidden(i.k)) && !(i.k && ACC.canSeePage && !ACC.canSeePage(S.uid, i.k))).map(a).join('')}</div>`;
   }).join('');
   $$('#nav .grp').forEach(b => b.onclick = () => { S.open[b.dataset.grp] = b.getAttribute('aria-expanded') !== 'true'; lsSet('vc-hr-nav2', JSON.stringify(S.open)); renderNav(); });
   $$('#nav a').forEach(x => x.addEventListener('click', () => { $('#side').classList.toggle('open', false); $('#menuB').setAttribute('aria-expanded', 'false'); }));
@@ -1469,7 +1469,7 @@ window.HR = {
     const mark = k => { S.loaded.add(k); if (!S.ready && done()) { clearTimeout(timer); S.ready = true; S.ver++; render(); return; } schedule(); };
     const fail = k => e => { console.warn('hr', k, e && e.code); S.slow = true; mark(k); };
     for (const c of Object.keys(COLS)) S.unsub.push(db.collection(c).onSnapshot(s => { D[c] = s.docs.map(d => ({ ...d.data(), id: d.id })); mark(c); }, fail(c)));
-    S.unsub.push(db.collection('audit').orderBy('at', 'desc').limit(500).onSnapshot(s => { D.audit = s.docs.map(d => ({ ...d.data(), id: d.id })); schedule(); }, () => {}));
+    if (!ACC.canSeePage || ACC.canSeePage(S.uid, 'sys-audit')) S.unsub.push(db.collection('audit').orderBy('at', 'desc').limit(500).onSnapshot(s => { D.audit = s.docs.map(d => ({ ...d.data(), id: d.id })); schedule(); }, () => {}));
     S.unsub.push(db.doc('hrConfig/settings').onSnapshot(s => { S.settings = s.exists ? { ...DEF_SETTINGS, ...s.data() } : { ...DEF_SETTINGS }; mark('cfg:s'); }, fail('cfg:s')));
     if (window.BEN) try { window.BEN.start(db); } catch (e) { console.warn('ben', e); }   // مزايا الموظفين: اشتراكاتها مستقلة عشان ما تأخر تحميل اللوحة
   },
