@@ -774,16 +774,12 @@ function morningSummaryHtml() {
   const order = ['late', 'gov', 'fresh', 'approval', 'signature', 'invoice', 'events'];
   const items = morningItems().filter(x => x.count > 0)
     .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
-  return `<section class="card vc-morning" aria-label="ملخص اليوم">
-    <div class="card-h"><h3><span class="ico">${ico('clock')}</span>ملخص اليوم<small>${esc(dateAr(today()))} · للفريق</small></h3></div>
-    ${items.length ? `<div class="vc-morning-grid">${items.map(x => `<a class="vc-morning-item ${x.tone}" href="${esc(x.href)}">
-      <span class="vc-morning-ico">${ico(x.icon)}</span><span class="vc-morning-txt"><b>${esc(x.label)}</b><small>${esc(x.detail)}</small></span>
-      <span class="vc-morning-count">${x.count}</span></a>`).join('')}</div>
-    <p class="hint vc-morning-note">المتأخرات حسب أهداف أيام العمل بدون الجمعة والسبت، والانتهاءات الحكومية بأيام تقويمية. اضغطي أي بند لفتح قائمته.</p>`
+  return `<section class="card vc-morning vc-morning-compact" aria-label="ملخص اليوم">
+    <div class="card-h"><h3><span class="ico">${ico('clock')}</span>ملخص اليوم<small>${esc(dateAr(today()))}</small></h3></div>
+    ${items.length ? `<div class="vc-morning-chips">${items.map(x => `<a class="vc-morning-chip ${x.tone}" href="${esc(x.href)}" title="${esc(x.detail)}">${ico(x.icon)}<span>${esc(x.label)}</span><b>${x.count}</b></a>`).join('')}</div>`
     : '<p class="vc-morning-empty">لا شيء يحتاج متابعة اليوم</p>'}
   </section>`;
 }
-
 const repMonth = mm => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(mm || '')) ? String(mm) : today().slice(0, 7);
 const repLabel = mm => `${MONTHS[Number(mm.slice(5, 7)) - 1]} ${mm.slice(0, 4)}`;
 function managementData(mm) {
@@ -1043,27 +1039,27 @@ PAGES.home = {
   }
 };
 function heroScene() {
-  const conf = ['#F5C36B', '#FF9E7A', '#8FE3C0', '#B9A8FF', '#FFFFFF', '#F2A35E'];
+  const conf = ['#B9A8FF', '#8B6FD8', '#D9D0FF', '#FFFFFF', '#6A55B5', '#C9BBFF'];
   let c = '';
   for (let i = 0; i < 26; i++) { const x = 30 + (i * 37) % 640, w = 6 + (i % 3) * 3, dur = 5 + (i % 5) * 1.3, del = -(i * .73) % 7;
     c += `<rect class="cf" x="${x}" y="0" width="${w}" height="${w * 1.6}" rx="1.5" fill="${conf[i % conf.length]}" opacity=".85" style="animation-duration:${dur}s;animation-delay:${del}s"/>`; }
   let st = '';
-  [[90, 40], [210, 160], [380, 30], [520, 150], [620, 60], [300, 110], [470, 85]].forEach(([x, y], i) => { st += `<path class="tw" style="animation-delay:${i * .37}s" d="M${x} ${y - 9}l2.6 6.4 6.4 2.6-6.4 2.6L${x} ${y + 9}l-2.6-6.4-6.4-2.6 6.4-2.6z" fill="#FFE7A8"/>`; });
+  [[90, 40], [210, 160], [380, 30], [520, 150], [620, 60], [300, 110], [470, 85]].forEach(([x, y], i) => { st += `<path class="tw" style="animation-delay:${i * .37}s" d="M${x} ${y - 9}l2.6 6.4 6.4 2.6-6.4 2.6L${x} ${y + 9}l-2.6-6.4-6.4-2.6 6.4-2.6z" fill="#E6DEFF"/>`; });
   const d = new Date();
   return `<svg class="scene" viewBox="0 0 1200 220" preserveAspectRatio="xMinYMid slice" aria-hidden="true" style="direction:ltr">
     <g class="df"><circle cx="120" cy="190" r="90" fill="#fff" opacity=".06"/><circle cx="560" cy="-10" r="120" fill="#fff" opacity=".05"/></g>
-    <g class="df" style="animation-delay:-4s"><circle cx="760" cy="200" r="70" fill="#F5C36B" opacity=".08"/></g>
-    <path class="dr" d="M40 180 C110 150 140 170 190 140 S280 90 330 120 S430 60 480 80 S580 40 650 30" fill="none" stroke="#F5C36B" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+    <g class="df" style="animation-delay:-4s"><circle cx="760" cy="200" r="70" fill="#8B6FD8" opacity=".14"/></g>
+    <path class="dr" d="M40 180 C110 150 140 170 190 140 S280 90 330 120 S430 60 480 80 S580 40 650 30" fill="none" stroke="#C9BBFF" stroke-width="4" stroke-linecap="round" opacity=".9"/>
     ${c}${st}
-    <g class="rk" style="animation-delay:-1s"><g transform="translate(300 52)"><rect width="104" height="112" rx="16" fill="#fff"/><rect width="104" height="34" rx="16" fill="#C2600F"/><rect y="20" width="104" height="14" fill="#C2600F"/>
+    <g class="rk" style="animation-delay:-1s"><g transform="translate(300 52)"><rect width="104" height="112" rx="16" fill="#fff"/><rect width="104" height="34" rx="16" fill="#442182"/><rect y="20" width="104" height="14" fill="#442182"/>
       <text x="52" y="24" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">${esc(MONTHS[d.getMonth()])}</text><text x="52" y="88" text-anchor="middle" font-size="46" font-weight="700" fill="#2B1D63">${d.getDate()}</text></g></g>
-    <g class="fl"><g transform="translate(470 92)"><rect x="0" y="26" width="92" height="70" rx="10" fill="#F2A35E"/><rect x="-6" y="12" width="104" height="22" rx="8" fill="#FFB877"/><rect x="40" y="12" width="12" height="84" fill="#6A55B5"/>
+    <g class="fl"><g transform="translate(470 92)"><rect x="0" y="26" width="92" height="70" rx="10" fill="#6A55B5"/><rect x="-6" y="12" width="104" height="22" rx="8" fill="#8B6FD8"/><rect x="40" y="12" width="12" height="84" fill="#6A55B5"/>
       <path d="M46 12c-14-22-40-12-26 0zM46 12c14-22 40-12 26 0z" fill="none" stroke="#6A55B5" stroke-width="6" stroke-linecap="round"/></g></g>
-    <g class="fl" style="animation-delay:-2.2s"><g transform="translate(150 70)"><circle r="34" cx="34" cy="34" fill="#8FE3C0"/><path d="M20 36l10 10 20-22" fill="none" stroke="#1B6E45" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+    <g class="fl" style="animation-delay:-2.2s"><g transform="translate(150 70)"><circle r="34" cx="34" cy="34" fill="#D9D0FF"/><path d="M20 36l10 10 20-22" fill="none" stroke="#442182" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g>
   </svg>`;
 }
 function heroHtml(feat) {
-  return `<section class="hero hero-calm">
+  return `<section class="hero hero-calm hero-live">${heroScene()}
     <div class="txt"><h2>مرحبًا بكِ${ACC.nameOf && ACC.nameOf(S.uid) ? ' ' + esc(ACC.nameOf(S.uid)) : ''}</h2><p>مدار قيمة — التواصل الداخلي والمشتريات والعهدة في مكان واحد.</p>
     <span class="when">${esc(DOW[new Date().getDay()])}، ${esc(dateAr(today()))}${feat ? ` · القادم: ${esc(feat.title)}` : ''}</span></div></section>`;
 }
@@ -1915,18 +1911,7 @@ function globalSearch(q) {
     });
   });
 }
-function reportDlg() {
-  const m0 = repMonth(S.reportMonth || today().slice(0, 7));
-  openModal('تصدير تقرير الإدارة', `<label class="f">الشهر والسنة<input class="inp" type="month" id="rpM" value="${m0}"></label>
-    <p class="hint">تقرير مختصر بهوية قيمة المالية: طلبات وأوامر الشراء والمبالغ والحالات والمتأخرات والعهدة والميزانية المتاحة والانتهاءات الحكومية ومؤشرات الأداء والفعاليات ورضا الانضمام بملخص دون أسماء. رضا المشتريات خارج المنصة فلا يُضمّن.</p>`,
-    `<span></span><span class="actions"><button class="btn" data-close>إلغاء</button><button class="btn" id="rpCsv">${ico('download')}CSV</button><button class="btn" id="rpExcel">${ico('download')}Excel</button><button class="btn pri" id="rpGo">${ico('file')}طباعة / PDF</button></span>`,
-    m => {
-      const month = () => { S.reportMonth = repMonth($('#rpM', m).value || m0); return S.reportMonth; };
-      $('#rpGo', m).onclick = () => { const v = month(); closeModal(); openManagementPrint(v); };
-      $('#rpExcel', m).onclick = () => { const v = month(); closeModal(); exportXlsx(`تقرير-الإدارة-${v}.xlsx`, managementSheets(managementData(v))); };
-      $('#rpCsv', m).onclick = () => { const v = month(); closeModal(); saveFile(`ملخص-تقرير-الإدارة-${v}.csv`, new Blob([managementCsv(managementData(v))], { type: 'text/csv;charset=utf-8' })); };
-    });
-}
+function reportDlg() { location.hash = 'management-report'; }
 /* التقارير الشهرية من لوحة المشتريات والعهدة: تنفتح في تبويب جديد للطباعة أو الحفظ PDF */
 function monthRepDlg(kind) {
   const d = new Date(), m0 = (d.getDate() <= 7 ? new Date(d.getFullYear(), d.getMonth() - 1, 1) : d), mv = `${m0.getFullYear()}-${String(m0.getMonth() + 1).padStart(2, '0')}`;
