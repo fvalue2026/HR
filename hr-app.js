@@ -479,7 +479,6 @@ const NAV = [
   { g: 'fin', l: 'المالية', items: [
     { k: 'cust', l: 'العهدة', i: 'wallet', d: 'الرصيد والحركات' }] },
   { g: 'rep', l: 'التقارير', items: [   // صفحاتها في deptcost.js
-    { k: 'management-report', l: 'تصدير تقرير الإدارة', i: 'download', d: 'تقرير شهري PDF وExcel وCSV' },
     { k: 'dept-cost', l: 'تكاليف الإدارات', i: 'chart', d: 'تكلفة كل إدارة حسب التصنيف' }] },
   { g: 'sys', l: 'النظام', items: [
     { k: 'sys-users', l: 'المستخدمون والصلاحيات', i: 'shield' },
@@ -772,14 +771,16 @@ function morningItems() {
   ];
 }
 function morningSummaryHtml() {
-  const items = morningItems();
+  const order = ['late', 'gov', 'fresh', 'approval', 'signature', 'invoice', 'events'];
+  const items = morningItems().filter(x => x.count > 0)
+    .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   return `<section class="card vc-morning" aria-label="ملخص اليوم">
-    <div class="card-h"><h3><span class="ico">${ico('clock')}</span>ملخص اليوم<small>${esc(dateAr(today()))} · للفريق</small></h3>
-      <a class="btn sm" href="#management-report">${ico('download')}تصدير تقرير الإدارة</a></div>
-    <div class="vc-morning-grid">${items.map(x => `<a class="vc-morning-item ${x.tone}${x.count ? '' : ' is-zero'}" href="${esc(x.href)}">
+    <div class="card-h"><h3><span class="ico">${ico('clock')}</span>ملخص اليوم<small>${esc(dateAr(today()))} · للفريق</small></h3></div>
+    ${items.length ? `<div class="vc-morning-grid">${items.map(x => `<a class="vc-morning-item ${x.tone}" href="${esc(x.href)}">
       <span class="vc-morning-ico">${ico(x.icon)}</span><span class="vc-morning-txt"><b>${esc(x.label)}</b><small>${esc(x.detail)}</small></span>
       <span class="vc-morning-count">${x.count}</span></a>`).join('')}</div>
-    <p class="hint vc-morning-note">المتأخرات حسب أهداف أيام العمل بدون الجمعة والسبت، والانتهاءات الحكومية بأيام تقويمية. اضغطي أي بند لفتح قائمته.</p>
+    <p class="hint vc-morning-note">المتأخرات حسب أهداف أيام العمل بدون الجمعة والسبت، والانتهاءات الحكومية بأيام تقويمية. اضغطي أي بند لفتح قائمته.</p>`
+    : '<p class="vc-morning-empty">لا شيء يحتاج متابعة اليوم</p>'}
   </section>`;
 }
 
