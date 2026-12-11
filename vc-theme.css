@@ -489,3 +489,26 @@ body.vc-ready #app,body.vc-ready main{animation:vcPageRise .3s ease both}
   .vc-report-tools .actions .btn.pri{grid-column:auto}
 }
 @media print{.tw{overflow:visible!important}.tw::before{display:none!important}.tw table{min-width:0;width:100%}}
+
+/* حركة اللوحة الترحيبية + ملخص مضغوط */
+.hero.hero-live{position:relative;overflow:hidden;isolation:isolate}
+.hero.hero-live .scene{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.hero.hero-live .txt{position:relative;z-index:1;text-shadow:0 1px 10px rgba(35,16,80,.35)}
+.hero.hero-live .cf{animation:vcConfetti linear infinite}
+.hero.hero-live .tw{animation:vcTwinkle 2.6s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
+.hero.hero-live .df{animation:vcDrift 9s ease-in-out infinite alternate}
+.hero.hero-live .rk,.hero.hero-live .fl{animation:vcFloat 4.5s ease-in-out infinite alternate}
+.hero.hero-live .dr{stroke-dasharray:14 10;animation:vcDash 3.2s linear infinite}
+@keyframes vcConfetti{0%{transform:translateY(-30px) rotate(0)}100%{transform:translateY(250px) rotate(340deg)}}
+@keyframes vcTwinkle{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+@keyframes vcDrift{from{transform:translateX(0)}to{transform:translateX(-46px)}}
+@keyframes vcFloat{from{transform:translateY(0)}to{transform:translateY(-10px)}}
+@keyframes vcDash{to{stroke-dashoffset:-96}}
+.vc-morning-compact{padding-bottom:10px}
+.vc-morning-chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 16px 6px}
+.vc-morning-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--vc-line);border-radius:99px;background:var(--vc-card);color:var(--vc-ink);text-decoration:none;font-size:13px;font-weight:600}
+.vc-morning-chip svg{width:16px;height:16px;color:var(--vc-brand)}
+.vc-morning-chip b{min-width:24px;height:24px;padding:0 7px;border-radius:99px;display:inline-grid;place-items:center;background:var(--vc-brand);color:#fff;font-size:12.5px}
+.vc-morning-chip.warn b{background:var(--vc-warn)} .vc-morning-chip.bad b{background:var(--vc-bad)}
+@media (prefers-reduced-motion:reduce){.hero.hero-live .cf,.hero.hero-live .tw,.hero.hero-live .df,.hero.hero-live .rk,.hero.hero-live .fl,.hero.hero-live .dr{animation:none!important}}
+@media print{.hero.hero-live .scene{display:none!important}}
