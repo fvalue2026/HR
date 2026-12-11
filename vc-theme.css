@@ -434,6 +434,7 @@ body.vc-ready #app,body.vc-ready main{animation:vcPageRise .3s ease both}
 .vc-morning-item.bad .vc-morning-count{background:var(--vc-bad)}
 .vc-morning-item.is-zero .vc-morning-count{background:var(--vc-muted)}
 .vc-morning-note{margin:8px 16px 14px}
+.vc-morning-empty{margin:0;padding:2px 18px 16px;color:var(--vc-muted);font-size:13.5px}
 .vc-report-tools{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .vc-report-tools .f{min-width:min(260px,100%)}
 .vc-report-tools .actions{display:flex;gap:8px;flex-wrap:wrap}
