@@ -740,7 +740,8 @@ function morningItems() {
   const prs = X && X.ready() ? (X.D.prs || []) : [];
   const pos = X && X.ready() ? (X.D.pos || []) : [];
   const fresh = window.PROC ? PROC.newToday(prs) : [];
-  const awaiting = prs.filter(p => p.status === 'new');
+  const freshIds = new Set(fresh.map(p => p.id));
+  const awaiting = prs.filter(p => p.status === 'new' && !freshIds.has(p.id)); // الجديدة اليوم تظهر مرة واحدة في تنبيه نقطة مدار
   const lateKeys = new Set(), signature = [], invoice = [];
   prs.forEach(p => { const st = PROC.prStage(p); if (st && st.late) lateKeys.add('pr:' + p.id); });
   pos.forEach(o => PROC.poStages(o).forEach(st => {
@@ -757,7 +758,7 @@ function morningItems() {
     { key: 'fresh', icon: 'cart', label: 'طلبات جديدة اليوم', count: fresh.length, href: 'index.html?newToday=1#requests',
       detail: fresh.length ? 'وصلت اليوم ولم تُفتح بعد' : 'لا طلبات جديدة غير مفتوحة', tone: fresh.length ? 'info' : 'mut' },
     { key: 'approval', icon: 'list', label: 'بانتظار الاعتماد', count: awaiting.length, href: '#follow-up',
-      detail: awaiting.length ? 'طلبات شراء بحالة جديد' : 'لا طلبات بانتظار الاعتماد', tone: awaiting.length ? 'warn' : 'mut' },
+      detail: awaiting.length ? 'طلبات أخرى بحالة جديد، غير الجديدة اليوم' : 'لا طلبات أخرى بانتظار الاعتماد', tone: awaiting.length ? 'warn' : 'mut' },
     { key: 'late', icon: 'alert', label: 'متأخرات المشتريات', count: lateKeys.size, href: '#follow-up',
       detail: lateKeys.size ? 'تجاوزت هدف المرحلة بأيام العمل' : 'لا متأخرات عن أهداف المراحل', tone: lateKeys.size ? 'bad' : 'mut' },
     { key: 'signature', icon: 'doc', label: 'بانتظار التوقيع', count: signature.length, href: '#follow-up',
@@ -771,12 +772,17 @@ function morningItems() {
   ];
 }
 function morningSummaryHtml() {
-  const order = ['late', 'gov', 'fresh', 'approval', 'signature', 'invoice', 'events'];
-  const items = morningItems().filter(x => x.count > 0)
+  // عنصر واحد في الرئيسية يجمع تنبيه الطلبات الجديدة وملخص اليوم، دون تكرار
+  const order = ['late', 'gov', 'approval', 'signature', 'invoice', 'events'];
+  const all = morningItems();
+  const fresh = all.find(x => x.key === 'fresh');
+  const items = all.filter(x => x.key !== 'fresh' && x.count > 0)
     .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
-  return `<section class="card vc-morning vc-morning-compact" aria-label="ملخص اليوم">
-    <div class="card-h"><h3><span class="ico">${ico('clock')}</span>ملخص اليوم<small>${esc(dateAr(today()))}</small></h3></div>
-    ${items.length ? `<div class="vc-morning-chips">${items.map(x => `<a class="vc-morning-chip ${x.tone}" href="${esc(x.href)}" title="${esc(x.detail)}">${ico(x.icon)}<span>${esc(x.label)}</span><b>${x.count}</b></a>`).join('')}</div>`
+  const orbit = fresh && fresh.count ? `<a class="vc-orbit-alert vc-merged-orbit" href="${esc(fresh.href)}" aria-label="الطلبات الجديدة اليوم: ${fresh.count} لم تُفتح بعد" title="${esc(fresh.detail)}"><span class="vc-orbit" aria-hidden="true"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">طلبات جديدة اليوم</span><span class="vc-count">${fresh.count}</span></a>` : '';
+  const chips = items.map(x => `<a class="vc-morning-chip ${x.tone}" href="${esc(x.href)}" title="${esc(x.detail)}">${ico(x.icon)}<span>${esc(x.label)}</span><b>${x.count}</b></a>`).join('');
+  return `<section class="card vc-morning vc-morning-compact vc-merged-today" aria-label="متابعة اليوم">
+    <div class="card-h"><h3><span class="ico">${ico('clock')}</span>متابعة اليوم<small>${esc(dateAr(today()))}</small></h3></div>
+    ${(orbit || chips) ? `<div class="vc-morning-chips">${orbit}${chips}</div>`
     : '<p class="vc-morning-empty">لا شيء يحتاج متابعة اليوم</p>'}
   </section>`;
 }

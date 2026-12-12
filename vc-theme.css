@@ -512,3 +512,8 @@ body.vc-ready #app,body.vc-ready main{animation:vcPageRise .3s ease both}
 .vc-morning-chip.warn b{background:var(--vc-warn)} .vc-morning-chip.bad b{background:var(--vc-bad)}
 @media (prefers-reduced-motion:reduce){.hero.hero-live .cf,.hero.hero-live .tw,.hero.hero-live .df,.hero.hero-live .rk,.hero.hero-live .fl,.hero.hero-live .dr{animation:none!important}}
 @media print{.hero.hero-live .scene{display:none!important}}
+
+/* ---------- متابعة اليوم: تنبيه الطلبات الجديدة والملخص في عنصر واحد ---------- */
+.vc-merged-today .vc-morning-chips{align-items:center}
+.vc-merged-orbit{min-height:38px;padding-block:5px}
+@media screen and (max-width:720px){.vc-merged-orbit .vc-orbit-label{display:inline}}
