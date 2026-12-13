@@ -860,7 +860,7 @@ async function submitPR(){
     S.prSent = true; setMsg('✅ تم إرسال الطلب بنجاح برقم '+no+'! سيتم التواصل معك عند مراجعته.','success');
     const m = $('.meta-value'); if (m) m.textContent='تم الإرسال ✓';
     setTimeout(()=>{ S.draft=newDraft(); S.prSent=false; if(S.view==='new') render(); }, 3500);
-  } catch(err){ if (sendBtn) sendBtn.disabled = false; if (sendBtnB) sendBtnB.disabled = false; setMsg('❌ فشل الإرسال ('+(err&&err.code||'خطأ')+'). تحقق من الإنترنت وحاولي مجدداً','error'); }
+  } catch(err){ if (sendBtn) sendBtn.disabled = false; if (sendBtnB) sendBtnB.disabled = false; setMsg(err&&err.code==='permission-denied' ? '❌ فشل الإرسال: رفضت صلاحيات قاعدة البيانات العملية (permission-denied)، وليست مشكلة إنترنت. أبلغي قسم المشتريات.' : '❌ فشل الإرسال ('+(err&&err.code||'خطأ')+'). تحقق من الإنترنت وحاولي مجدداً','error'); }
 }
 
 /* ===== عرض الطلب (قراءة فقط، بنفس شكل النموذج) ===== */
