@@ -201,7 +201,7 @@ function M() {
     if (!IC_COUNT.has(r.status)) continue;
     const p = r.procId ? prById[r.procId] : null;
     entries.push({ src: 'ic', id: r.id, title: r.title, amount: num(r.amount), paid: r.status === 'paid', date: r.date || '', year: bYear[r.budgetId] || yOf(r.date),
-      budgetId: r.budgetId || '', lineId: r.lineId || '', eventId: r.eventId || (p && p.eventId) || '', procId: r.procId || '', category: (p && p.category) || 'التواصل الداخلي' });
+      budgetId: r.budgetId || '', lineId: r.lineId || '', eventId: r.eventId || (p && p.eventId) || '', procId: r.procId || '', category: (p && p.category) || 'التواصل الداخلي', subItem: r.subItem || '', empId: r.empId || '' });
   }
   for (const p of D.pr_requests) {
     if (!PR_COUNT.has(p.status) || refBy[p.id]) continue;
@@ -336,7 +336,8 @@ function openForm({ title, fields, value = {}, onSave, onDelete, readonly, note,
     else if (f.t === 'textarea') inp = `<textarea class="inp" id="${id}" data-k="${f.k}" rows="${f.rows || 3}" ${dis}>${esc(val)}</textarea>`;
     else if (f.t === 'list') inp = `<input class="inp" id="${id}" data-k="${f.k}" list="${id}_dl" value="${esc(val)}" ${dis}><datalist id="${id}_dl">${opts(f).map(o => `<option value="${esc(o)}">`).join('')}</datalist>`;
     else inp = `<input class="inp" id="${id}" data-k="${f.k}" type="${f.t === 'number' ? 'text' : f.t || 'text'}" ${f.t === 'number' ? 'inputmode="decimal"' : ''} value="${esc(val)}" ${dis}>`;
-    return `<label class="f ${f.full ? 'full' : ''}" for="${id}"><span>${esc(f.l)}${f.req ? ' *' : ''}</span>${inp}${f.hint ? `<span class="hint" data-hint="${f.k}">${esc(typeof f.hint === 'function' ? f.hint(v) : f.hint)}</span>` : ''}</label>`;
+    /* show (اختياري): دالة تحدد ظهور الحقل حسب قيم النموذج */
+    return `<label class="f ${f.full ? 'full' : ''}" for="${id}" data-fk="${f.k}" ${f.show && !f.show(v) ? 'hidden' : ''}><span>${esc(f.l)}${f.req ? ' *' : ''}</span>${inp}${f.hint ? `<span class="hint" data-hint="${f.k}">${esc(typeof f.hint === 'function' ? f.hint(v) : f.hint)}</span>` : ''}</label>`;
   };
   const body = (note ? `<div class="banner info">${note}</div>` : '') + `<form class="form" id="frm" novalidate>${fields.map(fieldHtml).join('')}</form>`;
   const foot = `<span>${onDelete && !readonly ? '<button class="btn danger" id="delB" type="button">حذف</button>' : ''}</span>
@@ -348,7 +349,9 @@ function openForm({ title, fields, value = {}, onSave, onDelete, readonly, note,
       if (onChange) { const patch = onChange(v, changed) || {}; for (const [k, val] of Object.entries(patch)) { v[k] = val; const el = $('#ff_' + k, m); if (el) el.value = val; } }
       for (const f of fields) {
         if (typeof f.o === 'function' && f.t === 'select') { const el = $('#ff_' + f.k, m); const cur = v[f.k]; const os = opts(f); el.innerHTML = os.map(([a, b]) => `<option value="${esc(a)}">${esc(b)}</option>`).join(''); el.value = os.some(o => String(o[0]) === String(cur)) ? cur : (os[0] ? os[0][0] : ''); v[f.k] = el.value; }
+        if (typeof f.o === 'function' && f.t === 'list') { const dl = $('#ff_' + f.k + '_dl', m); if (dl) dl.innerHTML = opts(f).map(o => `<option value="${esc(o)}">`).join(''); }
         if (typeof f.hint === 'function') { const h = $(`[data-hint="${f.k}"]`, m); if (h) h.textContent = f.hint(v); }
+        if (f.show) { const lb = $(`[data-fk="${f.k}"]`, m); if (lb) lb.hidden = !f.show(v); }
       }
     };
     $('#frm', m).addEventListener('change', e => refresh(e.target.dataset.k));
@@ -1097,6 +1100,31 @@ const lineName = id => (D.ic_lines.find(l => l.id === id) || {}).name || '';
 const evName = id => (D.ic_events.find(e => e.id === id) || {}).name || '';
 const budName = id => (D.ic_budgets.find(b => b.id === id) || {}).label || '';
 
+/* ---------- الموظف وتفصيل الصرف في حركات الصرف (حقول اختيارية: empId، subItem، dept) ----------
+   البنود الخاصة بالموظفين (ميلاد، استقرار، تكريم، مولود، توديع، زواج، ترقية) يظهر فيها اختيار الموظف.
+   البند يقدر يحدد ذلك يدويًا بالحقل perEmp ('yes' / 'no')، والافتراضي حسب اسم البند. */
+const EMP_LINE_RE = /ميلاد|استقرار|تكريم|سنوات|مولود|توديع|زواج|ترقية|ترقيه/;
+const isEmpLine = id => { const l = D.ic_lines.find(x => x.id === id); if (!l) return false; return l.perEmp === 'yes' || (l.perEmp !== 'no' && EMP_LINE_RE.test(l.name || '')); };
+const subList = v => (Array.isArray(v) ? v : String(v || '').split(/\n|،|,/)).map(s => String(s).trim()).filter(Boolean);
+/* خيارات التفصيل: المحفوظة في البند + المستخدمة سابقًا في حركاته */
+const lineSubs = id => { const l = D.ic_lines.find(x => x.id === id); return [...new Set([...subList(l && l.subItems), ...D.ic_requests.filter(r => r.lineId === id && r.subItem).map(r => r.subItem)])]; };
+const empOpts = () => [['', '— اختاري الموظف —'], ...[...D.ic_employees].sort((a, b) => (a.status === 'left') - (b.status === 'left') || String(a.name).localeCompare(String(b.name), 'ar'))
+  .map(e => [e.id, `${e.name}${e.empNo ? ' · ' + e.empNo : ''}${e.status === 'left' ? ' (غادر)' : ''}`])];
+const empById = id => D.ic_employees.find(e => e.id === id) || null;
+/* تطبيع النص العربي للمطابقة: الهمزات والتاء المربوطة والمسافات */
+const normAr = s => String(s || '').replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim().toLowerCase();
+/* حفظ خيار تفصيل جديد في البند (إذا كتبته المستخدمة لأول مرة) */
+async function addSubToLine(lineId, sub) {
+  const l = D.ic_lines.find(x => x.id === lineId); sub = String(sub || '').trim();
+  if (!l || !sub || subList(l.subItems).includes(sub)) return;
+  try { await S.db.collection('ic_lines').doc(l.id).update({ subItems: [...subList(l.subItems), sub] }); } catch (e) {}
+}
+/* ملخص الصرف حسب التفصيل لبند معيّن */
+function subBreak(entries, lineId) {
+  const g = {}; for (const e of entries) if (e.lineId === lineId && e.subItem) g[e.subItem] = (g[e.subItem] || 0) + e.amount;
+  return Object.entries(g).sort((a, b) => b[1] - a[1]);
+}
+
 function icReqForm(rec) {
   const isNew = !rec.id, ap = currentApproved(S.year) || D.ic_budgets.find(b => Number(b.year) === S.year);
   const v = isNew ? { id: newId('r'), type: 'request', budgetId: ap ? ap.id : '', lineId: '', date: yOf(today()) === S.year ? today() : `${S.year}-01-01`, title: '', beneficiary: '', amount: '', vendor: '', status: 'approved', eventId: '', procId: '', number: '', invoiceNo: '', paidDate: '', note: '', ...rec } : rec;
@@ -1109,18 +1137,28 @@ function icReqForm(rec) {
       { k: 'title', l: 'البيان', req: 1, full: 1 },
       { k: 'budgetId', l: 'الميزانية', t: 'select', o: () => [['', '— خارج الميزانية / بدون ربط —'], ...yBudgetOpts(0, false)] },
       { k: 'lineId', l: 'البند', t: 'select', o: x => x.budgetId ? lineOpts(x.budgetId) : [['', 'خارج الميزانية']] },
+      { k: 'subItem', l: 'تفصيل الصرف', t: 'list', o: x => lineSubs(x.lineId), show: x => !!x.lineId || !!x.subItem, hint: 'اختاري من القائمة أو اكتبي تفصيلًا جديدًا (مثل: المكافأة، الدرع، الضيافة) ويُحفظ في البند.' },
+      { k: 'empId', l: 'الموظف', t: 'select', o: () => empOpts(), show: x => isEmpLine(x.lineId) || !!x.empId, hint: x => { const e = empById(x.empId); return e ? [e.dept, e.empNo ? 'الرقم ' + e.empNo : ''].filter(Boolean).join(' · ') : 'يرتبط الصرف بالموظف ويظهر عنده «تم الصرف».'; } },
       { k: 'date', l: 'التاريخ', t: 'date' },
       { k: 'amount', l: 'المبلغ (ريال)', t: 'number', req: 1 },
       { k: 'status', l: 'الحالة', t: 'select', o: Object.entries(IC_ST) },
       { k: 'beneficiary', l: 'المستفيد' },
+      { k: 'dept', l: 'الإدارة', t: 'list', o: () => [...new Set([...D.ic_employees.map(e => e.dept), ...D.ic_requests.map(r => r.dept)].filter(Boolean))].sort() },
       { k: 'vendor', l: 'المورد', t: 'list', o: () => D.vendors.map(x => x.name) },
       { k: 'eventId', l: 'الفعالية المرتبطة', t: 'select', o: () => eventOpts(0) },
       { k: 'procId', l: 'طلب الشراء المرتبط', t: 'select', o: () => prOpts(0), hint: x => x.procId ? 'يُحتسب مرة واحدة: طلب الشراء المرتبط لن يُضاف مرة أخرى للإنفاق.' : '' },
       { k: 'poId', l: 'أمر الشراء الرسمي المرتبط', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? DASH().D.pos.filter(o => o.cat === 'التواصل الداخلي' && o.status !== 'cancelled').map(o => [o.id, `${PROC.displayNo(o)} · ${o.vendorName || ''} (${fmt(o.total)})`]) : [])], hint: x => x.poId ? 'أمر الشراء المرتبط لن يُحتسب مرة ثانية.' : 'أوامر الشراء المصنفة «التواصل الداخلي» تُحتسب تلقائيًا؛ اربطيها هنا فقط إذا سجلتِ نفس المبلغ في هذا الطلب.' },
       { k: 'number', l: 'رقم الطلب' }, { k: 'invoiceNo', l: 'رقم الفاتورة' }, { k: 'paidDate', l: 'تاريخ السداد', t: 'date' },
       { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
-    onChange: (x, k) => { if (k === 'procId' && x.procId) { const p = D.pr_requests.find(q => q.id === x.procId); if (p) return { amount: x.amount || prCost(p), title: x.title || p.title, vendor: x.vendor || p.vendor || '', eventId: x.eventId || p.eventId || '' }; } },
-    onSave: x => save('ic_requests', { ...x, type: spType(x), lineId: x.budgetId ? x.lineId : '', amount: num(x.amount) }, x.title),
+    onChange: (x, k) => {
+      if (k === 'procId' && x.procId) { const p = D.pr_requests.find(q => q.id === x.procId); if (p) return { amount: x.amount || prCost(p), title: x.title || p.title, vendor: x.vendor || p.vendor || '', eventId: x.eventId || p.eventId || '' }; }
+      if (k === 'empId' && x.empId) { const e = empById(x.empId); if (e) return { beneficiary: e.name, dept: e.dept || x.dept || '', title: x.title || [lineName(x.lineId), e.name].filter(Boolean).join(' — ') }; }
+    },
+    onSave: async x => {
+      const lineId = x.budgetId ? x.lineId : '', empId = isEmpLine(lineId) || x.empId ? x.empId || '' : '';
+      await save('ic_requests', { ...x, type: spType(x), lineId, empId, subItem: lineId ? x.subItem || '' : '', amount: num(x.amount) }, x.title);
+      if (lineId && x.subItem) await addSubToLine(lineId, x.subItem);
+    },
     onDelete: isNew ? null : x => remove('ic_requests', x, x.title).then(closeModal)
   });
 }
@@ -1177,12 +1215,15 @@ function budgetForm(rec) {
 }
 function lineForm(rec) {
   const isNew = !rec.id;
-  const v = isNew ? { id: newId('l'), budgetId: rec.budgetId, name: '', qty: '', unit: '', amount: '', order: D.ic_lines.filter(l => l.budgetId === rec.budgetId).length + 1, ...rec } : rec;
+  const v0 = isNew ? { id: newId('l'), budgetId: rec.budgetId, name: '', qty: '', unit: '', amount: '', perEmp: '', subItems: '', order: D.ic_lines.filter(l => l.budgetId === rec.budgetId).length + 1, ...rec } : rec;
+  const v = { perEmp: '', ...v0, subItems: subList(v0.subItems).join('\n') };
   openForm({
     title: isNew ? 'بند جديد' : 'تعديل البند', value: v, readonly: !can('ic'),
     fields: [{ k: 'name', l: 'اسم البند', req: 1, full: 1 }, { k: 'qty', l: 'العدد (نص حر)', hint: 'مثال: 12 جلسة' }, { k: 'unit', l: 'تكلفة الوحدة (نص حر)' },
-      { k: 'amount', l: 'المبلغ (ريال)', t: 'number', req: 1 }, { k: 'order', l: 'الترتيب', t: 'number' }, { k: 'budgetId', l: 'الميزانية', t: 'select', o: () => yBudgetOpts(0, false) }],
-    onSave: async x => { await save('ic_lines', { ...x, amount: num(x.amount), order: num(x.order) }, x.name); await syncBudget(x.budgetId); },
+      { k: 'amount', l: 'المبلغ (ريال)', t: 'number', req: 1 }, { k: 'order', l: 'الترتيب', t: 'number' }, { k: 'budgetId', l: 'الميزانية', t: 'select', o: () => yBudgetOpts(0, false) },
+      { k: 'perEmp', l: 'مرتبط بالموظفين؟', t: 'select', o: [['', 'تلقائي حسب اسم البند'], ['yes', 'نعم: اختيار الموظف في كل صرف'], ['no', 'لا']] },
+      { k: 'subItems', l: 'خيارات تفصيل الصرف', t: 'textarea', full: 1, rows: 3, hint: 'كل خيار في سطر، مثل: المكافأة النقدية، الدرع، الاحتفال والضيافة. تظهر كخيارات عند تسجيل الصرف على هذا البند.' }],
+    onSave: async x => { await save('ic_lines', { ...x, amount: num(x.amount), order: num(x.order), subItems: subList(x.subItems) }, x.name); await syncBudget(x.budgetId); },
     onDelete: isNew ? null : async x => { await remove('ic_lines', x, x.name); closeModal(); }
   });
 }
@@ -1223,11 +1264,11 @@ PAGES['ic-dashboard'] = {
       ${ic.budgets.map(b => { const u = ic.byB[b.id], ls = ic.lines.filter(l => l.budgetId === b.id); const used = u.spent + u.committed;
         return `<section class="card mt"><div class="card-h"><h3>${esc(b.label)} ${stChip(B_ST, b.status, ['approved'], ['closed'])}<small>${esc(dateAr(b.start))} – ${esc(dateAr(b.end))}${b.approvedOn ? ' · اعتماد ' + esc(dateAr(b.approvedOn)) : ''}</small></h3>
           <div style="min-width:220px">${pbar(used, num(b.amount))}<div class="hint num">${fmt(used)} من ${fmt(b.amount)} ريال</div></div></div>
-          ${table([{ h: 'البند', v: l => `<b>${esc(l.name)}</b><div class="hint">${esc([l.qty, l.unit].filter(Boolean).join(' × '))}</div>` }, { h: 'المعتمد', n: 1, v: l => fmt(l.amount) },
+          ${table([{ h: 'البند', v: l => { const sb = subBreak(ic.ent, l.id); return `<b>${esc(l.name)}</b><div class="hint">${esc([l.qty, l.unit].filter(Boolean).join(' × '))}</div>${sb.length ? `<div class="hint">${sb.map(([k, a]) => `${esc(k)} <span class="num">${fmt(a)}</span>`).join(' · ')}</div>` : ''}`; } }, { h: 'المعتمد', n: 1, v: l => fmt(l.amount) },
             { h: 'مسدد', n: 1, v: l => fmt(ic.byL[l.id].spent) }, { h: 'التزامات', n: 1, v: l => fmt(ic.byL[l.id].committed) },
-            { h: 'المتبقي', n: 1, v: l => { const r = num(l.amount) - ic.byL[l.id].spent - ic.byL[l.id].committed; return `<span style="color:${r < 0 ? 'var(--bad)' : 'inherit'}">${fmt(r)}</span>`; } },
+            { h: 'المتبقي', n: 1, v: l => { if (b.status === 'unknown' && !num(l.amount)) return '<span class="hint">—</span>'; const r = num(l.amount) - ic.byL[l.id].spent - ic.byL[l.id].committed; return `<span style="color:${r < 0 ? 'var(--bad)' : 'inherit'}">${fmt(r)}</span>`; } },
             { h: 'الاستهلاك', v: l => pbar(ic.byL[l.id].spent + ic.byL[l.id].committed, num(l.amount)) }], ls,
-            { empty: 'لا توجد بنود لهذه الميزانية', total: ['الإجمالي', fmt(ls.reduce((a, l) => a + num(l.amount), 0)), fmt(u.spent), fmt(u.committed), fmt(num(b.amount) - used), ''] })}
+            { empty: 'لا توجد بنود لهذه الميزانية', total: ['الإجمالي', fmt(ls.reduce((a, l) => a + num(l.amount), 0)), fmt(u.spent), fmt(u.committed), b.status === 'unknown' && !num(b.amount) ? '—' : fmt(num(b.amount) - used), ''] })}
           ${(() => { const un = ic.ent.filter(e => e.budgetId === b.id && !ic.byL[e.lineId]); return un.length ? `<div class="pad hint">صرف غير مربوط ببند: <b class="num">${fmt(un.reduce((a, e) => a + e.amount, 0))} ريال</b> (${un.map(e => esc(e.title)).slice(0, 4).join('، ')})</div>` : ''; })()}</section>`; }).join('') || `<div class="card mt empty">لا توجد ميزانيات لسنة ${y}. <a href="#ic-setup">أضيفي ميزانية</a></div>`}
       <div class="grid g2 mt"><section class="card"><div class="card-h"><h3>المصروف حسب البند<small>المسدد والالتزامات</small></h3></div><div class="pad">${hbars(ic.lines.map(l => [l.name, ic.byL[l.id].spent + ic.byL[l.id].committed]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]))}</div></section>
         <section class="card"><div class="card-h"><h3>الفعاليات المنفذة<small>${done.length} من ${evs.length} فعالية</small></h3><a class="more" href="#ic-events" style="text-decoration:none">كل الفعاليات ‹</a></div>${table([{ h: 'التاريخ', v: e => esc(e.date), nw: 1 }, { h: 'الفعالية', v: e => esc(e.name) }, { h: 'ما تم تنفيذه', v: e => esc(e.execution || '—') }, { h: 'التكلفة', n: 1, v: e => fmt(eventCost(e.id).reduce((a, x) => a + x.amount, 0) || e.costSpent) }], done, { empty: 'لا توجد فعاليات منفذة' })}</section></div>
@@ -1245,7 +1286,7 @@ PAGES['ic-dashboard'] = {
       exportXlsx(`تقرير-التواصل-الداخلي-${y}.xlsx`, [
         ['الميزانيات', ic.budgets.map(b => ({ 'الميزانية': b.label, 'الحالة': B_ST[b.status] || b.status, 'من': b.start, 'إلى': b.end, 'المبلغ': num(b.amount), 'مسدد': ic.byB[b.id].spent, 'التزامات': ic.byB[b.id].committed }))],
         ['البنود', ic.lines.map(l => ({ 'الميزانية': budName(l.budgetId), 'البند': l.name, 'العدد': l.qty, 'الوحدة': l.unit, 'المعتمد': num(l.amount), 'مسدد': ic.byL[l.id].spent, 'التزامات': ic.byL[l.id].committed, 'المتبقي': num(l.amount) - ic.byL[l.id].spent - ic.byL[l.id].committed }))],
-        ['المصروفات', D.ic_requests.filter(r => bIds.has(r.budgetId) || (!r.budgetId && yOf(r.date) === y)).map(r => ({ 'التاريخ': r.date, 'النوع': SP_TYPES[spType(r)], 'البيان': r.title, 'المستفيد': r.beneficiary, 'البند': r.budgetId ? lineName(r.lineId) : 'خارج الميزانية', 'الفعالية': evName(r.eventId), 'المبلغ': num(r.amount), 'الحالة': IC_ST[r.status] || r.status, 'الفاتورة': r.invoiceNo || '', 'السداد': r.paidDate || '' }))],
+        ['المصروفات', D.ic_requests.filter(r => bIds.has(r.budgetId) || (!r.budgetId && yOf(r.date) === y)).map(r => ({ 'التاريخ': r.date, 'النوع': SP_TYPES[spType(r)], 'البيان': r.title, 'المستفيد': r.beneficiary, 'البند': r.budgetId ? lineName(r.lineId) : 'خارج الميزانية', 'تفصيل الصرف': r.subItem || '', 'الموظف': (empById(r.empId) || {}).name || '', 'الإدارة': r.dept || '', 'الفعالية': evName(r.eventId), 'المبلغ': num(r.amount), 'الحالة': IC_ST[r.status] || r.status, 'الفاتورة': r.invoiceNo || '', 'السداد': r.paidDate || '' }))],
         ['الفعاليات', D.ic_events.filter(e => yOf(e.date) === y).map(e => ({ 'التاريخ': e.date, 'الفعالية': e.name, 'النوع': e.type || e.dept, 'الحالة': EV_ST[e.status] || e.status, 'التقديري': num(e.estCost), 'الفعلي': eventCost(e.id).reduce((a, x) => a + x.amount, 0) || num(e.costSpent), 'الفكرة': e.idea, 'المنفذ': e.execution }))],
         ['الموظفون', D.ic_employees.map(e => ({ 'الرقم': e.empNo, 'الاسم': e.name, 'الإدارة': e.dept, 'الانضمام': e.joinDate, 'الميلاد (يوم/شهر)': (e.birthDate ? e.birthDate.slice(5) : e.birthday || '').split('-').reverse().join('/'), 'الحالة': e.status === 'left' ? 'غادر' : 'على رأس العمل' }))],
         ['الاستحقاقات', annivs(y).filter(a => ENT_K[a.kind]).map(a => ({ 'النوع': ENT_K[a.kind], 'التاريخ': a.date, 'الموظف': a.emp.name, 'المبلغ': a.amount }))],
@@ -1423,13 +1464,16 @@ const ENT_K = { birthday: 'أعياد الميلاد', y1: 'مكافأة الا�
 const ENT_LINE = { birthday: /ميلاد/, y1: /استقرار|سنة/, y5: /5 سنوات/, y10: /10 سنوات/ };
 function entPaid(a, y) {
   const n = String(a.emp.name || '').trim(), re = ENT_LINE[a.kind];
-  return D.ic_requests.some(r => IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y && String(r.beneficiary || '').trim() === n && re.test(lineName(r.lineId) + ' ' + r.title));
+  return D.ic_requests.some(r => IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y && (r.empId ? r.empId === a.emp.id : String(r.beneficiary || '').trim() === n) && re.test(lineName(r.lineId) + ' ' + r.title));
 }
 /* استحقاقات الموظف لهذه السنة وحالة صرفها (تظهر عند فتح الموظف) */
 function empEntNote(e) {
   const y = S.year, t = today(), list = annivs(y).filter(a => ENT_K[a.kind] && a.emp.id === e.id);
-  if (!list.length) return `استحقاقات ${y}: لا توجد استحقاقات لهذا الموظف هذه السنة.`;
-  return `<b>استحقاقات ${y}</b><ul style="margin:6px 0 0;padding-inline-start:18px">${list.map(a => `<li>${esc(ENT_K[a.kind])} · <span class="num">${esc(a.date)}</span> · <span class="num">${fmt(a.amount)}</span> ريال · ${entPaid(a, y) ? '<span class="chip good">تم الصرف</span>' : a.date < t ? '<span class="chip warn">لم يُسجّل صرف</span>' : '<span class="chip mut">قادم</span>'}</li>`).join('')}</ul>`;
+  /* كل ما صُرف للموظف هذه السنة (الحركات المرتبطة به بالاختيار) */
+  const sp = D.ic_requests.filter(r => r.empId === e.id && IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const spHtml = sp.length ? `<div style="margin-top:8px"><b>المصروف للموظف ${y}</b> · <span class="num">${fmt(sp.reduce((a, r) => a + num(r.amount), 0))}</span> ريال<ul style="margin:6px 0 0;padding-inline-start:18px">${sp.map(r => `<li>${esc(lineName(r.lineId) || r.title)}${r.subItem ? ' · ' + esc(r.subItem) : ''} · <span class="num">${esc(r.date || '—')}</span> · <span class="num">${fmt(r.amount)}</span> ريال</li>`).join('')}</ul></div>` : '';
+  if (!list.length) return `استحقاقات ${y}: لا توجد استحقاقات لهذا الموظف هذه السنة.${spHtml}`;
+  return `<b>استحقاقات ${y}</b><ul style="margin:6px 0 0;padding-inline-start:18px">${list.map(a => `<li>${esc(ENT_K[a.kind])} · <span class="num">${esc(a.date)}</span> · <span class="num">${fmt(a.amount)}</span> ريال · ${entPaid(a, y) ? '<span class="chip good">تم الصرف</span>' : a.date < t ? '<span class="chip warn">لم يُسجّل صرف</span>' : '<span class="chip mut">قادم</span>'}</li>`).join('')}</ul>${spHtml}`;
 }
 function empListHtml() {
     const pg = 'ic-employees', q = F(pg, 'q'), dp = F(pg, 'dp'), st = F(pg, 'st', 'active'), t = today();
@@ -1695,7 +1739,7 @@ PAGES['ic-setup'] = {
       `<div class="grid g12"><section class="card">${table([{ h: 'السنة', v: x => `<b>${esc(x.year)}</b>` }, { h: 'الميزانية', v: x => `${esc(x.label)}${x.id === bid ? ' <span class="chip co">معروضة</span>' : ''}` }, { h: 'الحالة', v: x => stChip(B_ST, x.status, ['approved'], ['closed']) }, { h: 'المبلغ', n: 1, v: x => fmt(x.amount) }], bs, { empty: 'لا توجد ميزانيات', click: x => x.id })}</section>
       <section class="card">${b ? `<div class="card-h"><h3>${esc(b.label)}<small>${esc(b.source || '')}</small></h3><span class="actions"><button class="btn sm" data-act="editB">${ico('edit')}الميزانية</button><button class="btn sm pri" data-act="newL">${ico('plus')}بند</button></span></div>
         ${b.note ? `<div class="pad hint" style="padding-bottom:0">${esc(b.note)}</div>` : ''}
-        ${table([{ h: '#', v: l => esc(l.order ?? '') }, { h: 'البند', v: l => `<b>${esc(l.name)}</b>` }, { h: 'العدد', v: l => esc(l.qty || '') }, { h: 'الوحدة', v: l => esc(l.unit || '') }, { h: 'المبلغ', n: 1, v: l => fmt(l.amount) }], ls,
+        ${table([{ h: '#', v: l => esc(l.order ?? '') }, { h: 'البند', v: l => `<b>${esc(l.name)}</b>${subList(l.subItems).length ? `<div class="hint">التفصيل: ${subList(l.subItems).map(esc).join('، ')}</div>` : ''}${isEmpLine(l.id) ? ' <span class="chip co">بالموظف</span>' : ''}` }, { h: 'العدد', v: l => esc(l.qty || '') }, { h: 'الوحدة', v: l => esc(l.unit || '') }, { h: 'المبلغ', n: 1, v: l => fmt(l.amount) }], ls,
           { empty: 'لا توجد بنود', click: l => 'l:' + l.id, total: ['', 'الإجمالي', '', '', fmt(ls.reduce((s, l) => s + num(l.amount), 0))] })}` : '<div class="empty">اختاري ميزانية</div>'}</section></div>`;
   },
   mount(root) {
@@ -1752,6 +1796,80 @@ async function importEmployeesXlsx(file) {
   });
   await runImport({ cols: { ic_employees: out } }, 'merge', 'موظفون من Excel: ' + file.name);
 }
+/* ---------- المصروفات من Excel ----------
+   أعمدة القالب: التاريخ، الميزانية، البند، تفصيل الصرف، البيان، الرقم الوظيفي، الموظف، الإدارة، المبلغ، الحالة، الفعالية، رقم الفاتورة، ملاحظات.
+   المطابقة: الميزانية بالاسم (أو حسب التاريخ)، البند بالاسم داخل الميزانية، الموظف بالرقم الوظيفي ثم بالاسم.
+   الاستبدال يحذف «طلبات الصرف» (ic_requests) فقط، وينزّل نسخة احتياطية منها قبل الحذف. المشتريات والعهدة ما تتأثر. */
+const SPEND_COLS = ['التاريخ', 'الميزانية', 'البند', 'تفصيل الصرف', 'البيان', 'الرقم الوظيفي', 'الموظف', 'الإدارة', 'المبلغ', 'الحالة', 'الفعالية', 'رقم الفاتورة', 'ملاحظات'];
+const ST_AR = { 'مسدد': 'paid', 'مدفوع': 'paid', 'تم الصرف': 'paid', 'معتمد': 'approved', 'التزام': 'approved', 'بانتظار السداد': 'awaiting_payment', 'مسوده': 'draft', 'مسودة': 'draft', 'غير محتسب': 'draft', 'مرفوض': 'rejected' };
+function spendTemplate() { exportXlsx('قالب-مصروفات-التواصل-الداخلي.xlsx', [['المصروفات', [Object.fromEntries(SPEND_COLS.map(c => [c, '']))]]]); }
+async function importSpendXlsx(file, replace) {
+  const X = window.XLSX; const wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  const raw = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+  if (!raw.length) { toast('الملف فارغ', 'bad'); return; }
+  const keys = Object.keys(raw[0]), col = name => keys.find(k => normAr(k) === normAr(name));
+  const K = Object.fromEntries(SPEND_COLS.map(c => [c, col(c)]));
+  if (!K['المبلغ'] || !K['البند'] && !K['البيان']) { toast('لازم يكون في الملف عمود «المبلغ» وعمود «البند» أو «البيان». نزّلي القالب من نفس الصفحة.', 'bad'); return; }
+  const g = (r, c) => K[c] ? r[K[c]] : '';
+  const dt = v => v instanceof Date ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}` : /^\d{4}-\d\d-\d\d/.test(String(v)) ? String(v).slice(0, 10) : /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(v).trim()) ? String(v).trim().split('/').reverse().map(x => x.padStart(2, '0')).join('-') : '';
+  const budFor = (label, d) => { const n = normAr(label); if (n) { const b = D.ic_budgets.find(x => normAr(x.label) === n); if (b) return b; }
+    return d ? D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0] || null : null; };
+  const empFor = (no, name) => { if (String(no).trim()) { const e = D.ic_employees.find(x => String(x.empNo) === String(no).trim()); if (e) return e; }
+    const n = normAr(name); if (!n) return null; const ex = D.ic_employees.filter(x => normAr(x.name) === n); if (ex.length === 1) return ex[0];
+    const tk = n.split(' '), sub = D.ic_employees.filter(x => { const xs = normAr(x.name).split(' '); return tk.every(t => xs.includes(t)); }); return sub.length === 1 ? sub[0] : null; };
+  const newLines = {}, warn = { noBudget: 0, noLine: new Set(), noEmp: new Set(), noDate: 0 }, rows = [];
+  raw.forEach((r, i) => {
+    const amount = num(g(r, 'المبلغ')), date = dt(g(r, 'التاريخ')), lineNm = String(g(r, 'البند')).trim(), title = String(g(r, 'البيان')).trim() || lineNm;
+    if (!title && !amount) return;
+    if (!date) warn.noDate++;
+    const b = budFor(g(r, 'الميزانية'), date); if (!b) warn.noBudget++;
+    let lineId = '';
+    if (b && lineNm) {
+      const l = D.ic_lines.find(x => x.budgetId === b.id && normAr(x.name) === normAr(lineNm)) || Object.values(newLines).find(x => x.budgetId === b.id && normAr(x.name) === normAr(lineNm));
+      if (l) lineId = l.id;
+      else if (b.status !== 'approved') { const nl = { id: newId('l'), budgetId: b.id, name: lineNm, qty: '', unit: '', amount: 0, order: D.ic_lines.filter(x => x.budgetId === b.id).length + Object.keys(newLines).length + 1, subItems: [] }; newLines[nl.id] = nl; lineId = nl.id; }
+      else warn.noLine.add(lineNm);
+    }
+    const empNm = String(g(r, 'الموظف')).trim(), e = (String(g(r, 'الرقم الوظيفي')).trim() || empNm) ? empFor(g(r, 'الرقم الوظيفي'), empNm) : null;
+    if ((empNm || String(g(r, 'الرقم الوظيفي')).trim()) && !e) warn.noEmp.add(empNm || String(g(r, 'الرقم الوظيفي')));
+    const evN = normAr(g(r, 'الفعالية')), ev = evN ? D.ic_events.find(x => normAr(x.name) === evN && (!date || yOf(x.date) === yOf(date))) : null;
+    const stRaw = String(g(r, 'الحالة')).trim(), status = ST_AR[normAr(stRaw)] || ST_AR[stRaw] || (IC_ST[stRaw] ? stRaw : amount ? 'paid' : 'draft');
+    rows.push({ id: newId('r'), type: 'request', budgetId: b ? b.id : '', lineId, subItem: lineId ? String(g(r, 'تفصيل الصرف')).trim() : '', date, title, beneficiary: e ? e.name : empNm,
+      empId: e ? e.id : '', dept: String(g(r, 'الإدارة')).trim() || (e && e.dept) || '', amount, vendor: '', status, eventId: ev ? ev.id : '', procId: '', number: '', invoiceNo: String(g(r, 'رقم الفاتورة')).trim(), paidDate: '', note: String(g(r, 'ملاحظات')).trim(), src: 'Excel', row: i + 2 });
+  });
+  if (!rows.length) { toast('ما لقيت حركات في الملف', 'bad'); return; }
+  /* خيارات التفصيل الجديدة تنضاف لبنودها */
+  const subAdd = {};
+  for (const r of rows) if (r.lineId && r.subItem) (subAdd[r.lineId] ||= new Set()).add(r.subItem);
+  const counted = rows.filter(r => IC_COUNT.has(r.status)), tot = counted.reduce((a, r) => a + r.amount, 0);
+  const byB = {}; counted.forEach(r => { const k = budName(r.budgetId) || 'بدون ميزانية'; byB[k] = (byB[k] || 0) + r.amount; });
+  const y = yOf(rows.find(r => r.date)?.date || today()), other = M().entries.filter(x => x.src !== 'ic' && x.year === y);
+  const old = D.ic_requests.length;
+  const li = t => `<li>${t}</li>`;
+  const html = `<div class="banner ${replace ? 'warn' : 'info'}">${replace ? `سيتم <b>حذف ${old} حركة صرف</b> مسجلة حاليًا واستبدالها بحركات الملف. تنزل نسخة احتياطية منها تلقائيًا قبل الحذف.` : 'دمج: تنضاف حركات الملف بدون حذف الموجود.'}</div>
+    <ul style="margin:10px 0;padding-inline-start:18px;font-size:14px">${li(`حركات الملف: <b class="num">${rows.length}</b> · المحتسب <b class="num">${fmt(tot)}</b> ريال${rows.length - counted.length ? ` · غير محتسب (مسودة) ${rows.length - counted.length}` : ''}`)}
+      ${Object.entries(byB).map(([k, a]) => li(`${esc(k)}: <span class="num">${fmt(a)}</span> ريال`)).join('')}
+      ${li(`مرتبطة بموظف: <span class="num">${rows.filter(r => r.empId).length}</span> · بتفصيل صرف: <span class="num">${rows.filter(r => r.subItem).length}</span>`)}
+      ${Object.keys(newLines).length ? li(`بنود جديدة تنضاف للميزانيات غير المعتمدة (بدون مبلغ): ${Object.values(newLines).map(l => esc(l.name)).join('، ')}`) : ''}
+      ${warn.noLine.size ? li(`<span style="color:var(--warn)">بنود غير موجودة في الميزانية المعتمدة (تنحفظ بدون بند): ${[...warn.noLine].map(esc).join('، ')}</span>`) : ''}
+      ${warn.noEmp.size ? li(`<span style="color:var(--warn)">موظفون ما لقيتهم في السجل (ينحفظ الاسم كمستفيد فقط): ${[...warn.noEmp].map(esc).join('، ')}</span>`) : ''}
+      ${warn.noDate ? li(`<span style="color:var(--warn)">حركات بدون تاريخ: ${warn.noDate}</span>`) : ''}${warn.noBudget ? li(`<span style="color:var(--warn)">حركات بدون ميزانية: ${warn.noBudget}</span>`) : ''}
+      ${other.length ? li(`تبقى محتسبة من المشتريات والعهدة لسنة ${y}: <span class="num">${other.length}</span> حركة بمبلغ <span class="num">${fmt(other.reduce((a, x) => a + x.amount, 0))}</span> ريال. تأكدي إنها مو مكررة مع الملف.`) : ''}</ul>`;
+  openModal('استيراد المصروفات من Excel', html, `<span></span><span class="actions"><button class="btn" data-close type="button">إلغاء</button><button class="btn ${replace ? 'danger' : 'pri'}" id="spGo" type="button">${replace ? 'حذف واستيراد' : 'استيراد'}</button></span>`, m => {
+    $('#spGo', m).onclick = async () => {
+      if (replace) saveFile(`نسخة-مصروفات-التواصل-قبل-الاستبدال-${today()}.json`, JSON.stringify({ format: 'vc-hr-backup', version: 1, exportedAt: nowISO(), collections: { ic_requests: D.ic_requests } }, null, 1));
+      closeModal();
+      const ops = [];
+      for (const l of Object.values(newLines)) ops.push({ col: 'ic_lines', data: { ...l, subItems: [...(subAdd[l.id] || [])] } });
+      for (const [lid, set_] of Object.entries(subAdd)) { const l = D.ic_lines.find(x => x.id === lid); if (l) { const merged = [...new Set([...subList(l.subItems), ...set_])]; if (merged.length !== subList(l.subItems).length) ops.push({ col: 'ic_lines', data: { ...JSON.parse(JSON.stringify(l)), subItems: merged } }); } }
+      for (const r of rows) { const { row, ...rec } = r; ops.push({ col: 'ic_requests', data: { ...rec, importedAt: nowISO() } }); }
+      if (replace) for (const ex of D.ic_requests) ops.push({ col: 'ic_requests', id: ex.id, del: 1 });
+      const n = ops.length, res = await writeMany(ops, 'جارٍ استيراد المصروفات');
+      await audit('ic', 'استيراد', replace ? 'استبدال المصروفات' : 'دمج المصروفات', 'مصروفات من Excel: ' + file.name, `${rows.length} حركة · ${n} عملية · فشل ${res.failed}`);
+      toast(res.failed ? `اكتمل الاستيراد مع ${res.failed} أخطاء` : `تم استيراد ${rows.length} حركة صرف`, res.failed ? 'bad' : '');
+    };
+  });
+}
 async function importFile(mode) {
   const f = await pickFile('.json,application/json'); if (!f) return;
   let j; try { j = JSON.parse(await f.text()); } catch (e) { toast('الملف ليس JSON صالحًا', 'bad'); return; }
@@ -1772,12 +1890,18 @@ PAGES['ic-import'] = {
         <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="impRep"> استبدال بيانات التواصل الحالية بالكامل (بدل الدمج)</label>
         <p class="hint">الدمج يحدّث السجلات بنفس المعرّف ويضيف الجديد دون حذف شيء.</p></section>
       <section class="card pad"><h3 style="margin-top:0">الموظفون من Excel</h3><p class="hint">ملف فيه أعمدة: الاسم، الرقم الوظيفي، الإدارة، تاريخ الانضمام، تاريخ الميلاد (والمسمى والبريد اختياريًا). يُطابق الموظف بالرقم أو الاسم ويُحدّث.</p>
-        <button class="btn pri" data-act="empX">${ico('upload')}اختيار ملف Excel</button></section></div>`;
+        <button class="btn pri" data-act="empX">${ico('upload')}اختيار ملف Excel</button></section>
+      <section class="card pad full"><h3 style="margin-top:0">المصروفات من Excel</h3><p class="hint">ملف بأعمدة: التاريخ، الميزانية، البند، تفصيل الصرف، البيان، الرقم الوظيفي، الموظف، الإدارة، المبلغ، الحالة، الفعالية. يُربط كل صرف بالبند والموظف تلقائيًا، وتظهر لك مراجعة قبل الحفظ.</p>
+        <span class="actions"><button class="btn pri" data-act="spX">${ico('upload')}اختيار ملف المصروفات</button><button class="btn" data-act="spT">${ico('download')}تنزيل القالب</button></span>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="spRep"> حذف كل حركات الصرف الحالية واستبدالها بالملف</label>
+        <p class="hint">الحذف يشمل «حركات الصرف» المسجلة هنا فقط، وتنزل نسخة احتياطية منها قبل الحذف. أوامر الشراء والعهدة ما تتأثر.</p></section></div>`;
   },
   mount(root) {
     onAct(root, {
       oldFile: () => importFile($('#impRep').checked ? 'replace' : 'merge'),
-      empX: async () => { const f = await pickFile('.xlsx,.xls,.csv'); if (f) { try { await importEmployeesXlsx(f); } catch (e) { toast('تعذّر قراءة الملف', 'bad'); } } }
+      empX: async () => { const f = await pickFile('.xlsx,.xls,.csv'); if (f) { try { await importEmployeesXlsx(f); } catch (e) { toast('تعذّر قراءة الملف', 'bad'); } } },
+      spX: async () => { const f = await pickFile('.xlsx,.xls,.csv'); if (f) { try { await importSpendXlsx(f, $('#spRep').checked); } catch (e) { console.error(e); toast('تعذّر قراءة الملف', 'bad'); } } },
+      spT: () => spendTemplate()
     });
   }
 };
