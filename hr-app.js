@@ -335,7 +335,8 @@ function evKind(e) {
 function annivs(y) {
   const st = set(), out = [];
   for (const e of D.ic_employees) {
-    if (e.status === 'left') continue;
+    /* المغادر: تتوقف استحقاقاته بعد تاريخ المغادرة ويبقى سجله السابق؛ بدون تاريخ مغادرة تتوقف كلها (السلوك السابق) */
+    if (e.status === 'left' && !/^\d{4}-\d\d-\d\d$/.test(e.leaveDate || '')) continue;
     const bd = e.birthDate ? e.birthDate.slice(5) : (e.birthday || '');
     if (/^\d\d-\d\d$/.test(bd)) out.push({ kind: 'birthday', date: `${y}-${bd}`, emp: e, amount: num(st.amtBirthday), title: 'عيد ميلاد ' + firstName(e.name) });
     if (e.joinDate && /^\d{4}-\d\d-\d\d$/.test(e.joinDate)) {
@@ -346,7 +347,7 @@ function annivs(y) {
       else if (yrs > 1) out.push({ kind: 'yN', years: yrs, date: `${y}-${md}`, emp: e, amount: 0, title: `إكمال ${yrs} سنوات — ` + firstName(e.name) });
     }
   }
-  return out.filter(a => a.date.slice(5) !== '02-29' || new Date(y, 1, 29).getMonth() === 1);
+  return out.filter(a => (a.date.slice(5) !== '02-29' || new Date(y, 1, 29).getMonth() === 1) && !(a.emp.status === 'left' && a.date > a.emp.leaveDate));
 }
 const firstName = n => String(n || '').trim().split(/\s+/).slice(0, 2).join(' ');
 function calendarItems(y, opts = {}) {
@@ -1380,13 +1381,15 @@ function evDetail(id) {
       $('#dIC', m).onclick = () => icReqForm({ eventId: id, title: e.name, budgetId: e.budgetId || undefined, lineId: e.lineId || undefined }); });
 }
 function empForm(rec) {
+  if (window.ICJ && ICJ.wrapForm && ICJ.wrapForm(rec)) return;   // ملف الموظف ورحلته (ic-journey.js)
   const isNew = !rec.id;
   const v = isNew ? { id: newId('emp'), empNo: '', name: '', dept: '', title: '', email: '', joinDate: '', birthDate: '', status: 'active', note: '', ...rec } : rec;
   openForm({
     title: isNew ? 'موظف جديد' : 'بيانات الموظف', value: v, readonly: !can('ic'), note: isNew ? '' : empEntNote(v),
     fields: [{ k: 'name', l: 'الاسم', req: 1, full: 1 }, { k: 'empNo', l: 'الرقم الوظيفي' }, { k: 'dept', l: 'الإدارة', t: 'list', o: () => [...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))] },
       { k: 'title', l: 'المسمى الوظيفي' }, { k: 'email', l: 'البريد' }, { k: 'joinDate', l: 'تاريخ الانضمام', t: 'date' }, { k: 'birthDate', l: 'تاريخ الميلاد', t: 'date' },
-      { k: 'status', l: 'الحالة', t: 'select', o: [['active', 'على رأس العمل'], ['left', 'غادر']] }, { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
+      { k: 'status', l: 'الحالة', t: 'select', o: [['active', 'على رأس العمل'], ['left', 'غادر']] },
+      { k: 'leaveDate', l: 'تاريخ انتهاء العلاقة الوظيفية', t: 'date', show: x => x.status === 'left', hint: 'توقف الاستحقاقات بعده ويبقى سجله السابق' }, { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
     onSave: x => save('ic_employees', { ...x, birthday: x.birthDate ? x.birthDate.slice(5) : (x.birthday || '') }, x.name),
     onDelete: isNew ? null : x => remove('ic_employees', x, x.name).then(closeModal)
   });
@@ -2583,5 +2586,5 @@ window.HRX = { S, D, PAGES, $, $$, esc, num, fmt, pct, today, nowISO, newId, dat
 window.HRX.ic = { M, icYear, spendRows, icReqForm, linkForm, prView, poView, custView, spMeta, spMetaMap, spClosed, IC_ST, PR_ST, IC_COUNT, PR_COUNT, SP_TYPES, PAY_M, B_ST, EV_ST, MONTHS,
   lineName, budName, evName, empById, isEmpLine, exportXlsx, writeMany, save, remove, audit, set, setTab, tabOf, stChip, daysBetween, invKey, fbId, saveFile, LOGO, addBtn, spType,
   eventOpts, lineOpts, yBudgetOpts, openForm, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH(),
-  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES };
+  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES, entStChip, firstName };
 })();

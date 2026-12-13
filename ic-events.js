@@ -79,14 +79,14 @@ function profile(id) {
     ${e.lessons || e.recommendations ? sec('الدروس المستفادة والتوصيات', `${e.lessons ? `<p><b>الدروس:</b> ${esc(e.lessons)}</p>` : ''}${e.recommendations ? `<p><b>التوصيات:</b> ${esc(e.recommendations)}</p>` : ''}`) : ''}
     ${e.status === 'closed' ? `<div class="banner info">أُقفلت ${esc(dateAr((e.closedAt || '').slice(0, 10)))}${e.closedBy ? ' · ' + esc(X.who(e.closedBy)) : ''}.</div>` : ''}
   </div>`;
-  const foot = `<span class="actions">${!ro ? `<button class="btn" id="dEd">${ico('edit')}تعديل</button><button class="btn" id="dIC">${ico('wallet')}إضافة صرف</button><a class="btn" href="index.html?event=${encodeURIComponent(e.id)}&title=${encodeURIComponent(e.name)}#new">${ico('cart')}طلب شراء</a>` : `<button class="btn" id="dEd">عرض البيانات</button>`}</span>
+  const foot = `<span class="actions">${!ro ? `<button class="btn" id="dEd">${ico('edit')}تعديل</button><button class="btn" id="dIC">${ico('wallet')}إضافة صرف</button>${window.ICJ ? `<button class="btn" id="dAt">${ico('users')}الحضور</button>` : ''}<a class="btn" href="index.html?event=${encodeURIComponent(e.id)}&title=${encodeURIComponent(e.name)}#new">${ico('cart')}طلب شراء</a>` : `<button class="btn" id="dEd">عرض البيانات</button>`}</span>
     <span class="actions">${e.status === 'closed' ? (S.isOwner && can('ic') ? '<button class="btn" id="dRe">إعادة فتح</button>' : '') : isDone(e) && can('ic') ? `<button class="btn pri" id="dCl">${ico('check')}إقفال الفعالية</button>` : ''}<button class="btn" data-close>إغلاق</button></span>`;
   openModal(e.name, body, foot, m => {
     $('.dlg', m).classList.add('wide');
     const upd = patch => I.save('ic_events', { ...e, ...patch }, e.name).then(() => profile(id)).catch(() => {});
     const on = (s, f) => { const el = $(s, m); if (el) el.onclick = f; };
     on('#dEd', () => form(e)); on('#dIC', () => I.icReqForm({ eventId: id, title: e.name, budgetId: e.budgetId || undefined, lineId: e.lineId || undefined }));
-    on('#dCl', () => closeEv(e)); on('#dRe', () => reopenEv(e));
+    on('#dAt', () => window.ICJ.attendDlg(id)); on('#dCl', () => closeEv(e)); on('#dRe', () => reopenEv(e));
     const st = $('#evSt', m); if (st) st.onchange = () => upd({ status: st.value });
     $$('[data-ti]', m).forEach(c => c.onchange = () => { const t = tasks.map((x, i) => i === +c.dataset.ti ? { ...x, done: c.checked } : x); upd({ tasks: t }); });
     $$('[data-tdel]', m).forEach(b => b.onclick = () => upd({ tasks: tasks.filter((_, i) => i !== +b.dataset.tdel) }));

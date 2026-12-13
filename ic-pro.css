@@ -195,3 +195,17 @@
 #modal .dlg.wide{max-width:min(980px,96vw);width:100%}
 @media (max-width:1100px){.ev-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.ev-year{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.ev-stats{grid-template-columns:1fr 1fr}.ev-year{grid-template-columns:1fr 1fr}.ev-kpis{grid-template-columns:1fr 1fr}}
+
+/* ===== رحلة الموظف (ic-journey.js) ===== */
+.ej-tiles{grid-template-columns:repeat(7,minmax(0,1fr))!important}
+.ej-head{display:flex;gap:12px;align-items:center;margin-bottom:10px}.ej-head b{font-size:16px}
+.ej-av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#6B46B5,#442182);color:#fff;font-weight:800;font-size:19px;flex:none}
+.ej-h{margin:14px 0 6px;color:var(--brand)}
+.ej-tl{list-style:none;margin:0;padding:0 14px 0 0;border-inline-start:2px solid var(--line);display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto}
+.ej-tl li{position:relative;padding-inline-start:16px}.ej-tl li.fut{opacity:.7}
+.ej-dot{position:absolute;inset-inline-start:-8px;top:9px;width:12px;height:12px;border-radius:50%;background:var(--brand);border:2px solid var(--card)}
+.ej-dot.occ{background:#8E77C4}.ej-dot.good{background:var(--good)}.ej-dot.mut{background:var(--muted)}.ej-dot.co{background:var(--brand)}
+.ej-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--soft);border-radius:10px;padding:6px 10px}.ej-d{font-size:12px;color:var(--muted);min-width:78px}.ej-a{margin-inline-start:auto;font-weight:800}
+.ej-att{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px;max-height:50vh;overflow:auto}.ej-att label{display:flex;gap:6px;align-items:center;padding:4px 6px;border-radius:8px}.ej-att label:hover{background:var(--soft)}.ej-att label[hidden]{display:none}
+@media (max-width:1200px){.ej-tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media (max-width:640px){.ej-tiles{grid-template-columns:1fr 1fr!important}}
