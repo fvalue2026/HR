@@ -205,15 +205,34 @@ async function saveConfig(doc, data, label) {
 
 /* اسم الموظف من وصف حركة العهدة، مثل: ذا شفز - عيد ميلاد هاني الصادق */
 const empNorm = v => String(v || '').replace(/[ً-ٰٟ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+function empMatchName(name) {
+  const n = empNorm(name); if (!n) return null;
+  const exact = D.ic_employees.find(m => empNorm(m.name) === n);
+  if (exact) return exact;
+  /* اسم مختصر (الاسم الأول والأخير) يقابل الاسم الكامل في السجل إذا كان المقابل وحيدًا */
+  const w = n.split(' ').filter(Boolean);
+  if (w.length < 2) return null;
+  const cands = D.ic_employees.filter(m => { const mw = empNorm(m.name).split(' ').filter(Boolean); return mw.length >= 2 && mw[0] === w[0] && mw[mw.length - 1] === w[w.length - 1]; });
+  return cands.length === 1 ? cands[0] : null;
+}
 function empFromDesc(desc) {
   const nd = empNorm(desc);
   const hit = D.ic_employees.find(m => m.name && nd.includes(empNorm(m.name)));
   if (hit) return hit.name;
   const m = String(desc || '').match(/(?:عيد\s*ميلاد|ميلاد|إكمال\s*(?:سنة|عام)|اكمال\s*(?:سنة|عام)|تكريم|استقرار)\s+(.+)$/);
-  if (!m) return '';
-  const name = m[1].split(/[-–—،,|/]/)[0].replace(/[0-9٠-٩].*$/, '').replace(/[.!؟?]+$/, '').trim();
-  const words = name.split(/\s+/).filter(Boolean);
-  return words.length >= 2 && words.length <= 4 ? name : '';
+  if (m) {
+    const name = m[1].split(/[-–—،,|/]/)[0].replace(/[0-9٠-٩].*$/, '').replace(/[.!؟?]+$/, '').trim();
+    const words = name.split(/\s+/).filter(Boolean);
+    if (words.length >= 2 && words.length <= 4) { const mm = empMatchName(name); return mm ? mm.name : name; }
+  }
+  /* صيغة «المورد - اسم الموظف» والمناسبة في عمود مستقل */
+  const parts = String(desc || '').split(/[-–—]/).map(x => x.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const tail = parts[parts.length - 1].replace(/[0-9٠-٩].*$/, '').replace(/[.!؟?]+$/, '').trim();
+    const words = tail.split(/\s+/).filter(Boolean);
+    if (words.length >= 2 && words.length <= 4) { const mm = empMatchName(tail); if (mm) return mm.name; }
+  }
+  return '';
 }
 let memoV = -1, memo = {};
 function M() {
@@ -259,7 +278,7 @@ function M() {
       const b = (t.icBudgetId && D.ic_budgets.find(x => x.id === t.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
       const ev = t.icEventId ? D.ic_events.find(e => e.id === t.icEventId) : null;
       entries.push({ src: 'cust', id: t.id, title: t.desc || 'مصروف عهدة', amount: num(t.amount), paid: true, date: d, year: b ? Number(b.year) : yOf(d),
-        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي', empName: t.empName || empFromDesc(t.desc) });
+        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي', empName: t.empName || empFromDesc(t.desc), empId: (empMatchName(t.empName || empFromDesc(t.desc)) || {}).id || '' });
     }
   }
   for (const e of entries) e.kind = e.paid ? 'actual' : 'committed';
@@ -272,7 +291,7 @@ function M() {
     if (l) { e.lineId = l.id; e.budgetId = l.budgetId; } else if (a.budgetId) { e.budgetId = a.budgetId; e.lineId = ''; }
     if (e.budgetId && bYear[e.budgetId]) e.year = bYear[e.budgetId];
     if (a.eventId) e.eventId = evOk(a.eventId);
-    e.subItem = a.subItem || ''; e.empId = a.empId || ''; if (a.empName) e.empName = a.empName; e.dept = a.dept || ''; e.linked = true;
+    e.subItem = a.subItem || ''; e.empId = a.empId || (empMatchName(a.empName || e.empName) || {}).id || ''; if (a.empName) e.empName = a.empName; e.dept = a.dept || ''; e.linked = true;
   }
   memo.links = lk;
   /* الإقفال المالي والتصنيف التاريخي (ic_archive بنوع spmeta): ما يغيّر المبالغ ولا التواريخ، يحدد حالة المتابعة فقط */
@@ -1572,6 +1591,15 @@ function spendRows(y) {
     Object.assign(rows[rows.length - 1], { sub: e.subItem || '', emp: (empById(e.empId) || {}).name || e.empName || '', empKey: e.empId || '',
       link: rows[rows.length - 1].link + (e.linked ? ` <span class="chip co" title="مربوط من التواصل الداخلي">${ico('link')} مربوط</span>` : '') });
   }
+  /* حركات عهدة قديمة بتصنيف التواصل الداخلي دون ربط (icLink غير موجود): تظهر في مركز الصرف بدعوة ربط، حتى لو العهدة مقفلة، دون احتسابها قبل الربط */
+  const X0 = DASH();
+  if (X0) for (const t of (X0.D.ctx || [])) {
+    if (t.cat !== 'التواصل الداخلي' || t.icLink !== undefined || !(t.type === 'exp' || t.type === 'fin') || yOf(t.date) !== y) continue;
+    const en = t.empName || empFromDesc(t.desc), em = empMatchName(en);
+    rows.push({ key: 'cust:' + t.id, src: 'cust', date: t.date || '', title: t.desc || 'مصروف عهدة', who: '', type: 'po', budgetId: '', lineId: '', eventId: '',
+      amount: num(t.amount), counted: false, st: 'draft', chip: '<span class="chip warn">تحتاج ربط</span>', sub: '', emp: em ? em.name : en, empKey: em ? em.id : '', need: true,
+      inv: t.invoice || '', vendor: '', link: '<span class="chip mut">من العهدة · غير مربوطة</span>' });
+  }
   /* طلبات شراء التواصل غير المحتسبة (مسودة أو بانتظار الاعتماد): تظهر للمتابعة وما تدخل في المجموع */
   for (const p of D.pr_requests) {
     if (PR_COUNT.has(p.status) || E.refBy[p.id]) continue;
@@ -1668,10 +1696,11 @@ PAGES['ic-spend'] = {
 function custView(id) {
   const X = DASH(), t = X && (X.D.ctx || []).find(x => x.id === id); if (!t) return;
   const c = (X.D.cus || []).find(x => x.id === t.custodyId) || {};
-  openModal(t.desc || 'مصروف عهدة', `<div class="banner info">${ico('link')}<span>مصروف من العهدة، مربوط بالتواصل الداخلي ومحتسب في الميزانية مرة واحدة. التعديل يكون من صفحة العهدة.</span></div>
+  const unlinked = t.icLink === undefined;
+  openModal(t.desc || 'مصروف عهدة', `<div class="banner info">${ico('link')}<span>${unlinked ? 'حركة عهدة قديمة بتصنيف التواصل الداخلي وغير مربوطة بعد، فلا تُحتسب في الميزانية. الربط يجعلها تظهر محتسبة مرة واحدة.' : 'مصروف من العهدة، مربوط بالتواصل الداخلي ومحتسب في الميزانية مرة واحدة. التعديل يكون من صفحة العهدة.'}</span></div>
     <dl class="kv"><dt>التاريخ</dt><dd>${esc(dateAr(t.date))}</dd><dt>المبلغ</dt><dd class="num"><b>${fmt(num(t.amount))} ريال</b></dd><dt>العهدة</dt><dd>${esc(c.name || '—')}</dd>
       <dt>الفاتورة</dt><dd>${esc(t.invoice || '—')}</dd><dt>الربط</dt><dd>${t.icEventId ? `<span class="chip occ">${esc(evName(t.icEventId))}</span> ` : ''}${t.icLineId ? `<span class="chip co">${esc(lineName(t.icLineId))}</span>` : '<span class="hint">البند حسب تاريخ الحركة</span>'}</dd></dl>`,
-    `<span class="actions"><a class="btn" href="#cust">${ico('wallet')}صفحة العهدة</a>${lnkBtn()}</span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`, m => bindLnk(m, 'cust', id));
+    `<span class="actions"><a class="btn" href="#cust">${ico('wallet')}صفحة العهدة</a>${unlinked ? '<button class="btn pri" type="button" data-iclink>' + ico('link') + 'ربط بالتواصل الداخلي</button>' : lnkBtn()}</span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`, m => { bindLnk(m, 'cust', id); const b = $('[data-iclink]', m); if (b) b.onclick = async () => { try { await S.db.collection('custodyTx').doc(id).update({ icLink: true, icLineId: '', icBudgetId: '', icEventId: '' }); closeModal(); toast('انربطت بالتواصل الداخلي'); } catch (e) { toast(dbErr(e), 'bad'); } }; });
 }
 /* ربط حركة من العهدة أو المشتريات بالموظف والبند (يُحفظ في ic_archive بنوع link؛ المبلغ يبقى من المصدر ويُحتسب مرة واحدة) */
 const lnkBtn = () => can('ic') ? `<button class="btn pri" type="button" data-lnk>${ico('link')}ربط بالموظف والبند</button>` : '';
@@ -1802,7 +1831,7 @@ function entReqs(a, y) {
   if (!re) return [];
   return [...D.ic_requests.filter(r => IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y && (r.empId ? r.empId === a.emp.id : String(r.beneficiary || '').trim() === n) && re.test(lineName(r.lineId) + ' ' + r.title)),
     /* حركات العهدة والمشتريات المربوطة بالموظف من التواصل الداخلي */
-    ...M().entries.filter(e => e.src !== 'ic' && e.empId === a.emp.id && (e.date ? yOf(e.date) : e.year) === y && re.test(lineName(e.lineId) + ' ' + e.title))];
+    ...M().entries.filter(e => e.src !== 'ic' && (e.empId === a.emp.id || (e.empName && (empMatchName(e.empName) || {}).id === a.emp.id)) && (e.date ? yOf(e.date) : e.year) === y && re.test(lineName(e.lineId) + ' ' + (e.subItem || '') + ' ' + e.title))];
 }
 const entPaid = (a, y) => entReqs(a, y).length > 0;
 /* المبلغ الفعلي = مجموع الصرف المسجّل (المبالغ الثابتة في الإعدادات تقدير للتخطيط فقط) */
