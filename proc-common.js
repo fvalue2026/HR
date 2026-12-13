@@ -400,23 +400,26 @@
     const prNo = cleanText(opts.prNo);
     const poNo = cleanText(opts.poNo);
     const evalUrl = cleanText(opts.evalUrl);
+    const item = cleanText(opts.item);
     if (!/^https?:\/\//.test(evalUrl)) return null;
-    const subject = 'التقييم النهائي لطلب الشراء';
-    const requestRef = prNo ? 'طلب الشراء رقم ' + prNo : 'طلب الشراء';
-    const orderRef = poNo ? ' (أمر الشراء رقم ' + poNo + ')' : '';
+    const subject = 'تقييم تجربة الشراء';
+    const details = [];
+    if (prNo) details.push('•\tرقم طلب الشراء  ' + prNo);
+    if (poNo) details.push('•\tرقم أمر الشراء  ' + poNo);
+    if (item) details.push('•\tالصنف: ' + item);
     const body = [
-      'السلام عليكم' + (name ? ' ' + name : '') + '،',
+      'الأستاذ/ ' + name + ' المحترم،',
       '',
-      'أُقفل ' + requestRef + orderRef + ' بعد استلامه.',
+      'تحية طيبة وبعد،',
       '',
-      'نرجو تعبئة التقييم النهائي لعملية الشراء من الرابط الخاص بهذا الطلب:',
+      'نود إفادتكم بأنه تم إقفال طلب الشراء بعد استلام الصنف المطلوب، وفقًا للتفاصيل التالية:',
+      ...details,
+      'وحرصًا منا على تطوير خدمات المشتريات وتحسين تجربتكم، نأمل التكرم بمشاركتنا تقييمكم من خلال الرابط أدناه:',
+      'تقييم تجربة الشراء',
       evalUrl,
-      '',
-      'ملاحظاتك محل تقديرنا. شاكرين تعاونك.',
-      '',
+      'نقدّر وقتكم وملاحظاتكم، ونسعى دائمًا إلى تقديم تجربة أفضل.',
       'مع أطيب التحيات،',
-      'إدارة الموارد البشرية',
-      'قيمة المالية'
+      'إدارة الموارد البشرية'
     ].join('\n');
     const href = 'mailto:' + encodeURIComponent(to) +
       '?subject=' + encodeURIComponent(subject) +
