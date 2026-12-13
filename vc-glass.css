@@ -1,0 +1,58 @@
+/* vc-glass.css — طبقة «الزجاج»: بطاقات بيضاء شفافة بزوايا ناعمة فوق خلفية بنفسجية هادئة.
+   للرجوع للشكل السابق احذف سطر ربطها من dashboard.html. اللوحة الترحيبية (.hero) والبطاقات البنفسجية ما تتغير. */
+:root{
+  --gl-bg:light-dark(#F1EEF8,#100D19);
+  --gl-card:linear-gradient(160deg,rgba(255,255,255,.8),rgba(255,255,255,.5));
+  --gl-card2:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.04));
+  --gl-edge:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.11));
+  --gl-line:light-dark(rgba(68,33,130,.07),rgba(255,255,255,.06));
+  --gl-sh:light-dark(0 1px 0 rgba(255,255,255,.9) inset,0 1px 0 rgba(255,255,255,.05) inset),0 12px 32px -16px rgba(52,24,110,.22);
+  --gl-r:24px;
+  --nv-page:var(--gl-bg); /* «لسان» الصفحة المفتوحة في القائمة بلون الخلفية الجديدة */
+}
+
+/* الخلفية: لون هادئ مع بقع بنفسجية ثابتة عشان تبان الشفافية */
+html{background:var(--gl-bg)}
+body{background:
+  radial-gradient(640px 540px at 6% 10%,light-dark(rgba(150,118,232,.42),rgba(110,80,200,.26)),transparent 70%),
+  radial-gradient(600px 520px at 78% 38%,light-dark(rgba(186,164,245,.5),rgba(90,53,168,.24)),transparent 70%),
+  radial-gradient(760px 560px at 34% 100%,light-dark(rgba(170,146,238,.42),rgba(68,33,130,.3)),transparent 70%),
+  var(--gl-bg)!important;background-attachment:fixed!important}
+
+/* البطاقات: زجاج (بأقل أولوية عشان بطاقات «بنتو» البنفسجية واللافندر تبقى زي ما هي) */
+/* أبيض شفاف بزوايا 24 بكسل وظل ناعم بدون إطار ثقيل */
+:is(.card,.panel,.kpi,.stat,.section,.totals-box,.dxbox,.pc-card,.pc-kpi,.pf-kpi):where(:not(.hero,.kpi.hl,.stat.hot,.sumcard)){
+  background:var(--gl-card)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
+  border:1px solid var(--gl-edge)!important;border-radius:var(--gl-r)!important;box-shadow:var(--gl-sh)!important}
+
+/* البطاقات البنفسجية تاخذ نفس الزوايا فقط */
+.kpi.hl,.stat.hot,.sumcard{border-radius:var(--gl-r)!important}
+
+/* الأجزاء الداخلية: تكمل الشفافية بدل ما تطلع بلوكات بيضاء */
+:is(.card,.panel,.section) :is(table,thead,tbody,tr,th,td,.tbl,.table-wrap){background-color:transparent!important}
+:is(.card,.panel,.section) :is(th,td){border-color:var(--gl-line)!important}
+:is(.card,.panel,.section) thead th{background:var(--gl-card2)!important}
+:is(.card,.panel,.section) tr:hover td{background:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.04))!important}
+
+
+/* المتصفحات اللي ما تدعم الضبابية: بطاقة شبه بيضاء عشان يبقى النص واضح */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :is(.card,.panel,.kpi,.stat,.section,.totals-box,.dxbox,.pc-card,.pc-kpi,.pf-kpi):where(:not(.hero,.kpi.hl,.stat.hot,.sumcard)){background:light-dark(rgba(255,255,255,.94),#1B1729)!important}
+}
+
+/* الوضع الداكن: زجاج بنفسجي داكن بحافة مضيئة خفيفة */
+:where(html[data-theme=dark]) :is(.card,.panel,.kpi,.stat,.section,.totals-box,.dxbox,.pc-card,.pc-kpi,.pf-kpi):where(:not(.hero,.kpi.hl,.stat.hot,.sumcard)){
+  background:linear-gradient(160deg,rgba(70,52,120,.5),rgba(24,19,40,.62))!important}
+@media (prefers-color-scheme:dark){:where(html:not([data-theme=light])) :is(.card,.panel,.kpi,.stat,.section,.totals-box,.dxbox,.pc-card,.pc-kpi,.pf-kpi):where(:not(.hero,.kpi.hl,.stat.hot,.sumcard)){
+  background:linear-gradient(160deg,rgba(70,52,120,.5),rgba(24,19,40,.62))!important}}
+
+/* الوضع الداكن «ليلي زجاجي»: خلفية بنفسجية عميقة فيها توهج، والبطاقات زجاج فوقها */
+:where(html[data-theme=dark]){background:#0C0817}
+:where(html[data-theme=dark]) body{background:
+  radial-gradient(760px 600px at 4% 6%,rgba(122,92,224,.34),transparent 68%),
+  radial-gradient(700px 560px at 82% 34%,rgba(90,53,168,.32),transparent 70%),
+  radial-gradient(900px 600px at 30% 105%,rgba(68,33,130,.5),transparent 70%),
+  linear-gradient(160deg,#120C24,#0C0817 60%,#140B2C)!important;background-attachment:fixed!important}
+:where(html[data-theme=dark]) :is(.card,.panel,.kpi,.stat,.section,.totals-box,.dxbox,.pc-card,.pc-kpi,.pf-kpi):where(:not(.hero,.kpi.hl,.stat.hot,.sumcard)){
+  box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 0 0 1px rgba(168,147,238,.06),0 18px 40px -20px rgba(0,0,0,.6)!important}
