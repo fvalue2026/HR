@@ -527,16 +527,17 @@ const NAV = [
   /* التواصل الداخلي بعد الدمج: لوحة القيادة، المصروفات، الفعاليات والتقويم، الموظفون والاستحقاقات، الاستبيانات ↗،
      تخطيط الميزانية، طلب اعتماد الميزانية، الميزانيات والبنود، الاستيراد */
   { g: 'ic', l: 'التواصل الداخلي', items: [
-    { k: 'ic-dashboard', l: 'لوحة القيادة', i: 'chart', d: 'الميزانية والاستهلاك' },
-    { k: 'ic-spend', l: 'المصروفات', i: 'wallet', d: 'طلبات الصرف والفواتير وأوامر الشراء' },
+    { k: 'ic-dashboard', l: 'لوحة القيادة', i: 'chart', d: 'الملخص التنفيذي والمؤشرات' },
     { k: 'ic-events', l: 'الفعاليات والتقويم', i: 'cal', d: 'القائمة والتقويم السنوي' },
-    { k: 'ic-employees', l: 'الموظفون والاستحقاقات', i: 'users', d: 'الميلاد والانضمام والاستحقاقات' },
+    { k: 'ic-employees', l: 'تجربة الموظف والاستحقاقات', i: 'users', d: 'الميلاد والانضمام والاستحقاقات' },
     // مركز قياس تجربة الموظف: مستقل وبياناته في مكانها، يفتح في تبويب جديد
-    { href: 'https://claude.ai/artifact/7pesLaEDijv3W941wbnnhr', external: true, l: 'الاستبيانات', i: 'target', d: 'مركز قياس تجربة الموظف' },
+    { href: 'https://claude.ai/artifact/7pesLaEDijv3W941wbnnhr', external: true, l: 'الاستبيانات وقياس الرضا', i: 'target', d: 'مركز قياس تجربة الموظف' },
+    { k: 'ic-spend', l: 'المصروفات', i: 'wallet', d: 'طلبات الصرف والفواتير وأوامر الشراء' },
     { k: 'ic-plan', l: 'تخطيط الميزانية', i: 'list', d: 'البنود مقابل المستحقين' },
     { k: 'ic-request', l: 'طلب اعتماد الميزانية', i: 'doc', d: 'الخطاب كاملًا' },
     { k: 'ic-setup', l: 'الميزانيات والبنود', i: 'gear', d: 'إدارة الميزانيات' },
-    { k: 'ic-import', l: 'الاستيراد', i: 'upload', d: 'من النظام السابق أو Excel' }] },
+    { sep: 'أدوات البيانات' },
+    { k: 'ic-import', l: 'استيراد البيانات', i: 'upload', d: 'من النظام السابق أو Excel' }] },
   { g: 'gov', l: 'الموارد البشرية', items: [
     { k: 'hr-gov', l: 'الالتزامات والتراخيص الحكومية', i: 'shield', d: 'انتهاءات الشركة الحكومية' }] },
   { g: 'proc', l: 'المشتريات', items: [
@@ -603,7 +604,7 @@ function shell() {
 }
 function renderNav() {
   const r = S.route;
-  const a = i => i.href ? `<a href="${esc(i.href)}"${i.external ? ` target="_blank" rel="noopener noreferrer" title="${esc((i.d ? i.d + ' — ' : '') + 'يفتح في تبويب جديد')}"` : ''}>${ico(i.i)}<span>${esc(i.l)}</span><span class="ext" aria-hidden="true"${i.external ? ' style="margin-inline-start:2px"' : ''}>↗</span>${i.external ? '<span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">(يفتح في تبويب جديد)</span>' : ''}</a>`
+  const a = i => i.sep ? `<div class="nav-sep" role="presentation">${esc(i.sep)}</div>` : i.href ? `<a href="${esc(i.href)}"${i.external ? ` target="_blank" rel="noopener noreferrer" title="${esc((i.d ? i.d + ' — ' : '') + 'يفتح في تبويب جديد')}"` : ''}>${ico(i.i)}<span>${esc(i.l)}</span><span class="ext" aria-hidden="true"${i.external ? ' style="margin-inline-start:2px"' : ''}>↗</span>${i.external ? '<span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">(يفتح في تبويب جديد)</span>' : ''}</a>`
     : `<a href="#${i.k}" ${r === i.k ? 'aria-current="page"' : ''} title="${esc(i.d || '')}">${ico(i.i)}<span>${esc(i.l)}</span></a>`;
   $('#nav').innerHTML = NAV.map(n => {
     if (!n.items) return a(n);
@@ -1459,7 +1460,7 @@ function icPace(appr, used, A) {
     <div class="pace-bars"><div><span class="hint">مضى من الفترة</span>${pbar(tp, 100)}</div><div><span class="hint">استُخدم من الميزانية</span>${pbar(up, 100)}</div></div></div>`;
 }
 PAGES['ic-dashboard'] = {
-  html() {
+  html(parts) {
     const y = S.year, ic = icYear(y);
     const appr = ic.budgets.filter(b => b.status === 'approved' || b.status === 'closed'), unk = ic.budgets.filter(b => b.status === 'unknown'), prop = ic.budgets.filter(b => b.status === 'proposed');
     const A = appr.reduce((a, b) => a + num(b.amount), 0), sp = appr.reduce((a, b) => a + ic.byB[b.id].spent, 0), cm = appr.reduce((a, b) => a + ic.byB[b.id].committed, 0);
@@ -1493,11 +1494,11 @@ PAGES['ic-dashboard'] = {
         ${ls.length > 3 ? `<p class="hint">و${ls.length - 3} بنود أخرى.</p>` : ''}<p style="margin:10px 0 0"><a href="#ic-spend" data-act="spB" data-id="${esc(unk[0].id)}">عرض كل الحركات ‹</a></p></div></details>`; })() : '';
     const propSec = prop.length ? `<details class="card mt fold"><summary><b>ميزانيات مقترحة</b><span class="chip warn">${prop.length}</span><b class="num">${fmt0(prop.reduce((a, b) => a + num(b.amount), 0))} <small class="hint">ريال</small></b></summary>
         ${prop.map(b => { const ls = ic.lines.filter(l => l.budgetId === b.id); return `<div class="pad"><b>${esc(b.label)}</b> <a href="#ic-request" data-act="req" data-id="${esc(b.id)}">خطاب طلب الاعتماد ‹</a></div>${table([{ h: 'البند', v: l => esc(l.name) }, { h: 'المبلغ', n: 1, v: l => fmt0(l.amount) }], ls, { empty: 'لا توجد بنود', total: ['الإجمالي', fmt0(ls.reduce((a, l) => a + num(l.amount), 0))] })}`; }).join('')}</details>` : '';
-    return head(`لوحة قيادة التواصل الداخلي ${y}`, 'الميزانية المعتمدة والمستخدم منها والمتاح، وحالة كل بند. المبالغ مقرّبة لأقرب ريال.', `<button class="btn" data-act="xl">${ico('download')}تصدير Excel كامل</button>` + addBtn('ic', 'newReq', 'حركة صرف')) +
-      `<div class="grid g4f">${stat({ icon: 'wallet', val: fmt0(A), unit: 'ريال', lbl: 'المعتمد', delta: appr.length ? appr.map(b => esc(b.label)).join('، ') : 'لا توجد ميزانية معتمدة' })}
+    const hd = head(`لوحة قيادة التواصل الداخلي ${y}`, 'الميزانية المعتمدة والمستخدم منها والمتاح، وحالة كل بند. المبالغ مقرّبة لأقرب ريال.', `<button class="btn" data-act="xl">${ico('download')}تصدير Excel كامل</button>` + addBtn('ic', 'newReq', 'حركة صرف')) +
+      '', st = `<div class="grid g4f">${stat({ icon: 'wallet', val: fmt0(A), unit: 'ريال', lbl: 'المعتمد', delta: appr.length ? appr.map(b => esc(b.label)).join('، ') : 'لا توجد ميزانية معتمدة' })}
         ${stat({ icon: 'coin', val: fmt0(sp), unit: 'ريال', lbl: 'المصروف الفعلي', delta: A ? `${pct(sp, A).toFixed(0)}% من المعتمد` : '' })}
         ${stat({ icon: 'clock', val: fmt0(cm), unit: 'ريال', lbl: 'الملتزم به', delta: outside ? (histSum ? `خارج المعتمد ${fmt0(outside)} ريال (منها تاريخية ${fmt0(histSum)})` : `بدون ميزانية ${fmt0(outside)} ريال`) : 'ينقص المتاح' })}
-        ${stat({ icon: 'chart', val: fmt0(avail), unit: 'ريال', lbl: 'المتاح', tone: avail < 0 ? 'bad' : '', delta: avail < 0 ? 'تجاوز للميزانية' : A ? `${pct(avail, A).toFixed(0)}% من المعتمد` : '' })}</div>
+        ${stat({ icon: 'chart', val: fmt0(avail), unit: 'ريال', lbl: 'المتاح', tone: avail < 0 ? 'bad' : '', delta: avail < 0 ? 'تجاوز للميزانية' : A ? `${pct(avail, A).toFixed(0)}% من المعتمد` : '' })}</div>`, body = `
       ${icPace(appr, used, A)}
       ${appr.map(budSec).join('') || (ic.budgets.length ? `<div class="card mt empty">لا توجد ميزانية معتمدة لسنة ${y}.</div>` : `<div class="card mt empty">لا توجد ميزانيات لسنة ${y}. <a href="#ic-setup">أضيفي ميزانية</a></div>`)}
       ${unkSec}${propSec}
@@ -1507,6 +1508,8 @@ PAGES['ic-dashboard'] = {
           <div class="pad" style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto">${iss.length ? iss.map(i => `<div class="card" style="padding:10px 12px;box-shadow:none;${i.status === 'resolved' ? 'opacity:.6' : ''}">
             <div style="display:flex;gap:6px;justify-content:space-between"><span class="chip ${sevC[i.severity] || 'mut'}">${sevL[i.severity] || '—'}</span><button class="btn sm" data-act="togIss" data-id="${esc(i.id)}">${i.status === 'resolved' ? 'إعادة فتح' : 'تمت المعالجة'}</button></div>
             <div style="margin-top:6px;font-size:14px">${esc(i.text)}</div><div class="hint">${esc(i.source || '')}</div></div>`).join('') : '<div class="empty">لا توجد ملاحظات</div>'}</div></details>`;
+    /* parts: لوحة القيادة الموسّعة (ic-dash.js) تعيد استخدام الأقسام التفصيلية تحت مؤشراتها */
+    return parts ? { hd, st, body } : hd + st + body;
   },
   mount(root) {
     const ic = icYear(S.year), el = $('#icChart', root);
@@ -2575,5 +2578,6 @@ window.HRX = { S, D, PAGES, $, $$, esc, num, fmt, pct, today, nowISO, newId, dat
 /* أدوات التواصل الداخلي للوحدة الإضافية ic-pro.js (نفس الحسابات، بدون تكرار) */
 window.HRX.ic = { M, icYear, spendRows, icReqForm, linkForm, prView, poView, custView, spMeta, spMetaMap, spClosed, IC_ST, PR_ST, IC_COUNT, PR_COUNT, SP_TYPES, PAY_M, B_ST, EV_ST, MONTHS,
   lineName, budName, evName, empById, isEmpLine, exportXlsx, writeMany, save, remove, audit, set, setTab, tabOf, stChip, daysBetween, invKey, fbId, saveFile, LOGO, addBtn, spType,
-  eventOpts, lineOpts, yBudgetOpts, openForm, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH() };
+  eventOpts, lineOpts, yBudgetOpts, openForm, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH(),
+  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep };
 })();
