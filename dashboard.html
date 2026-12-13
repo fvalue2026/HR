@@ -27,7 +27,7 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=5"></script>
-<script src="hr-app.js?v=43"></script>
+<script src="hr-app.js?v=44"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -153,8 +153,9 @@ const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:Number(
   loaded:{}, err:'', sel:null, edit:null, unsub:[], ags:[], agErr:'', agEdit:null, hist:null, km:today().slice(0,7), ky:Number(today().slice(0,4)) };
 
 (function init(){
-  window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi','vend'].includes(h)){ D.tab=h; render(); } });
-  const h=location.hash.slice(1); if(['home','proc','cust','bud','kpi','vend'].includes(h)) D.tab=h;
+  const tabs=window.BUDGET_2027_APPROVED?['home','proc','cust','bud','kpi','vend']:['home','proc','cust','kpi','vend'];
+  window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(tabs.includes(h)){ D.tab=h; render(); } });
+  const h=location.hash.slice(1); if(tabs.includes(h)) D.tab=h;
   try { firebase.initializeApp(FIREBASE_CONFIG); D.db=firebase.firestore(); D.auth=firebase.auth(); }
   catch(e){ $('#app').innerHTML='<div class="login"><b>تعذّر الاتصال بقاعدة البيانات</b></div>'; return; }
   D.auth.onAuthStateChanged(u => {
@@ -504,7 +505,7 @@ window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), ve
     stageAlert(poStageRows('receipt'),'أمر شراء تجاوز تاريخ التسليم المطلوب ولم يُستلم');
     stageAlert(poStageRows('invoice'),'أمر مستلم تجاوز هدف الفوترة (7 أيام عمل)');
     const c=openCus(); if(c){ const k=cusCalc(c); if(k.ceiling && k.closing < k.ceiling*0.2) out.push(['bad',`رصيد ${c.name} ${money(k.closing)} ريال، أقل من 20% من السقف. وقت طلب التعويض (${money(k.need)} ريال)`,'cust']); }
-    const bt=budgetTotals(); if(bt){ const act=actuals(2027); BUD_CATS.forEach(k=>{ const b=bt.rec[k]||0, a=act[k]||{po:0,cus:0}, u=a.po+a.cus; if(b && u/b>=0.8) out.push([u>b?'bad':'warn',`تصنيف «${k}» في ميزانية 2027 وصل ${(u/b*100).toFixed(0)}% (${int(u)} من ${int(b)} ريال)`,'bud']); }); }
+    const bt=window.BUDGET_2027_APPROVED?budgetTotals():null; if(bt){ const act=actuals(2027); BUD_CATS.forEach(k=>{ const b=bt.rec[k]||0, a=act[k]||{po:0,cus:0}, u=a.po+a.cus; if(b && u/b>=0.8) out.push([u>b?'bad':'warn',`تصنيف «${k}» في ميزانية 2027 وصل ${(u/b*100).toFixed(0)}% (${int(u)} من ${int(b)} ريال)`,'bud']); }); }
     const L=Date.parse('2026-12-08'), fresh=D.pos.filter(o=>o.status!=='cancelled' && (o.createdAt||0)>=L), docsOf=o=>(D.docs||[]).filter(d=>d.poId===o.id||(o.prId&&d.prId===o.prId&&!d.poId));
     const noQ=fresh.filter(o=>!docsOf(o).some(d=>d.type==='عرض سعر')); if(noQ.length) out.push(['warn',`${noQ.length} أمر شراء بدون عرض سعر مرفق: ${noQ.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'proc']);
     // ملخص المطابقة الثلاثية: فرق أو تكرار أو عيوب استلام أو سداد زائد أو غياب بيانات الاستلام، دون تكرار مرحلتي الفاتورة والسداد
@@ -521,7 +522,7 @@ function vHome(){
   const y0=D.year, inY0=x=>inYear(x.date||x.createdAt,y0), nNew = D.prs.filter(p=>p.status==='new'&&inY0(p)).length, nApp = D.prs.filter(p=>p.status==='approved'&&inY0(p)).length, nIss = D.pos.filter(o=>o.status==='issued'&&inY0(o)).length;
   const y = D.year, nowY = new Date().getFullYear(), mi = y===nowY ? new Date().getMonth() : 11, ms = monthSpend(y);
   const c = openCus(), cc = c && cusCalc(c);
-  const bt = budgetTotals(), act = actuals(2027);
+  const bt = window.BUDGET_2027_APPROVED ? budgetTotals() : null, act = actuals(2027);
   const used = bt ? BUD_CATS.reduce((a,k)=>a+((act[k]||{}).po||0)+((act[k]||{}).cus||0),0) : 0;
   const pct = bt && bt.total ? used/bt.total*100 : 0;
   const inSelYear = x => inYear(x.date || x.createdAt,y);
@@ -536,11 +537,11 @@ function vHome(){
     <div class="kpi click" data-tab="proc"><span class="l">أوامر قيد الانتظار</span><span class="v">${N(nIss)}</span><span class="s">ما انسجل استلامها</span></div>
     <div class="kpi"><span class="l">صرف ${MONTHS[mi]} ${y}</span><span class="v">${N(int(ms[mi]))}</span><span class="s">أوامر الشراء + العهدة، ريال</span></div>
   </div><div class="gap"></div>
-  <div class="grid k2">
+  <div class="grid ${bt?'k2':'k1'}">
     <div class="kpi hl click" data-tab="cust"><span class="l">رصيد العهدة الحالية${c?' · '+esc(c.name):''}</span><span class="v">${c?N(money(cc.closing)):'—'}</span>
       ${c?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,cc.closing/(cc.ceiling||1)*100))}%;background:#fff"></i></div><span class="s">من سقف ${N(int(cc.ceiling))} · المطلوب تعويضه ${N(money(cc.need))}</span>`:'<span class="s">ما فيه عهدة مفتوحة</span>'}</div>
-    <div class="kpi click" data-tab="bud"><span class="l">المصروف من ميزانية 2027</span><span class="v">${bt?N(pct.toFixed(1)+'%'):'—'}</span>
-      ${bt?`<div class="bar ${pctCls(pct)}"><i style="width:${Math.min(100,pct)}%"></i></div><span class="s">${N(int(used))} من ${N(int(bt.total))} ريال</span>`:'<span class="s">ما انرفعت الميزانية بعد</span>'}</div>
+    ${bt?`<div class="kpi click" data-tab="bud"><span class="l">المصروف من ميزانية 2027</span><span class="v">${N(pct.toFixed(1)+'%')}</span>
+      <div class="bar ${pctCls(pct)}"><i style="width:${Math.min(100,pct)}%"></i></div><span class="s">${N(int(used))} من ${N(int(bt.total))} ريال</span></div>`:''}
   </div><div class="gap"></div>
   <div class="card pad dash-home-follow"><h2>يحتاج متابعة</h2><p class="sub">مراحل الطلبات والأوامر المفتوحة بأيام العمل (بدون الجمعة والسبت)، الأعلى أولوية أولًا · <a href="#follow-up">فتح صفحة المتابعة كاملة</a></p>
    ${waiting.length?`<div class="tw"><table><tr><th>الرقم</th><th>الحالة</th><th>المرحلة والعمر</th><th>الإدارة / المورد</th></tr>
@@ -558,8 +559,8 @@ function vProc(){
   const inSelYear = x => inYear(x.date || x.createdAt,y);
   const open = D.prs.filter(p=>(p.status==='new'||p.status==='approved') && inSelYear(p)).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   const recent = D.pos.filter(inSelYear).slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,25);
-  const uncat = y===2027 ? D.pos.filter(o=>!o.cat && o.status!=='cancelled' && inSelYear(o)).length : 0;
-  const years = [...new Set([new Date().getFullYear(), 2026, 2027, ...D.pos.map(o=>+ymd(o.date).slice(0,4)).filter(Boolean)])].sort();
+  const uncat = (window.BUDGET_2027_APPROVED && y===2027) ? D.pos.filter(o=>!o.cat && o.status!=='cancelled' && inSelYear(o)).length : 0;
+  const years = [...new Set([new Date().getFullYear(), 2026, ...(window.BUDGET_2027_APPROVED?[2027]:[]), ...D.pos.map(o=>+ymd(o.date).slice(0,4)).filter(Boolean)])].filter(y=>window.BUDGET_2027_APPROVED||y!==2027).sort();
   return `<div class="grid k4">
     <div class="kpi"><span class="l">طلبات جديدة · ${y}</span><span class="v">${N(open.filter(p=>p.status==='new').length)}</span></div>
     <div class="kpi"><span class="l">معتمدة · ${y}</span><span class="v">${N(open.filter(p=>p.status==='approved').length)}</span></div>
@@ -583,10 +584,10 @@ function vProc(){
    ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th></tr>
    ${open.map(p=>{const st=PROC.prStage(p);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td>${esc(st?PROC.stageText(st):'—')}</td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
   </div><div class="gap"></div>
-  <div class="card pad"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${y===2027?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختاري تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط؛ تصنيف ميزانية 2027 يظهر عند اختيار 2027'}</p>
+  <div class="card pad"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${(window.BUDGET_2027_APPROVED&&y===2027)?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختاري تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط'}</p>
    ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الإدارة</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>المرحلة الحالية</th></tr>
    ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.vendorName||'')}</td><td>${esc(o.dept||'')}</td>
-     <td>${y===2027?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
+     <td>${(window.BUDGET_2027_APPROVED&&y===2027)?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
      <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}${(()=>{ const m=o.status!=='cancelled'?PROC.poMatch(o,D.pos):null; return m&&['review','incomplete'].includes(m.status)?` · <b>${esc(m.label)}</b>`:''; })()}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
   </div>`;
 }
@@ -639,6 +640,7 @@ function vCust(){
 }
 
 function vBud(){
+  if (!window.BUDGET_2027_APPROVED) return '';
   const bt = budgetTotals();
   const ownerTools = D.owner?`<button class="btn" id="b-imp">${bt?'تحديث الميزانية من ملف Excel':'رفع ميزانية 2027 من ملف Excel'}</button><input type="file" id="b-file" accept=".xlsx" class="hidden">`:'';
   if (!bt) return `<div class="card pad empty">ما انرفعت ميزانية 2027 بعد.${D.owner?' ارفعي ملف «ميزانية المشتريات والتشغيل 2027 ومصروفات 2026.xlsx» من الزر.':' صاحبة النظام ترفعها.'}<div class="gap"></div>${ownerTools}</div>`;
@@ -745,7 +747,7 @@ function vKpi(){
   // اتجاه 12 شهر حتى الشهر المختار
   const nowM = today().slice(0,7), months = MONTHS.map((_,i)=>`${Y}-${String(i+1).padStart(2,'0')}`).filter(x=>x<=nowM);
   const trend = months.map(x=>{ const c=kpiCalc(x); return {x,v:[c.k1,c.k2,c.k3,c.k4]}; });
-  const years = [...new Set([2026, 2027, new Date().getFullYear()])].sort();
+  const years = [...new Set([2026, ...(window.BUDGET_2027_APPROVED?[2027]:[]), new Date().getFullYear()])].filter(y=>window.BUDGET_2027_APPROVED||y!==2027).sort();
   const missDel = D.pos.filter(o=>o.status!=='cancelled' && o.receipt && !o.delivery && live(o)).length;
   const noRec = D.pos.filter(o=>(o.status==='received'||o.status==='closed') && !o.receipt && live(o)).length;
   const why = c => (c.blanket?'أمر مفتوح ضمن اتفاقية توريد، ':'')+[!c.pr&&'بدون طلب شراء معتمد', !c.sig&&'بدون توقيع المعتمد', !c.quote&&'بدون رقم عرض سعر'].filter(Boolean).join('، ');
