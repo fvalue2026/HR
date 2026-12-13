@@ -196,17 +196,21 @@ function M() {
   const prById = Object.fromEntries(D.pr_requests.map(p => [p.id, p]));
   const refBy = {};
   for (const r of D.ic_requests) if (r.procId && IC_COUNT.has(r.status)) refBy[r.procId] = r.id;
+  /* ربط منع الازدواج: حركة صرف مربوطة بحركة عهدة (custId) تعني أن العهدة هي نفس المصروف فلا تُحتسب ثانية */
+  const icCust = new Set(D.ic_requests.filter(r => r.custId && IC_COUNT.has(r.status)).map(r => r.custId));
+  /* الفعالية الملغاة لا تحمل تكلفة: يبقى المبلغ في الميزانية ويخرج من تكلفة الفعالية */
+  const evOk = id => { const e = id ? D.ic_events.find(x => x.id === id) : null; return e && e.status !== 'cancelled' ? id : ''; };
   const entries = [];
   for (const r of D.ic_requests) {
     if (!IC_COUNT.has(r.status)) continue;
     const p = r.procId ? prById[r.procId] : null;
     entries.push({ src: 'ic', id: r.id, title: r.title, amount: num(r.amount), paid: r.status === 'paid', date: r.date || '', year: bYear[r.budgetId] || yOf(r.date),
-      budgetId: r.budgetId || '', lineId: r.lineId || '', eventId: r.eventId || (p && p.eventId) || '', procId: r.procId || '', category: (p && p.category) || 'التواصل الداخلي', subItem: r.subItem || '', empId: r.empId || '' });
+      budgetId: r.budgetId || '', lineId: r.lineId || '', eventId: evOk(r.eventId || (p && p.eventId) || ''), procId: r.procId || '', invoice: r.invoiceNo || '', category: (p && p.category) || 'التواصل الداخلي', subItem: r.subItem || '', empId: r.empId || '' });
   }
   for (const p of D.pr_requests) {
     if (!PR_COUNT.has(p.status) || refBy[p.id]) continue;
     entries.push({ src: 'pr', id: p.id, title: p.title, amount: prCost(p), paid: p.status === 'paid', date: p.date || '', year: p.icBudgetId && bYear[p.icBudgetId] ? bYear[p.icBudgetId] : yOf(p.date),
-      budgetId: p.icBudgetId || '', lineId: p.icLineId || '', eventId: p.eventId || '', procId: p.id, category: p.category || 'أخرى' });
+      budgetId: p.icBudgetId || '', lineId: p.icLineId || '', eventId: evOk(p.eventId || ''), procId: p.id, invoice: p.invoiceNo || '', category: p.category || 'أخرى' });
   }
   const X = DASH(), from = set().poFrom || '', poLinked = new Set(D.ic_requests.filter(r => r.poId && IC_COUNT.has(r.status)).map(r => r.poId));
   if (X) {
@@ -217,22 +221,39 @@ function M() {
       const pr = prMap[o.prId] || {}, ev = pr.eventId ? D.ic_events.find(e => e.id === pr.eventId) : null;
       const b = D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
       entries.push({ src: 'po', id: o.id, title: `${PROC.displayNo(o)} · ${o.vendorName || ''}`, amount: num(o.total), paid: o.status === 'received' || o.status === 'closed', date: d, year: b ? Number(b.year) : yOf(d),
-        budgetId: b ? b.id : '', lineId: (ev && ev.lineId) || '', eventId: pr.eventId || '', procId: '', category: 'التواصل الداخلي' });
+        budgetId: b ? b.id : '', lineId: (ev && ev.lineId) || '', eventId: evOk(pr.eventId || ''), procId: '', invoice: (o.inv || []).map(x => x.no || x.invoiceNo || '').filter(Boolean).join(' '), category: 'التواصل الداخلي' });
     }
     /* حركات العهدة بتصنيف «التواصل الداخلي» المربوطة (icLink): تنحسب مرة وحدة من العهدة */
     for (const t of (X.D.ctx || [])) {
       if (t.cat !== 'التواصل الداخلي' || !t.icLink || !(t.type === 'exp' || t.type === 'fin')) continue;
+      /* مربوطة كنسخة من حركة صرف/أمر شراء (icDupOf) أو مربوطة من حركة صرف (custId): تُحتسب من المسار الآخر فقط */
+      if (t.icDupOf || icCust.has(t.id)) continue;
       const d = String(t.date || '').slice(0, 10); if (!d) continue;
       const b = (t.icBudgetId && D.ic_budgets.find(x => x.id === t.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
       const ev = t.icEventId ? D.ic_events.find(e => e.id === t.icEventId) : null;
       entries.push({ src: 'cust', id: t.id, title: t.desc || 'مصروف عهدة', amount: num(t.amount), paid: true, date: d, year: b ? Number(b.year) : yOf(d),
-        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: t.icEventId || '', procId: '', category: 'التواصل الداخلي' });
+        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي' });
     }
   }
   memo.entries = entries; memo.refBy = refBy; memo.prById = prById;
   return memo;
 }
 const prCost = p => num(p.actualAmount) || num(p.amount);
+/* تشابه قوي بين مسارين: المبلغ نفسه مع فاتورة مطابقة (إن وجدت) أو تاريخ خلال 7 أيام. رقم الفاتورة اختياري دائمًا */
+const invKey = v => { const s = String(v || '').trim().toLowerCase().replace(/[\s\-_/]/g, ''); return s && s !== '-' ? s : ''; };
+function icSimilar(x) {
+  const amt = num(x.amount); if (!(amt > 0)) return [];
+  const inv = invKey(x.invoice), d0 = String(x.date || '').slice(0, 10);
+  return M().entries.filter(e => {
+    if (x.excludeSrc && e.src === x.excludeSrc && String(e.id) === String(x.excludeId || '')) return false;
+    if (x.srcs && !x.srcs.includes(e.src)) return false;
+    if (Math.abs(num(e.amount) - amt) > 0.01) return false;
+    if (inv && String(e.invoice || '').split(/\s+/).map(invKey).includes(inv)) return true;
+    const d1 = String(e.date || '').slice(0, 10);
+    return !!(d0 && d1 && Math.abs(daysBetween(d0, d1)) <= 7);
+  });
+}
+const simLabel = e => `${{ ic: 'حركة صرف', po: 'أمر شراء', cust: 'حركة عهدة', pr: 'طلب شراء تواصل' }[e.src] || e.src} «${e.title || ''}» بتاريخ ${e.date || '—'} بمبلغ ${fmt(e.amount)} ريال`;
 function eventCost(evId) { return M().entries.filter(e => e.eventId === evId); }
 function icYear(y) {
   const budgets = D.ic_budgets.filter(b => Number(b.year) === y).sort((a, b) => String(a.start).localeCompare(String(b.start)));
@@ -835,6 +856,8 @@ function managementData(mm) {
     custodyTx, custodyTotal: custodyTx.reduce((a, t) => a + num(t.amount), 0), custodyByCat,
     openCustody, custodyCalc, budget, gov, kpiMonth, kpiYear,
     icTotal: icEntries.reduce((a, e) => a + num(e.amount), 0), icEntries, events,
+    icOutside: icEntries.filter(e => !e.budgetId).reduce((a, e) => a + num(e.amount), 0),
+    icCustody: custodyTx.filter(t => t.cat === 'التواصل الداخلي' && t.icLink && !t.icDupOf).reduce((a, t) => a + num(t.amount), 0),
     onb: { hires: onbHires.length, responses: onbResponses.length, scores: onbScores.length,
       avg: onbScores.length ? onbScores.reduce((a, b) => a + b, 0) / onbScores.length : null } };
 }
@@ -849,10 +872,10 @@ function managementSummaryRows(d) {
     ['المدفوع من أوامر الشهر', Math.round(d.paid * 100) / 100, 'ريال'],
     ['المتبقي للسداد من أوامر الشهر', Math.round(d.remaining * 100) / 100, 'الملتزم به ناقص المدفوع'],
     ['متأخرات المشتريات الحالية', d.late.length, 'مراحل تجاوزت هدفها بأيام العمل حتى تاريخ الإصدار'],
-    ['مصروفات العهدة في الشهر', Math.round(d.custodyTotal * 100) / 100, `ريال · ${d.custodyTx.length} حركة مصروف`],
+    ['مصروفات العهدة في الشهر', Math.round(d.custodyTotal * 100) / 100, `ريال · ${d.custodyTx.length} حركة مصروف${d.icCustody ? ` · منها ${Math.round(d.icCustody * 100) / 100} ريال تواصل داخلي هي نفسها داخل صرف التواصل أدناه، لا مبلغ إضافي` : ''}`],
     ['رصيد العهدة المفتوحة', d.custodyCalc ? Math.round(d.custodyCalc.closing * 100) / 100 : '—', d.openCustody ? d.openCustody.name || 'العهدة الحالية' : 'لا توجد عهدة مفتوحة'],
     ['انتهاءات حكومية ضمن مهلة التنبيه', d.gov.length, 'منتهية أو خلال 90 يومًا أو مهلة أبكر مسجلة'],
-    ['صرف التواصل الداخلي في الشهر', Math.round(d.icTotal * 100) / 100, 'ريال، كل تكلفة مرة واحدة'],
+    ['صرف التواصل الداخلي في الشهر', Math.round(d.icTotal * 100) / 100, `ريال، كل تكلفة مرة واحدة · داخل الميزانية ${Math.round((d.icTotal - d.icOutside) * 100) / 100} · خارج الميزانية ${Math.round(d.icOutside * 100) / 100}`],
     ['فعاليات الشهر', d.events.length, `${d.events.filter(e => e.status === 'done').length} منفذة`],
     ['رضا الانضمام', d.onb.avg == null ? '—' : Math.round(d.onb.avg * 100) / 100, d.onb.scores ? `من 5 · ${d.onb.scores} رد في الشهر` : 'لا ردود رضا انضمام في الشهر'],
     ['رضا خدمة المشتريات', 'غير مضمّن', 'نتائجه في Microsoft Forms خارج المنصة']
@@ -917,7 +940,7 @@ ${T(['رقم الأمر', 'التاريخ', 'المورد', 'الإدارة', '�
 <h2>المتأخرات الحالية</h2>
 ${T(['النوع', 'الرقم', 'الإدارة / المورد', 'المرحلة والعمر'], d.late.map(x => [esc(x.kind), `<b>${esc(x.no)}</b>`, esc([x.dept, x.vendor].filter(Boolean).join(' · ') || '—'), esc(x.stage)]))}
 <h2>العهدة والميزانية</h2><div class="boxes">
-${box('مصروفات العهدة', money(d.custodyTotal), `ريال · ${d.custodyTx.length} حركة`)}
+${box('مصروفات العهدة', money(d.custodyTotal), `ريال · ${d.custodyTx.length} حركة${d.icCustody ? ` · منها تواصل داخلي ${money(d.icCustody)} هي نفسها داخل صرف التواصل` : ''}`)}
 ${box('رصيد العهدة المفتوحة', d.custodyCalc ? money(d.custodyCalc.closing) : '—', d.openCustody ? d.openCustody.name || 'العهدة الحالية' : 'لا عهدة مفتوحة')}</div>
 ${T(['تصنيف العهدة', 'المبلغ'], Object.entries(d.custodyByCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => [esc(k), money(v)]))}
 ${budget}
@@ -925,7 +948,7 @@ ${budget}
 ${T(['البند', 'الجهة', 'الانتهاء', 'الحالة'], d.gov.map(r => [esc(r.title || '—'), esc(r.agency || '—'), esc(r.expiryDate || '—'), esc(GOV_ST[r.status] || r.status || 'ساري')]))}
 <h2>مؤشرات الأداء</h2>${kpi}
 <h2>التواصل الداخلي ورضا الانضمام</h2><div class="boxes">
-${box('صرف التواصل الداخلي', money(d.icTotal), 'ريال')}
+${box('صرف التواصل الداخلي', money(d.icTotal), `ريال · داخل الميزانية ${money(d.icTotal - d.icOutside)} · خارجها ${money(d.icOutside)}`)}
 ${box('فعاليات الشهر', d.events.length, `${d.events.filter(e => e.status === 'done').length} منفذة`)}
 ${box('رضا الانضمام', d.onb.avg == null ? '—' : d.onb.avg.toFixed(2), d.onb.scores ? `من 5 · ${d.onb.scores} رد` : 'لا ردود في الشهر')}</div>
 <p class="mut">رضا خدمة المشتريات غير مضمّن لأن نتائجه في Microsoft Forms خارج المنصة.</p>
@@ -1180,6 +1203,7 @@ function icReqForm(rec) {
       { k: 'eventId', l: 'الفعالية المرتبطة', t: 'select', o: () => eventOpts(0) },
       { k: 'procId', l: 'طلب الشراء المرتبط', t: 'select', o: () => prOpts(0), hint: x => x.procId ? 'يُحتسب مرة واحدة: طلب الشراء المرتبط لن يُضاف مرة أخرى للإنفاق.' : '' },
       { k: 'poId', l: 'أمر الشراء الرسمي المرتبط', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? DASH().D.pos.filter(o => o.cat === 'التواصل الداخلي' && o.status !== 'cancelled').map(o => [o.id, `${PROC.displayNo(o)} · ${o.vendorName || ''} (${fmt(o.total)})`]) : [])], hint: x => x.poId ? 'أمر الشراء المرتبط لن يُحتسب مرة ثانية.' : 'أوامر الشراء المصنفة «التواصل الداخلي» تُحتسب تلقائيًا؛ اربطيها هنا فقط إذا سجلتِ نفس المبلغ في هذا الطلب.' },
+      { k: 'custId', l: 'حركة العهدة المرتبطة', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? (DASH().D.ctx || []).filter(t => t.cat === 'التواصل الداخلي' && t.icLink && (t.type === 'exp' || t.type === 'fin')).map(t => [t.id, `${t.date || ''} · ${t.desc || 'مصروف عهدة'} (${fmt(num(t.amount))})`]) : [])], hint: x => x.custId ? 'حركة العهدة المرتبطة لن تُحتسب مرة ثانية.' : 'حركات العهدة بتصنيف «التواصل الداخلي» تُحتسب تلقائيًا؛ اربطيها هنا فقط إذا سجلتِ نفس المبلغ في هذا الطلب.' },
       { k: 'number', l: 'رقم الطلب' }, { k: 'invoiceNo', l: 'رقم الفاتورة' }, { k: 'paidDate', l: 'تاريخ السداد', t: 'date' },
       { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
     onChange: (x, k) => {
@@ -1187,6 +1211,16 @@ function icReqForm(rec) {
       if (k === 'empId' && x.empId) { const e = empById(x.empId); if (e) return { beneficiary: e.name, dept: e.dept || x.dept || '', title: x.title || [lineName(x.lineId), e.name].filter(Boolean).join(' — ') }; }
     },
     onSave: async x => {
+      /* تنبيه ازدواج مع العهدة/أمر الشراء قبل الحفظ، دون منع صارم */
+      if (IC_COUNT.has(x.status) && !x.custId && !x.poId && !x.procId) {
+        const sim = icSimilar({ amount: x.amount, date: x.date, invoice: x.invoiceNo, srcs: ['cust', 'po'], excludeSrc: 'ic', excludeId: x.id });
+        if (sim.length) {
+          const s0 = sim[0];
+          if (confirm(`تنبيه ازدواج محتمل: يوجد ${simLabel(s0)}${sim.length > 1 ? ` و${sim.length - 1} سجل مشابه آخر` : ''}.\n\nهل هذا هو نفس المصروف؟\nموافق = نعم، يُربط به ولا يُحتسب مرتين.\nإلغاء = خيارات أخرى.`)) {
+            if (s0.src === 'cust') x.custId = s0.id; else x.poId = s0.id;
+          } else if (!confirm('حفظه كمصروف مستقل رغم التشابه؟ سيُحتسب مبلغه إضافة إلى السجل المشابه.')) throw new Error('dup-cancel');
+        }
+      }
       const lineId = x.budgetId ? x.lineId : '', empId = isEmpLine(lineId) || x.empId ? x.empId || '' : '';
       await save('ic_requests', { ...x, type: spType(x), lineId, empId, subItem: lineId ? x.subItem || '' : '', amount: num(x.amount) }, x.title);
       if (lineId && x.subItem) await addSubToLine(lineId, x.subItem);
@@ -1336,8 +1370,8 @@ function spendRows(y) {
   for (const r of D.ic_requests) {
     if (!(bIds.has(r.budgetId) || (!r.budgetId && yOf(r.date) === y))) continue;
     rows.push({ key: 'ic:' + r.id, src: 'ic', date: r.date || '', title: r.title, who: r.beneficiary || r.vendor || '', type: spType(r), budgetId: r.budgetId || '', lineId: r.lineId || '',
-      eventId: r.eventId || (r.procId ? prEv(r.procId) : ''), amount: num(r.amount), counted: IC_COUNT.has(r.status), st: r.status, chip: stChip(IC_ST, r.status),
-      inv: r.invoiceNo || (r.paidDate ? 'سُدد ' + r.paidDate : ''), link: r.procId || r.poId ? `<span class="chip co" title="محتسب مرة واحدة">${ico('link')} ${r.poId ? 'أمر شراء' : 'طلب شراء'}</span>` : '' });
+      eventId: (() => { const ev = D.ic_events.find(e => e.id === (r.eventId || (r.procId ? prEv(r.procId) : ''))); return ev && ev.status !== 'cancelled' ? ev.id : ''; })(), amount: num(r.amount), counted: IC_COUNT.has(r.status), st: r.status, chip: stChip(IC_ST, r.status),
+      inv: r.invoiceNo || (r.paidDate ? 'سُدد ' + r.paidDate : ''), link: r.procId || r.poId || r.custId ? `<span class="chip co" title="محتسب مرة واحدة">${ico('link')} ${r.custId ? 'عهدة' : r.poId ? 'أمر شراء' : 'طلب شراء'}</span>` : '' });
   }
   for (const e of E.entries) {
     if (e.src === 'ic' || e.year !== y) continue;
@@ -1380,7 +1414,8 @@ PAGES['ic-spend'] = {
           ${table(spCols(false), rs, { click: r => r.key })}
           ${k && can('ic') ? `<div class="pad" style="padding-top:10px"><button class="btn sm" data-act="newFor" data-id="${esc(k)}">${ico('plus')}إضافة صرف لهذه الفعالية</button></div>` : ''}</details>`; }).join('') || '<div class="card empty">لا توجد حركات صرف</div>';
     }
-    return head(`المصروفات ${y}`, `${rows.length} حركة · المحتسب ${fmt(spSum(rows))} ريال · كل مبلغ يُحتسب مرة واحدة`, addBtn('ic', 'new', 'حركة صرف')) +
+    const outSum = rows.filter(r => r.counted && !r.budgetId).reduce((a, r) => a + r.amount, 0);
+    return head(`المصروفات ${y}`, `${rows.length} حركة · المحتسب ${fmt(spSum(rows))} ريال (داخل الميزانية ${fmt(spSum(rows) - outSum)} · خارجها ${fmt(outSum)}) · كل مبلغ يُحتسب مرة واحدة`, addBtn('ic', 'new', 'حركة صرف')) +
       `<div class="filters"><div class="seg" role="tablist" aria-label="طريقة العرض">${[['grp', 'حسب الفعالية'], ['list', 'القائمة']].map(([k, l]) => `<button role="tab" type="button" aria-selected="${k === view}" class="${k === view ? 'on' : ''}" data-act="pgTab" data-id="${k}">${l}</button>`).join('')}</div>
         ${search(pg, 'بحث بالبيان أو المستفيد أو الفاتورة')}${sel(pg, 'ty', Object.entries(SP_TYPES), 'كل الأنواع')}${sel(pg, 'st', Object.entries(IC_ST), 'كل الحالات')}${sel(pg, 'ln', [['_out', 'خارج الميزانية'], ...ic.lines.map(l => [l.id, l.name + (ic.budgets.length > 1 ? ' — ' + budName(l.budgetId) : '')])], 'كل البنود')}</div>` + body;
   },
@@ -1874,6 +1909,10 @@ async function importSpendXlsx(file, replace) {
   const subAdd = {};
   for (const r of rows) if (r.lineId && r.subItem) (subAdd[r.lineId] ||= new Set()).add(r.subItem);
   const counted = rows.filter(r => IC_COUNT.has(r.status)), tot = counted.reduce((a, r) => a + r.amount, 0);
+  /* مطابقة تشابه مع العهدة وأوامر الشراء المحتسبة أصلًا، لمنع الازدواج عند الاستيراد */
+  const dupMap = {};
+  for (const r of counted) { const sim = icSimilar({ amount: r.amount, date: r.date, invoice: r.invoiceNo, srcs: ['cust', 'po'] }); if (sim.length) dupMap[r.id] = sim[0]; }
+  const dupRows = counted.filter(r => dupMap[r.id]);
   const byB = {}; counted.forEach(r => { const k = budName(r.budgetId) || 'بدون ميزانية'; byB[k] = (byB[k] || 0) + r.amount; });
   const y = yOf(rows.find(r => r.date)?.date || today()), other = M().entries.filter(x => x.src !== 'ic' && x.year === y);
   const old = D.ic_requests.length;
@@ -1886,7 +1925,9 @@ async function importSpendXlsx(file, replace) {
       ${warn.noLine.size ? li(`<span style="color:var(--warn)">بنود غير موجودة في الميزانية المعتمدة (تنحفظ بدون بند): ${[...warn.noLine].map(esc).join('، ')}</span>`) : ''}
       ${warn.noEmp.size ? li(`<span style="color:var(--warn)">موظفون ما لقيتهم في السجل (ينحفظ الاسم كمستفيد فقط): ${[...warn.noEmp].map(esc).join('، ')}</span>`) : ''}
       ${warn.noDate ? li(`<span style="color:var(--warn)">حركات بدون تاريخ: ${warn.noDate}</span>`) : ''}${warn.noBudget ? li(`<span style="color:var(--warn)">حركات بدون ميزانية: ${warn.noBudget}</span>`) : ''}
-      ${other.length ? li(`تبقى محتسبة من المشتريات والعهدة لسنة ${y}: <span class="num">${other.length}</span> حركة بمبلغ <span class="num">${fmt(other.reduce((a, x) => a + x.amount, 0))}</span> ريال. تأكدي إنها مو مكررة مع الملف.`) : ''}</ul>`;
+      ${other.length ? li(`تبقى محتسبة من المشتريات والعهدة لسنة ${y}: <span class="num">${other.length}</span> حركة بمبلغ <span class="num">${fmt(other.reduce((a, x) => a + x.amount, 0))}</span> ريال. تأكدي إنها مو مكررة مع الملف.`) : ''}
+      ${dupRows.length ? li(`<span style="color:var(--warn)">تشابه قوي مع سجلات محتسبة من العهدة/المشتريات: <b class="num">${dupRows.length}</b> حركة بمبلغ <b class="num">${fmt(dupRows.reduce((a, r) => a + r.amount, 0))}</b> ريال (${dupRows.slice(0, 3).map(r => `صف ${r.row}: ${esc(simLabel(dupMap[r.id]))}`).join('؛ ')}${dupRows.length > 3 ? '…' : ''}).</span>`) : ''}</ul>
+    ${dupRows.length ? '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="spDup" checked> ربط الحركات المتشابهة بسجلات العهدة/أوامر الشراء كنسخة منها، فلا تُحتسب مرتين</label>' : ''}`;
   openModal('استيراد المصروفات من Excel', html, `<span></span><span class="actions"><button class="btn" data-close type="button">إلغاء</button><button class="btn ${replace ? 'danger' : 'pri'}" id="spGo" type="button">${replace ? 'حذف واستيراد' : 'استيراد'}</button></span>`, m => {
     $('#spGo', m).onclick = async () => {
       if (replace) saveFile(`نسخة-مصروفات-التواصل-قبل-الاستبدال-${today()}.json`, JSON.stringify({ format: 'vc-hr-backup', version: 1, exportedAt: nowISO(), collections: { ic_requests: D.ic_requests } }, null, 1));
@@ -1894,7 +1935,10 @@ async function importSpendXlsx(file, replace) {
       const ops = [];
       for (const l of Object.values(newLines)) ops.push({ col: 'ic_lines', data: { ...l, subItems: [...(subAdd[l.id] || [])] } });
       for (const [lid, set_] of Object.entries(subAdd)) { const l = D.ic_lines.find(x => x.id === lid); if (l) { const merged = [...new Set([...subList(l.subItems), ...set_])]; if (merged.length !== subList(l.subItems).length) ops.push({ col: 'ic_lines', data: { ...JSON.parse(JSON.stringify(l)), subItems: merged } }); } }
-      for (const r of rows) { const { row, ...rec } = r; ops.push({ col: 'ic_requests', data: { ...rec, importedAt: nowISO() } }); }
+      const linkDup = !dupRows.length || ($('#spDup') && $('#spDup').checked);
+      for (const r of rows) { const { row, ...rec } = r; const dm = linkDup ? dupMap[r.id] : null;
+        if (dm) { if (dm.src === 'cust') rec.custId = dm.id; else rec.poId = dm.id; }
+        ops.push({ col: 'ic_requests', data: { ...rec, importedAt: nowISO() } }); }
       if (replace) for (const ex of D.ic_requests) ops.push({ col: 'ic_requests', id: ex.id, del: 1 });
       const n = ops.length, res = await writeMany(ops, 'جارٍ استيراد المصروفات');
       await audit('ic', 'استيراد', replace ? 'استبدال المصروفات' : 'دمج المصروفات', 'مصروفات من Excel: ' + file.name, `${rows.length} حركة · ${n} عملية · فشل ${res.failed}`);
@@ -2148,5 +2192,5 @@ window.HR = {
 };
 /* أدوات اللوحة للصفحات الإضافية (benefits.js) */
 window.HRX = { S, D, PAGES, $, $$, esc, num, fmt, pct, today, nowISO, newId, dateAr, yOf, head, stat, table, hbars, ico, chip: stChip, openModal, closeModal, confirmBox, toast,
-  onAct, bindFilters, F, setF, search, sel, match, schedule, render: () => render(), lsGet, lsSet, who: u => who(u), can: s => can(s) };
+  onAct, bindFilters, F, setF, search, sel, match, schedule, icSimilar, simLabel, render: () => render(), lsGet, lsSet, who: u => who(u), can: s => can(s) };
 })();
