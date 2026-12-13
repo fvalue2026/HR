@@ -93,6 +93,7 @@ async function importDlg(pre = {}) {
     <div class="form"><label class="f"><span>اسم الاستبيان *</span><input class="inp" id="svT" value="${esc(draft.title)}"></label>
       <label class="f"><span>الفعالية المرتبطة</span><select class="inp" id="svE"><option value="">— بدون —</option>${evOpts.map(e => `<option value="${esc(e.id)}" ${e.id === draft.eventId ? 'selected' : ''}>${esc(e.name)} · ${esc(e.date)}</option>`).join('')}</select></label>
       <label class="f"><span>تاريخ الاستبيان *</span><input class="inp" type="date" id="svD" value="${esc(draft.date)}"></label>
+      <label class="f"><span>تاريخ إغلاق الاستبيان</span><input class="inp" type="date" id="svC" value="${esc(pre.closeDate || '')}"></label>
       <label class="f"><span>عدد المستهدفين</span><input class="inp" id="svN" inputmode="numeric" value="${esc(draft.targetCount)}" placeholder="لاحتساب نسبة الاستجابة"></label>
       <label class="f full"><span>رابط Microsoft Forms الأصلي</span><input class="inp" id="svU" type="url" dir="ltr" value="${esc(draft.formUrl)}" placeholder="https://forms.office.com/…"></label></div>
     <div class="sp-prev"><div class="sp-prev-k"><span>الردود في الملف</span><b class="num">${p.rows}</b><small>الصحيحة ${t.valid}</small></div><div class="sp-prev-k"><span>أسئلة المقياس</span><b class="num">${p.questions.filter(q => q.type === 'scale').length}</b><small>من ${p.scaleMax}</small></div><div class="sp-prev-k"><span>متوسط الرضا</span><b class="num">${pc(t.sat)}</b></div></div>
@@ -106,7 +107,7 @@ async function importDlg(pre = {}) {
         q.type = s.value; });
       $('#svGo', m).onclick = async () => {
         const rec = { id: draft.id, title: $('#svT', m).value.trim(), eventId: $('#svE', m).value, date: $('#svD', m).value, year: yOf($('#svD', m).value), targetCount: num($('#svN', m).value) || '',
-          formUrl: $('#svU', m).value.trim(), questions: draft.questions, responses: draft.responses.map(r => Object.assign({}, r)), scaleMax: draft.scaleMax, plan: pre.plan || [], status: 'final',
+          formUrl: $('#svU', m).value.trim(), closeDate: $('#svC', m).value, questions: draft.questions, responses: draft.responses.map(r => Object.assign({}, r)), scaleMax: draft.scaleMax, plan: pre.plan || [], status: 'final',
           importedAt: X.nowISO(), importedBy: S.uid, sourceFile: f.name };
         if (!rec.title || !rec.date) { toast('اكتبي اسم الاستبيان وتاريخه.', 'bad'); return; }
         /* Firestore ما يقبل مصفوفات متداخلة: كل رد يُحفظ ككائن {0:…,1:…} */
