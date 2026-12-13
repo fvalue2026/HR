@@ -215,3 +215,17 @@ pre.msg{white-space:pre-wrap;font:inherit;background:var(--soft);border-radius:1
   .cal{gap:3px;padding:6px}.cal .day{min-height:58px;padding:3px}.cal .day .dn{font-size:12px}.cal .add{display:none}.hb{grid-template-columns:minmax(0,100px) minmax(0,1fr) auto}}
 .years[hidden]{display:none}
 .grid>.full{grid-column:1/-1}
+
+/* ===== التواصل الداخلي: كروت اللوحة (4 في صف، 2×2 في الجوال)، مؤشر الوقت، الأقسام القابلة للطي، تخطيط البنود، التوقيع ===== */
+.g4f{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px){.g4f{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.g4f{gap:10px}.g4f .stat{min-height:112px;padding:12px}.g4f .stat .val{font-size:20px}.g4f .stat .val small{font-size:12px}.g4f .stat .lbl{font-size:13px}.g4f .stat .delta{font-size:11.5px}}
+.pace{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 18px}
+.pace-main b{font-size:16px}.pace-bars{display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:6px 18px;flex:1;max-width:520px}
+@media (max-width:600px){.pace-bars{grid-template-columns:minmax(0,1fr);max-width:none}}
+details.fold>summary,.sp-sum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 18px;cursor:pointer}
+details.fold>summary>b:first-child{flex:1;min-width:140px}
+.banner.good{background:var(--nat-bg);color:var(--good)}
+.pl-inp{padding:6px 8px;min-height:34px;width:100%}.pl-inp.num{text-align:left;direction:ltr}
+.sig-pad{display:block;width:100%;height:170px;background:#fff;border:1.5px dashed var(--line);border-radius:12px;cursor:crosshair}
+@media (max-width:600px){.letter{padding:18px 12px;font-size:14px}.letter table{display:block;overflow-x:auto;max-width:100%}}
