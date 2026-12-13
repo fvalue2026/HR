@@ -26,8 +26,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=7"></script>
-<script src="hr-app.js?v=52"></script>
+<script src="proc-common.js?v=8"></script>
+<script src="hr-app.js?v=54"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -508,7 +508,7 @@ window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), ve
     stageAlert(D.prs.filter(p=>{ const st=PROC.prStage(p); return st && st.key==='approval' && st.late; }),'طلب شراء تجاوز هدف الاعتماد (3 أيام عمل)');
     stageAlert(D.prs.filter(p=>{ const st=PROC.prStage(p); return st && st.key==='order' && st.late; }),'طلب معتمد تجاوز هدف إصدار أمر الشراء (3 أيام عمل)');
     const poStageRows=key=>D.pos.filter(o=>PROC.poStages(o).some(st=>st.key===key && st.late));
-    stageAlert(poStageRows('signature'),'أمر شراء تجاوز هدف توقيع المعتمد (يوما عمل)');
+    stageAlert(poStageRows('signature'),'أمر شراء تجاوز هدف التوقيع (يوما عمل)');
     stageAlert(poStageRows('receipt'),'أمر شراء تجاوز تاريخ التسليم المطلوب ولم يُستلم');
     stageAlert(poStageRows('invoice'),'أمر مستلم تجاوز هدف الفوترة (7 أيام عمل)');
     const c=openCus(); if(c){ const k=cusCalc(c); if(k.ceiling && k.closing < k.ceiling*0.2) out.push(['bad',`رصيد ${c.name} ${money(k.closing)} ريال، أقل من 20% من السقف. وقت طلب التعويض (${money(k.need)} ريال)`,'cust']); }

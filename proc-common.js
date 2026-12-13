@@ -192,7 +192,11 @@
     };
   }
 
-  const poSigned = po => !!(po && (po.signedAt || (po.sigs && po.sigs[1] && po.sigs[1].img)));
+  const sigAt = (po, i) => (po && Array.isArray(po.sigs) && po.sigs[i]) || {};
+  /* توقيع مسؤول المشتريات إلزامي قبل توقيع الاعتماد: الاسم وصورة التوقيع معًا.
+     الأوامر القديمة الموقعة اعتمادًا قبل هذا الشرط تبقى كما هي ولا تُكسر. */
+  const poProcSigned = po => !!(sigAt(po, 0).img && String(sigAt(po, 0).name || '').trim());
+  const poSigned = po => !!(po && (po.signedAt || sigAt(po, 1).img));
   const poFresh = po => { const k = firstDate(po && po.createdAt, po && po.date); return !!k && k >= TRACK_FROM; };
   const invoiceList = po => Array.isArray(po && po.inv) ? po.inv.filter(Boolean) : [];
   const invoiceTotal = po => invoiceList(po).reduce((a, x) => a + (Number(x.amount) || 0), 0);
@@ -205,7 +209,10 @@
     const out = [];
     const issued = firstDate(po.createdAt, po.date);
     const fresh = poFresh(po);
-    if (!poSigned(po) && fresh) out.push(stageResult('signature', 'بانتظار توقيع المعتمد', issued, STAGE_TARGETS.signature, at));
+    if (!poSigned(po) && fresh) {
+      if (!poProcSigned(po)) out.push(stageResult('signature', 'بانتظار توقيع مسؤول المشتريات', issued, STAGE_TARGETS.signature, at, { signer: 'proc' }));
+      else out.push(stageResult('signature', 'بانتظار توقيع الاعتماد', firstDate(po.procSignedAt, sigAt(po, 0).at, sigAt(po, 0).date, issued), STAGE_TARGETS.signature, at, { signer: 'approver' }));
+    }
     if (po.status === 'issued' && !po.receipt) {
       const due = dateKey(po.delivery);
       const overdue = due ? businessDaysBetween(due, at) : null;
@@ -448,6 +455,7 @@
     poStages,
     poStage,
     poSigned,
+    poProcSigned,
     poFresh,
     stageText,
     MATCH_MARGIN,

@@ -881,7 +881,7 @@ function morningItems() {
     { key: 'late', icon: 'alert', label: 'متأخرات المشتريات', count: lateKeys.size, href: '#follow-up',
       detail: lateKeys.size ? 'تجاوزت هدف المرحلة بأيام العمل' : 'لا متأخرات عن أهداف المراحل', tone: lateKeys.size ? 'bad' : 'mut' },
     { key: 'signature', icon: 'doc', label: 'بانتظار التوقيع', count: signature.length, href: '#follow-up',
-      detail: signature.length ? 'أوامر بانتظار توقيع المعتمد' : 'لا أوامر بانتظار التوقيع', tone: signature.length ? 'warn' : 'mut' },
+      detail: signature.length ? 'أوامر بانتظار توقيع مسؤول المشتريات أو الاعتماد' : 'لا أوامر بانتظار التوقيع', tone: signature.length ? 'warn' : 'mut' },
     { key: 'invoice', icon: 'file', label: 'بانتظار فاتورة', count: invoice.length, href: '#follow-up',
       detail: invoice.length ? 'مستلمة ولم تُسجل فاتورتها' : 'لا أوامر مستلمة بلا فاتورة', tone: invoice.length ? 'warn' : 'mut' },
     { key: 'gov', icon: 'shield', label: 'انتهاءات حكومية قريبة', count: gov.length, href: '#hr-gov',
