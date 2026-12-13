@@ -11,7 +11,9 @@
 }
 .app{grid-template-columns:282px minmax(0,1fr)!important}
 .side{background:var(--nv-bg)!important;border:0!important;margin:14px 14px 14px 0;height:calc(100vh - 28px)!important;top:14px!important;
-  border-radius:30px 0 0 30px;color:var(--nv-ink);overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+  border-radius:30px 0 0 30px;color:var(--nv-ink);overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none}
+/* شريط التمرير مخفي عشان «اللسان» يلصق بالصفحة (التمرير بالعجلة واللمس شغال) */
+.side::-webkit-scrollbar{width:0;height:0;display:none}
 [dir=rtl] .side{border-radius:0 30px 30px 0}
 
 /* الشعار وبطاقة المستخدم */
