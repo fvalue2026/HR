@@ -690,8 +690,21 @@ function renderTop() {
 }
 let renderQ = false;
 function schedule() { S.ver++; if (renderQ) return; renderQ = true; requestAnimationFrame(() => { renderQ = false; if (S.ready) render(); }); }
+/* الكلمة الجانبية المنقطة: اسم القسم بخط كبير على يسار الصفحة (ديكور فقط، التنسيق في vc-bento.css) */
+const SIDE_WORD = { home: 'الرئيسية', 'follow-up': 'المتابعة', 'new-today': 'اليوم', 'management-report': 'التقارير', 'hr-gov': 'الالتزامات',
+  proc: 'المشتريات', kpi: 'المؤشرات', vend: 'الموردون', prices: 'الأسعار', cust: 'العهدة', 'dept-cost': 'الإدارات', bud: 'الميزانية',
+  'ben-training': 'التدريب', 'ben-onboarding': 'الانضمام' };
+function sideWord() {
+  let el = document.getElementById('vcWord');
+  if (!el) { el = document.createElement('div'); el.id = 'vcWord'; el.className = 'vc-word'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+  const r = S.route || 'home', w = SIDE_WORD[r] || (r.startsWith('ic-') ? 'التواصل' : r.startsWith('sys-') ? 'النظام' : 'مدار قيمة');
+  if (el.textContent !== w) { el.textContent = w; el.style.setProperty('--len', [...w.replace(/\s/g, '')].length); }
+  if (!document.querySelector('.vc-wm')) { const m = document.createElement('div'); m.className = 'vc-wm'; m.setAttribute('aria-hidden', 'true'); document.body.appendChild(m); }
+  document.body.classList.add('has-word');
+}
 function render() {
   if (!S.ready || !$('#main')) return;
+  sideWord();
   const ae = document.activeElement, keep = ae && ae.id && $('#main').contains(ae) ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null;
   charts.splice(0).forEach(ro => ro.disconnect());
   renderNav(); renderTop();
