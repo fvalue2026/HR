@@ -1047,30 +1047,62 @@ PAGES.home = {
     const X = DASH(); if (X && X.ready()) { X.bind(); kicons(root, 'home'); }
   }
 };
-function heroScene() {
-  const conf = ['#B9A8FF', '#8B6FD8', '#D9D0FF', '#FFFFFF', '#6A55B5', '#C9BBFF'];
+function heroScene(fest) {
+  const conf = ['#F59E6C', '#F7C59F', '#A7E8C5', '#F6C6D9', '#FFD166', '#FFFFFF'];
   let c = '';
-  for (let i = 0; i < 26; i++) { const x = 30 + (i * 37) % 640, w = 6 + (i % 3) * 3, dur = 5 + (i % 5) * 1.3, del = -(i * .73) % 7;
-    c += `<rect class="cf" x="${x}" y="0" width="${w}" height="${w * 1.6}" rx="1.5" fill="${conf[i % conf.length]}" opacity=".85" style="animation-duration:${dur}s;animation-delay:${del}s"/>`; }
+  for (let i = 0; i < (fest ? 26 : 7); i++) { const x = 24 + (i * 53) % 660, w = 4 + (i % 3) * 2.5, dur = (fest ? 6.2 : 11) + (i % 5) * 1.3, del = -(i * .83) % 9;
+    c += i % 4 === 3
+      ? `<circle class="cf" cx="${x}" cy="0" r="${w / 2}" fill="${conf[i % conf.length]}" opacity="${fest ? .82 : .45}" style="animation-duration:${dur}s;animation-delay:${del}s"/>`
+      : `<rect class="cf" x="${x}" y="0" width="${w}" height="${w * 1.65}" rx="1.5" fill="${conf[i % conf.length]}" opacity="${fest ? .82 : .45}" style="animation-duration:${dur}s;animation-delay:${del}s"/>`; }
   let st = '';
-  [[90, 40], [210, 160], [380, 30], [520, 150], [620, 60], [300, 110], [470, 85]].forEach(([x, y], i) => { st += `<path class="tw" style="animation-delay:${i * .37}s" d="M${x} ${y - 9}l2.6 6.4 6.4 2.6-6.4 2.6L${x} ${y + 9}l-2.6-6.4-6.4-2.6 6.4-2.6z" fill="#E6DEFF"/>`; });
-  const d = new Date();
+  (fest ? [[58,42],[178,176],[338,30],[512,166],[642,58],[266,112],[448,74],[112,126],[590,124],[706,96]] : [[58,42],[338,30],[512,166],[642,58],[266,112]]).forEach(([x,y],i)=>{ st += `<path class="tw" style="animation-delay:${i*.31}s" d="M${x} ${y-10}l2.8 7.2 7.2 2.8-7.2 2.8L${x} ${y+10}l-2.8-7.2-7.2-2.8 7.2-2.8z" fill="#FFD166" opacity="${fest ? 1 : .55}"/>`; });
+  const t = today(), y = Number(t.slice(0,4)), m = Number(t.slice(5,7)), day = Number(t.slice(8));
+  const calmMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const orbitPath = 'M104 112a252 86 0 1 0 504 0a252 86 0 1 0-504 0';
+  const trail = calmMotion
+    ? '<circle cx="608" cy="112" r="5" fill="#FFD166" filter="url(#vcGlow)"/>'
+    : [[5,'#FFD166',.95,'0s'],[4,'#FFE3A3',.55,'-.38s'],[3,'#FFF3D6',.34,'-.76s'],[2,'#FFFFFF',.2,'-1.14s']]
+      .map(([r,f,o,b]) => `<circle r="${r}" fill="${f}" opacity="${o}" filter="url(#vcGlow)"><animateMotion dur="14s" begin="${b}" repeatCount="indefinite" path="${orbitPath}"/></circle>`).join('');
   return `<svg class="scene" viewBox="0 0 1200 220" preserveAspectRatio="xMinYMid slice" aria-hidden="true" style="direction:ltr">
-    <g class="df"><circle cx="120" cy="190" r="90" fill="#fff" opacity=".06"/><circle cx="560" cy="-10" r="120" fill="#fff" opacity=".05"/></g>
-    <g class="df" style="animation-delay:-4s"><circle cx="760" cy="200" r="70" fill="#8B6FD8" opacity=".14"/></g>
-    <path class="dr" d="M40 180 C110 150 140 170 190 140 S280 90 330 120 S430 60 480 80 S580 40 650 30" fill="none" stroke="#C9BBFF" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+    <defs>
+      <radialGradient id="vcHeroGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#B79CFF" stop-opacity=".5"/><stop offset="55%" stop-color="#7B5CD6" stop-opacity=".18"/><stop offset="100%" stop-color="#7B5CD6" stop-opacity="0"/></radialGradient>
+      <linearGradient id="vcGift" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F8BC7E"/><stop offset="100%" stop-color="#EE8F4C"/></linearGradient>
+      <linearGradient id="vcGiftLid" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FBD0A0"/><stop offset="100%" stop-color="#F5A55F"/></linearGradient>
+      <linearGradient id="vcCalHead" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#F09A4E"/><stop offset="100%" stop-color="#E07B32"/></linearGradient>
+      <linearGradient id="vcCheck" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#C4F2D8"/><stop offset="100%" stop-color="#8FE3B8"/></linearGradient>
+      <linearGradient id="vcSweepGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff" stop-opacity="0"/><stop offset="50%" stop-color="#fff" stop-opacity=".14"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <filter id="vcGlow" x="-160%" y="-160%" width="420%" height="420%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="vcSoft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#1D0B4A" flood-opacity=".35"/></filter>
+    </defs>
+    <ellipse cx="360" cy="112" rx="330" ry="118" fill="url(#vcHeroGlow)"/>
+    <g class="df"><circle cx="105" cy="198" r="98" fill="#fff" opacity=".06"/><circle cx="560" cy="-18" r="128" fill="#fff" opacity=".045"/><circle cx="742" cy="208" r="74" fill="#8B6FD8" opacity=".14"/></g>
+    <g class="orb" opacity=".5"><ellipse cx="356" cy="112" rx="252" ry="86" fill="none" stroke="#C9B6FF" stroke-width="1.4" stroke-dasharray="3 9" stroke-linecap="round"/><circle cx="608" cy="112" r="4.5" fill="#FFD166"/></g>
+    <g class="orb orb2" opacity=".35"><ellipse cx="356" cy="112" rx="196" ry="64" fill="none" stroke="#A7E8C5" stroke-width="1.2" stroke-dasharray="2 10" stroke-linecap="round"/><circle cx="160" cy="112" r="3.5" fill="#A7E8C5"/></g>
+    <g class="orbit-trail" aria-hidden="true">${trail}</g>
+    <path class="dr" d="M28 188 C105 154 142 178 198 142 S292 88 344 122 S448 58 500 82 S602 38 676 28" fill="none" stroke="#F2C14E" stroke-width="3" stroke-linecap="round" opacity="${fest ? .9 : .45}"/>
     ${c}${st}
-    <g class="rk" style="animation-delay:-1s"><g transform="translate(300 52)"><rect width="104" height="112" rx="16" fill="#fff"/><rect width="104" height="34" rx="16" fill="#442182"/><rect y="20" width="104" height="14" fill="#442182"/>
-      <text x="52" y="24" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">${esc(MONTHS[d.getMonth()])}</text><text x="52" y="88" text-anchor="middle" font-size="46" font-weight="700" fill="#2B1D63">${d.getDate()}</text></g></g>
-    <g class="fl"><g transform="translate(470 92)"><rect x="0" y="26" width="92" height="70" rx="10" fill="#6A55B5"/><rect x="-6" y="12" width="104" height="22" rx="8" fill="#8B6FD8"/><rect x="40" y="12" width="12" height="84" fill="#6A55B5"/>
-      <path d="M46 12c-14-22-40-12-26 0zM46 12c14-22 40-12 26 0z" fill="none" stroke="#6A55B5" stroke-width="6" stroke-linecap="round"/></g></g>
-    <g class="fl" style="animation-delay:-2.2s"><g transform="translate(150 70)"><circle r="34" cx="34" cy="34" fill="#D9D0FF"/><path d="M20 36l10 10 20-22" fill="none" stroke="#442182" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+    <ellipse cx="356" cy="198" rx="140" ry="10" fill="#21104F" opacity=".3"/>
+    <ellipse cx="176" cy="140" rx="42" ry="6" fill="#21104F" opacity=".22"/><ellipse cx="524" cy="196" rx="58" ry="7" fill="#21104F" opacity=".25"/>
+    <g class="rk" filter="url(#vcSoft)" opacity="${fest ? 1 : .92}"><g transform="translate(300 42) rotate(-4 50 54)"><rect width="104" height="112" rx="16" fill="#fff"/><rect width="104" height="34" rx="16" fill="url(#vcCalHead)"/><rect y="20" width="104" height="14" fill="url(#vcCalHead)"/>
+      <circle cx="25" cy="0" r="5" fill="#F7C59F"/><circle cx="79" cy="0" r="5" fill="#F7C59F"/>
+      <text x="52" y="23" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">${esc(MONTHS[m-1])}</text><text x="52" y="90" text-anchor="middle" font-size="46" font-weight="700" fill="#2B1D63">${day}</text></g></g>
+    <g class="fl" filter="url(#vcSoft)" opacity="${fest ? 1 : .85}"><g transform="translate(478 94)"><rect x="0" y="26" width="90" height="66" rx="10" fill="url(#vcGift)"/><rect x="-7" y="11" width="104" height="22" rx="8" fill="url(#vcGiftLid)"/><rect x="39" y="11" width="13" height="81" fill="#5A35A8"/>
+      <path d="M45 11c-14-23-41-12-26 0zM45 11c14-23 41-12 26 0z" fill="none" stroke="#5A35A8" stroke-width="6" stroke-linecap="round"/></g></g>
+    <g class="fl fl2" filter="url(#vcSoft)" opacity="${fest ? 1 : .85}"><g transform="translate(142 62)"><circle r="34" cx="34" cy="34" fill="url(#vcCheck)"/><path d="M20 36l10 10 20-23" fill="none" stroke="#146C43" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+    ${fest ? '<rect class="sweep" x="-260" y="-30" width="230" height="290" fill="url(#vcSweepGrad)"/>' : ''}
   </svg>`;
 }
+const HERO_DAILY = ['يوم جديد، وخطوات ثابتة نحو الأفضل.', 'في مدار قيمة، كل تفصيلة لها مكانها.', 'بداية هادئة تصنع يومًا منجزًا.', 'التعاون الجميل يختصر الطريق.', 'اليوم فرصة جديدة لصنع أثر جميل.', 'ترتيب صغير اليوم، راحة أكبر غدًا.', 'بخطوات واثقة، نمضي معًا.'];
 function heroHtml(feat) {
-  return `<section class="hero hero-calm hero-live">${heroScene()}
-    <div class="txt"><h2>مرحبًا بكِ${ACC.nameOf && ACC.nameOf(S.uid) ? ' ' + esc(ACC.nameOf(S.uid)) : ''}</h2><p>مدار قيمة — التواصل الداخلي والمشتريات والعهدة في مكان واحد.</p>
-    <span class="when">${esc(DOW[new Date().getDay()])}، ${esc(dateAr(today()))}${feat ? ` · القادم: ${esc(feat.title)}` : ''}</span></div></section>`;
+  const t = today(), dow = DOW[new Date(t + 'T00:00:00').getDay()];
+  /* موسمية اللوحة: احتفال كامل إذا المناسبة القادمة (من بيانات الفعاليات والميلاد وإكمال السنوات) خلال 7 أيام، وهدوء في غيرها */
+  const fest = !!feat && daysBetween(t, feat.date) >= 0 && daysBetween(t, feat.date) <= 7;
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  const greet = hour < 12 ? 'صباح الخير' : 'مساء الخير';
+  const dayNo = Math.floor((new Date(t + 'T00:00:00') - new Date(t.slice(0, 4) + '-01-01T00:00:00')) / 864e5);
+  return `<section class="hero hero-calm hero-live ${fest ? 'hero-fest' : 'hero-quiet'}">${heroScene(fest)}
+    <div class="txt"><h2>${greet}${ACC.nameOf && ACC.nameOf(S.uid) ? ' ' + esc(ACC.nameOf(S.uid)) : ''}</h2><p>نظام الموارد البشرية — قيمة المالية · التواصل الداخلي والمشتريات في مكان واحد.<span class="daily">${esc(HERO_DAILY[dayNo % HERO_DAILY.length])}</span></p>
+    <span class="when">${esc(dow)}، ${esc(dateAr(t))}${feat ? ` · القادم: ${esc(feat.title)}` : ''}</span></div></section>`;
 }
 function featureCard(i) {
   const d = daysBetween(today(), i.date), k = i.kind === 'emp' ? 'co' : i.kind;
