@@ -138,6 +138,7 @@ td.n,th.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 select.inp,textarea.inp{width:100%}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted);font-weight:600}
 label.f.full{grid-column:1/-1}
+label.f[hidden]{display:none}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
 .hint{font-size:12.5px;color:var(--muted)}
 tr.tot td{font-weight:700;background:var(--soft)}tr.click{cursor:pointer}td.nw{white-space:nowrap}
@@ -213,3 +214,4 @@ pre.msg{white-space:pre-wrap;font:inherit;background:var(--soft);border-radius:1
 @media (max-width:600px){.hero h2{font-size:22px}.hero .txt{padding:20px}.hero .scene{opacity:.45}.form{grid-template-columns:minmax(0,1fr)}.stat .val{font-size:25px}
   .cal{gap:3px;padding:6px}.cal .day{min-height:58px;padding:3px}.cal .day .dn{font-size:12px}.cal .add{display:none}.hb{grid-template-columns:minmax(0,100px) minmax(0,1fr) auto}}
 .years[hidden]{display:none}
+.grid>.full{grid-column:1/-1}
