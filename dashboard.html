@@ -118,9 +118,9 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=23">
 <link rel="stylesheet" href="vc-bento.css?v=2">
-<link rel="stylesheet" href="vc-nav.css?v=2">
+<link rel="stylesheet" href="vc-nav.css?v=3">
 <link rel="stylesheet" href="ic-pro.css?v=11">
-<link rel="stylesheet" href="vc-circles.css?v=1">
+<link rel="stylesheet" href="vc-circles.css?v=2">
 <script defer src="vc-splash.js?v=2" data-mode="full"></script>
 </head>
 <body>
@@ -656,7 +656,7 @@ function impactCard(y){
   const bubbles=vends.length?vends.map((v,i)=>{
     const size=Math.round(52+86*Math.sqrt(v.total/vmax));
     const pos=bubPos[i]||[20,20];
-    return `<div class="pc-bub" title="${esc(v.name)} · ${N(int(v.total))} ريال${v.grade?' · '+GRADE[v.grade][0]:''}"
+    return `<div class="pc-bub" title="${esc(v.name+' · '+int(v.total)+' ريال'+(v.grade?' · '+GRADE[v.grade][0]:''))}"
       style="width:${size}px;height:${size}px;right:${pos[0]}px;top:${pos[1]}px;background:${bubBg[i%bubBg.length]};font-size:${size>100?14:size>75?12.5:11}px">
       <div>${esc(v.name.length>16?v.name.slice(0,15)+'…':v.name)}<small>${N(int(v.total))} ريال${v.on!=null?' · '+N(pctTxt(v.on)):''}</small></div></div>`;
   }).join(''):'<div class="pc-empty">لا بيانات موردين في هالسنة</div>';
