@@ -530,7 +530,7 @@ const ALIAS = {
 const routeOf = h => { let r = String(h || '').replace('#', ''); if (!BUDGET_2027_APPROVED && r === 'bud') r = 'home'; const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] && !ACC.isHidden(areaOfRoute(r)) && !(ACC.isPageHidden && ACC.isPageHidden(r)) && !(ACC.canSeePage && !ACC.canSeePage(S.uid, r)) ? r : 'home'; };
 /* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
 const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r] || r.includes('~')) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
-const NOYEAR = new Set(['follow-up', 'management-report', 'dept-cost', 'cust', 'bud', 'hr-gov', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
+const NOYEAR = new Set(['new-today', 'follow-up', 'management-report', 'dept-cost', 'cust', 'bud', 'hr-gov', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
 
 function shell() {
   $('#app').innerHTML = `<div class="app">
@@ -544,7 +544,7 @@ function shell() {
         <button class="btn sm menu-btn" id="menuB" aria-label="القائمة" aria-controls="side" aria-expanded="false">${ico('menu')}</button>
         <h1 id="topT">…</h1>
         <input class="inp" id="gq" type="search" placeholder="بحث: طلب، فاتورة، موظف، ترخيص…" aria-label="بحث شامل" style="width:min(300px,100%)">
-        <a class="vc-orbit-alert is-empty" id="orbitNew" href="index.html?newToday=1#requests" aria-label="الطلبات الجديدة اليوم"><span class="vc-orbit" aria-hidden="true"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">جديدة اليوم</span><span class="vc-count" id="orbitNewCount">0</span></a>
+        <a class="vc-orbit-alert is-empty" id="orbitNew" href="#new-today" aria-label="جديدة اليوم في المنصة"><span class="vc-orbit" aria-hidden="true"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">جديدة اليوم</span><span class="vc-count" id="orbitNewCount">0</span></a>
         <div class="years" id="years" role="tablist" aria-label="السنة"></div>
         <button class="btn sm" id="thB" type="button"></button>
         <div class="who" id="who"></div>
@@ -584,14 +584,14 @@ function renderNav() {
 function renderTop() {
   const orbit = $('#orbitNew');
   if (orbit) {
-    const X = DASH(), fresh = (X && window.PROC) ? PROC.newToday(X.D.prs || []) : [];
+    const fresh = platformNewToday();
     orbit.classList.toggle('is-empty', !fresh.length);
-    orbit.setAttribute('aria-label', fresh.length ? `الطلبات الجديدة اليوم: ${fresh.length} لم تُفتح بعد` : 'لا توجد طلبات جديدة اليوم لم تُفتح');
+    orbit.setAttribute('aria-label', fresh.length ? `جديدة اليوم في المنصة: ${fresh.length}` : 'لا جديد اليوم في المنصة');
     orbit.title = orbit.getAttribute('aria-label');
     const oc = $('#orbitNewCount'); if (oc) oc.textContent = fresh.length;
   }
   const n = allNav.find(x => x.k === S.route);
-  $('#topT').textContent = n ? n.l : (DPAGE[S.route] || ['اللوحة الرئيسية'])[0];
+  $('#topT').textContent = S.route === 'new-today' ? 'جديدة اليوم' : n ? n.l : (DPAGE[S.route] || ['اللوحة الرئيسية'])[0];
   const yb = $('#years'); yb.hidden = NOYEAR.has(S.route);
   yb.innerHTML = years().map(y => `<button role="tab" aria-selected="${y === S.year}" class="${y === S.year ? 'on' : ''}" data-y="${y}">${y}</button>`).join('');
   $$('#years button').forEach(b => b.onclick = () => { S.year = Number(b.dataset.y); lsSet('vc-hr-year', S.year); S.calMonth = null; render(); });
@@ -761,6 +761,64 @@ PAGES['follow-up'] = {
 };
 
 /* =====================================================================
+   جديدة اليوم: جديد المنصة كلها، لا طلبات الشراء فقط.
+   يُحتسب ما وصل اليوم بتوقيت الرياض وله تاريخ إنشاء موثوق ويحتاج
+   انتباه الفريق، أو لم يُفتح بعد حيث توجد حالة فتح (طلبات الشراء).
+   يُستثنى المستورد دفعة واحدة وبلا تاريخ إنشاء، وبيانات الإعداد
+   (الميزانيات والبنود والقوالب والموردون والاتفاقيات والالتزامات)
+   حتى لا يغرق العداد. لا تُسجَّل هوية من فتح أي سجل.
+   ===================================================================== */
+const stampDay = v => {
+  if (v == null || v === '') return '';
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const d = new Date(v);
+  if (isNaN(d)) return '';
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+};
+const isImportedRec = r => !!(r && (r.imported || r.importedAt || r.src === 'import'));
+const arrivedToday = (r, field = 'createdAt') => !!r && !isImportedRec(r) && stampDay(r[field]) === today();
+function platformNewToday() {
+  const out = [], X = DASH();
+  const add = (group, title, meta, href, act, id) => out.push({ group, title: title || 'سجل جديد', meta: meta || '', href: href || '', act: act || '', id: id || '' });
+  if (X && X.ready() && window.PROC) {
+    PROC.newToday(X.D.prs || []).forEach(p => add('المشتريات', PROC.displayNo(p), p.dept || 'طلب شراء لم يُفتح', PROC.prLink(p.id)));
+    (X.D.ctx || []).filter(t => arrivedToday(t) && (t.type === 'exp' || t.type === 'fin') && !t.icDupOf)
+      .forEach(t => add('العهدة', t.desc || 'حركة عهدة', [t.cat, fmt(t.amount) + ' ريال'].filter(Boolean).join(' · '), '#cust'));
+  }
+  (D.ic_requests || []).filter(r => arrivedToday(r) && ['draft', 'approved', 'awaiting_payment'].includes(r.status) && !r.custId && !r.poId)
+    .forEach(r => add('التواصل الداخلي', r.title || 'حركة صرف', [IC_ST[r.status], fmt(r.amount) + ' ريال'].filter(Boolean).join(' · '), '', 'icreq', r.id));
+  (D.pr_requests || []).filter(p => arrivedToday(p) && p.status === 'submitted')
+    .forEach(p => add('التواصل الداخلي', p.title || 'طلب شراء تواصل', p.dept || 'بانتظار الاعتماد', '', 'icpr', p.id));
+  (D.ic_events || []).filter(e => arrivedToday(e) && e.status === 'planned')
+    .forEach(e => add('الفعاليات', e.name || 'فعالية', e.date || '', '', 'ev', e.id));
+  (D.ic_employees || []).filter(e => arrivedToday(e))
+    .forEach(e => add('الموظفون', e.name || 'موظف جديد', e.dept || '', '#ic-employees'));
+  (D.hr_requests || []).filter(r => arrivedToday(r) && ['manager', 'hr', 'ceo'].includes(r.stage))
+    .forEach(r => add('طلبات الموظفين', (r.emp && r.emp.name) || 'طلب موظف', r.reqType || 'استئذان أو تصحيح بصمة', '#ben-requests'));
+  (D.tr_responses || []).filter(r => r.src === 'online' && arrivedToday(r, 'at'))
+    .forEach(r => add('التدريب', r.name || 'تقييم تدريب', 'وصل من رابط التقييم', '#ben-training'));
+  (D.onb_responses || []).filter(r => r.src === 'online' && arrivedToday(r, 'at'))
+    .forEach(r => add('الانضمام', r.name || 'رد استبيان انضمام', 'وصل من رابط الاستبيان', '#ben-onboarding'));
+  (D.onb_hires || []).filter(h => arrivedToday(h))
+    .forEach(h => add('الانضمام', h.name || 'موظف جديد', h.dept || '', '#ben-onboarding'));
+  return out;
+}
+PAGES['new-today'] = {
+  html() {
+    const items = platformNewToday();
+    const groups = [...new Set(items.map(x => x.group))];
+    const open = x => x.href ? `<a class="btn sm" href="${esc(x.href)}">فتح</a>` : `<button class="btn sm" data-act="${esc(x.act)}" data-id="${esc(x.id)}">فتح</button>`;
+    return head('جديدة اليوم', '') + (items.length ? groups.map(g => {
+      const rows = items.filter(x => x.group === g);
+      return `<section class="card" style="margin-bottom:14px"><div class="card-h"><h3>${esc(g)}<small>${rows.length}</small></h3></div>
+        ${table([{ h: 'السجل', v: x => `<b>${esc(x.title)}</b>${x.meta ? `<div class="hint">${esc(x.meta)}</div>` : ''}` }, { h: '', v: open, nw: 1 }], rows)}</section>`;
+    }).join('') : '<section class="card"><div class="empty">لا جديد اليوم</div></section>');
+  },
+  mount(root) { onAct(root, { ev: id => evDetail(id), icpr: id => prView(id), icreq: id => icReqForm(D.ic_requests.find(r => r.id === id)) }); }
+};
+
+/* =====================================================================
    ملخص اليوم وتصدير تقرير الإدارة
    أرقام الملخص من بيانات المنصة الحالية فقط، دون أسماء مسؤولين.
    مدد المشتريات بأيام العمل من proc-common.js، والانتهاءات الحكومية
@@ -771,8 +829,8 @@ function morningItems() {
   const X = DASH(), t = today();
   const prs = X && X.ready() ? (X.D.prs || []) : [];
   const pos = X && X.ready() ? (X.D.pos || []) : [];
-  const fresh = window.PROC ? PROC.newToday(prs) : [];
-  const freshIds = new Set(fresh.map(p => p.id));
+  const fresh = platformNewToday();
+  const freshIds = new Set(window.PROC ? PROC.newToday(prs).map(p => p.id) : []);
   const awaiting = prs.filter(p => p.status === 'new' && !freshIds.has(p.id)); // الجديدة اليوم تظهر مرة واحدة في تنبيه نقطة مدار
   const lateKeys = new Set(), signature = [], invoice = [];
   prs.forEach(p => { const st = PROC.prStage(p); if (st && st.late) lateKeys.add('pr:' + p.id); });
@@ -787,8 +845,8 @@ function morningItems() {
     !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return [
-    { key: 'fresh', icon: 'cart', label: 'طلبات جديدة اليوم', count: fresh.length, href: 'index.html?newToday=1#requests',
-      detail: fresh.length ? 'وصلت اليوم ولم تُفتح بعد' : 'لا طلبات جديدة غير مفتوحة', tone: fresh.length ? 'info' : 'mut' },
+    { key: 'fresh', icon: 'bell', label: 'جديدة اليوم', count: fresh.length, href: '#new-today',
+      detail: fresh.length ? 'جديد المنصة اليوم' : 'لا جديد اليوم', tone: fresh.length ? 'info' : 'mut' },
     { key: 'approval', icon: 'list', label: 'بانتظار الاعتماد', count: awaiting.length, href: '#follow-up',
       detail: awaiting.length ? 'طلبات أخرى بحالة جديد، غير الجديدة اليوم' : 'لا طلبات أخرى بانتظار الاعتماد', tone: awaiting.length ? 'warn' : 'mut' },
     { key: 'late', icon: 'alert', label: 'متأخرات المشتريات', count: lateKeys.size, href: '#follow-up',
@@ -810,7 +868,7 @@ function morningSummaryHtml() {
   const fresh = all.find(x => x.key === 'fresh');
   const items = all.filter(x => x.key !== 'fresh' && x.count > 0)
     .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
-  const orbit = fresh && fresh.count ? `<a class="vc-orbit-alert vc-merged-orbit" href="${esc(fresh.href)}" aria-label="الطلبات الجديدة اليوم: ${fresh.count} لم تُفتح بعد" title="${esc(fresh.detail)}"><span class="vc-orbit" aria-hidden="true"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">طلبات جديدة اليوم</span><span class="vc-count">${fresh.count}</span></a>` : '';
+  const orbit = fresh && fresh.count ? `<a class="vc-orbit-alert vc-merged-orbit" href="${esc(fresh.href)}" aria-label="جديدة اليوم في المنصة: ${fresh.count}" title="${esc(fresh.detail)}"><span class="vc-orbit" aria-hidden="true"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">جديدة اليوم</span><span class="vc-count">${fresh.count}</span></a>` : '';
   const chips = items.map(x => `<a class="vc-morning-chip ${x.tone}" href="${esc(x.href)}" title="${esc(x.detail)}">${ico(x.icon)}<span>${esc(x.label)}</span><b>${x.count}</b></a>`).join('');
   return `<section class="card vc-morning vc-morning-compact vc-merged-today" aria-label="متابعة اليوم">
     <div class="card-h"><h3><span class="ico">${ico('clock')}</span>متابعة اليوم<small>${esc(dateAr(today()))}</small></h3></div>
