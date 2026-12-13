@@ -6,6 +6,11 @@
    الحفظ: Firebase (Firestore) — نفس حساب مدار قيمة وصلاحياتها
    ===================================================================== */
 
+/* ميزانية 2027 غير معتمدة بعد: تُخفى سنتها وميزانيتها من كل الواجهات والتقارير حتى الاعتماد،
+   دون حذف أي بيانات. للإرجاع عند الاعتماد: اجعلي القيمة true فقط. */
+const BUDGET_2027_APPROVED = false;
+window.BUDGET_2027_APPROVED = BUDGET_2027_APPROVED;
+
 /* ---------- أدوات عامة ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -104,7 +109,7 @@ D.audit = [];
 const S = {
   db: null, uid: null, me: null, isOwner: false, settings: { ...DEF_SETTINGS },
   loaded: new Set(), ready: false, slow: false, readonly: false, unsub: [],
-  year: Number(lsGet('vc-hr-year', '')) || Number(today().slice(0, 4)),
+  year: (() => { const y = Number(lsGet('vc-hr-year', '')) || Number(today().slice(0, 4)); return (!BUDGET_2027_APPROVED && y === 2027) ? Number(today().slice(0, 4)) : y; })(),
   route: 'home', open: JSON.parse(lsGet('vc-hr-nav2', '{"ic":true,"proc":true,"fin":true,"sys":false}')),
   f: {}, ver: 0, calMonth: null, upTab: 'up', homeTab: 'chart',
   tabs: (() => { try { return JSON.parse(lsGet('vc-hr-tabs', '{}')) || {}; } catch (e) { return {}; } })()
@@ -311,10 +316,11 @@ function upcoming(n = 8, back = false) {
   return back ? all.filter(i => i.date < t).sort((a, b) => b.date.localeCompare(a.date)).slice(0, n) : all.filter(i => i.date >= t).slice(0, n);
 }
 function years() {
-  const ys = new Set([2026, 2027, Number(today().slice(0, 4))]);
+  const ys = new Set([2026, Number(today().slice(0, 4))]);
+  if (BUDGET_2027_APPROVED) ys.add(2027);
   D.ic_budgets.forEach(b => b.year && ys.add(Number(b.year)));
   D.pr_requests.forEach(p => p.date && ys.add(yOf(p.date)));
-  return [...ys].filter(Boolean).sort();
+  return [...ys].filter(y => y && (BUDGET_2027_APPROVED || y !== 2027)).sort();
 }
 function monthly(entries, y) {
   const m = Array(12).fill(0);
@@ -519,7 +525,7 @@ const ALIAS = {
   'ic-messages': ['ic-employees'], 'ic-reports': ['ic-dashboard'], 'pr-requests': ['ic-spend'], 'pr-vendors': ['ic-spend']
 };
 /* رابط بتبويب محدد: #الصفحة~التبويب (مثل #ic-events~cal) */
-const routeOf = h => { let r = String(h || '').replace('#', ''); const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] && !ACC.isHidden(areaOfRoute(r)) && !(ACC.isPageHidden && ACC.isPageHidden(r)) && !(ACC.canSeePage && !ACC.canSeePage(S.uid, r)) ? r : 'home'; };
+const routeOf = h => { let r = String(h || '').replace('#', ''); if (!BUDGET_2027_APPROVED && r === 'bud') r = 'home'; const ti = r.indexOf('~'); if (ti > 0) { setTab(r.slice(0, ti), r.slice(ti + 1)); r = r.slice(0, ti); } const a = ALIAS[r]; if (a) { if (a[1]) a[1](); r = a[0]; } return PAGES[r] && !ACC.isHidden(areaOfRoute(r)) && !(ACC.isPageHidden && ACC.isPageHidden(r)) && !(ACC.canSeePage && !ACC.canSeePage(S.uid, r)) ? r : 'home'; };
 /* يصحّح الرابط في شريط العنوان للصفحة الجديدة بدون ما يضيف خطوة في سجل المتصفح */
 const fixHash = () => { const r = String(location.hash || '').replace('#', ''); if (ALIAS[r] || r.includes('~')) try { history.replaceState(null, '', '#' + S.route); } catch (e) {} };
 const NOYEAR = new Set(['follow-up', 'management-report', 'dept-cost', 'cust', 'bud', 'hr-gov', 'sys-users', 'sys-config', 'sys-audit', 'sys-backup', 'ic-import']);
@@ -640,7 +646,7 @@ function onAct(root, map) {
 }
 
 /* =====================================================================
-   صفحات مدار قيمة (المشتريات، المؤشرات، العهدة، ميزانية 2027) — بياناتها من dashboard.html
+   صفحات مدار قيمة (المشتريات، المؤشرات، العهدة، والميزانية عند اعتمادها) — بياناتها من dashboard.html
    ===================================================================== */
 const KICO = { home: ['cart', 'list', 'clock', 'chart', 'wallet', 'coin'], proc: ['cart', 'list', 'clock', 'chart'], cust: ['wallet', 'chart', 'coin', 'clock'], bud: ['coin', 'chart', 'wallet', 'store', 'list', 'clock'] };
 function kicons(root, k) { const ks = KICO[k] || ['chart']; $$('.kpi', root).forEach((el, i) => { if (!el.querySelector('.ico')) el.insertAdjacentHTML('afterbegin', `<span class="ico">${ico(ks[i % ks.length])}</span>`); }); }
@@ -836,7 +842,7 @@ function managementData(mm) {
   const openCustody = ready && X.openCus ? X.openCus() : null;
   const custodyCalc = openCustody && X.cusCalc ? X.cusCalc(openCustody) : null;
   let budget = null;
-  if (ready && y >= 2027 && X.budgetTotals && X.budgetTotals()) {
+  if (BUDGET_2027_APPROVED && ready && y >= 2027 && X.budgetTotals && X.budgetTotals()) {
     const bt = X.budgetTotals(), act = X.actuals(2027);
     budget = (X.BUD_CATS || []).map(k => { const a = act[k] || { po: 0, cus: 0 }, used = num(a.po) + num(a.cus), amount = num(bt.rec[k]);
       return { category: k, budget: amount, orders: num(a.po), custody: num(a.cus), used, remaining: amount - used, pct: amount ? used / amount * 100 : null }; });
@@ -2149,7 +2155,7 @@ function monthReport(mm) {
     const k = c ? X.cusCalc(c) : null;
     body += `<h2>العهدة</h2><div class="boxes">${box('مصروف الشهر', fmt(tx.reduce((a, t) => a + num(t.amount), 0)), 'ريال')}${k ? box('رصيد ' + c.name, fmt(k.closing), `من سقف ${fmt(k.ceiling)} · المطلوب تعويضه ${fmt(k.need)}`) : ''}</div>${T(['التصنيف', 'المبلغ'], Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k2, v]) => [esc(k2), fmt(v)]))}`;
     const bt = X.budgetTotals();
-    if (bt && y >= 2027) { const act = X.actuals(2027);
+    if (BUDGET_2027_APPROVED && bt && y >= 2027) { const act = X.actuals(2027);
       body += `<h2>ميزانية 2027 (تراكمي)</h2>${T(['التصنيف', 'الميزانية', 'المصروف', 'النسبة'], X.BUD_CATS.map(k2 => { const a = act[k2] || { po: 0, cus: 0 }, u = a.po + a.cus, b = bt.rec[k2] || 0; return [esc(k2), fmt(b), fmt(u), b ? (u / b * 100).toFixed(0) + '%' : '—']; }))}`; }
   }
   const ent = M().entries.filter(e => inM(e.date)), evs = D.ic_events.filter(e => inM(e.date)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
