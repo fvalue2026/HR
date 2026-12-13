@@ -512,7 +512,7 @@ body.capturing{padding:0!important}
 .lg-ok,.lg-bad{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6}.lg-ok{background:#E8F5EE;color:#18794E}.lg-bad{background:#FDECEA;color:#B42318}
 .evrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}.evstars button{background:none;border:0;font-size:26px;line-height:1;cursor:pointer;color:#B9B0D0;padding:2px}.evstars button.on{color:var(--purple)}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=22">
+<link rel="stylesheet" href="vc-theme.css?v=23">
 <link rel="stylesheet" href="vc-bento.css?v=1">
 <script defer src="vc-splash.js?v=2" data-mode="auto"></script>
 </head>
@@ -602,7 +602,7 @@ let unsubs = [];
     S.ro = S.admin && !!AC && !AC.can(S.email, 'proc');   // الفريق يشوف المشتريات، والتعديل لمحرري المشتريات
     document.body.classList.toggle('vc-ro', S.ro);
     if (!u.isAnonymous && !S.admin) toast('هذا الحساب مو ضمن فريق القسم، فيطلع لك مثل الموظف.');
-    $('#who').textContent = !u.isAnonymous ? (S.ro ? 'عرض فقط · خروج' : S.admin ? 'مسؤول المشتريات · خروج' : 'خروج') : 'دخول المسؤول';
+    $('#who').textContent = !u.isAnonymous ? (S.admin ? 'مسؤول المشتريات · خروج' : 'خروج') : 'دخول المسؤول';
     subscribe(); route();
   });
   $('#who').onclick = () => { if (S.auth.currentUser && !S.auth.currentUser.isAnonymous) S.auth.signOut().then(()=>{ S.prs=[]; S.pos=[]; S.draft=null; closeOv(); location.hash='new'; }); else loginDlg(); };
