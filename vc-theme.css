@@ -49,6 +49,8 @@ nav button.on .badge{background:var(--vc-brand)!important;color:#fff!important}
 .top:not(header .top){background:color-mix(in srgb,var(--vc-card) 88%,transparent)!important;backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--vc-line)!important}
 .page-head h2{font-size:24px!important;font-weight:700!important;letter-spacing:0;color:var(--vc-ink)}
 .page-head p,.sub{color:var(--vc-muted)!important}
+/* الشروحات مخفية بطلب صاحبة النظام: للإرجاع احذف السطر التالي */
+p.sub:not(.keep),p.note:not(.keep){display:none!important}
 .panel h2,.card-h h3,.card h2{font-size:16px!important;font-weight:700!important;color:var(--vc-ink)!important}
 
 /* ---------- البطاقات ---------- */

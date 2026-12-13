@@ -107,7 +107,7 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 .okbox{background:#E8F5EE;color:#18794E;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.6}
 .ic-link[hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=21">
+<link rel="stylesheet" href="vc-theme.css?v=22">
 <script defer src="vc-splash.js?v=2" data-mode="full"></script>
 </head>
 <body>
@@ -475,7 +475,7 @@ function vPrices(){
     <td class="n">${N(money(x.min.price))}${x.n>1?`<div class="note">${esc(x.min.vendor)}</div>`:''}</td>
     <td class="n">${N(money(x.avg))}</td><td class="n">${N(x.n)}</td><td>${chg(x)}</td></tr>`;
   const det = sel ? `<div class="card pad" id="pr-det" style="margin-top:14px"><div class="tools"><div><h2 style="margin:0">${esc(sel.name)}</h2>
-      <p class="sub" style="margin:2px 0 0">${plA(sel.n,'شراء واحد','شراءين','مرات شراء')} · أقل سعر ${N(money(sel.min.price))} من ${esc(sel.min.vendor)} · أعلى سعر ${N(money(sel.max.price))} من ${esc(sel.max.vendor)}</p></div>
+      <p class="sub keep" style="margin:2px 0 0">${plA(sel.n,'شراء واحد','شراءين','مرات شراء')} · أقل سعر ${N(money(sel.min.price))} من ${esc(sel.min.vendor)} · أعلى سعر ${N(money(sel.max.price))} من ${esc(sel.max.vendor)}</p></div>
       <span class="right"><button class="btn" id="pr-x">إغلاق</button></span></div>
     <div class="tw"><table><tr><th>التاريخ</th><th>الأمر</th><th>المورد</th><th class="n">الكمية</th><th class="n">سعر الوحدة</th><th>مقارنة بالمتوسط</th></tr>
     ${sel.buys.map(b=>{ const d=sel.avg?(b.price-sel.avg)/sel.avg*100:0; return `<tr><td>${N(b.date)}</td><td><b>${esc(b.no)}</b></td><td>${esc(b.vendor)}</td><td class="n">${N(b.qty)} ${esc(b.unit)}</td><td class="n"><b>${N(money(b.price))}</b></td>
@@ -607,7 +607,7 @@ function vCust(){
   const fv = e || {date:today(),type:'exp',cat:'أغراض بوفيه',desc:'',amount:'',invoice:''};
   return `<div class="split">${side}<div>
    <div class="card pad"><div class="tools"><div><h2>${esc(c.name)} <span class="st ${isOpen?'open':'closed'}">${isOpen?'مفتوحة':'مقفلة'}</span></h2>
-     <p class="sub" style="margin:0">السقف ${N(int(k.ceiling))} · رصيد أول المدة ${N(money(k.opening))}${c.createdBy?' · أنشأها '+esc(c.createdBy):''}</p></div>
+     <p class="sub keep" style="margin:0">السقف ${N(int(k.ceiling))} · رصيد أول المدة ${N(money(k.opening))}${c.createdBy?' · أنشأها '+esc(c.createdBy):''}</p></div>
      <div class="tools right"><button class="btn" id="c-xls">تصدير نموذج الصندوق النثري</button>${isOpen?`<button class="btn" id="c-meta">تعديل بيانات العهدة</button>`:''}
      ${D.owner?(isOpen?`<button class="btn bad" id="c-close">إقفال العهدة</button>`:`<button class="btn" id="c-reopen">إعادة فتح</button>`)+`<button class="btn bad" id="c-del">حذف العهدة</button>`:''}</div></div></div>
    <div class="gap"></div>
@@ -631,7 +631,7 @@ function vCust(){
      <div class="df"><label>رقم الفاتورة (اختياري)</label><input id="t-inv" value="${esc(fv.invoice||'')}"></div>
      <div class="df span2" style="flex-direction:row;gap:8px"><button class="btn pri" id="t-save">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn" id="t-cancel">إلغاء</button>':''}</div>
     </div></div><div class="gap"></div>`:''}
-   <div class="card pad"><h2>الحركات</h2><p class="sub">${N(k.tx.length)} حركة${!isOpen?' · العهدة مقفلة، التعديل لصاحبة النظام فقط':''}</p>
+   <div class="card pad"><h2>الحركات</h2><p class="sub keep">${N(k.tx.length)} حركة${!isOpen?' · العهدة مقفلة، التعديل لصاحبة النظام فقط':''}</p>
     ${Object.keys(k.byCat).length?`<div class="cats" style="margin-bottom:12px">${Object.entries(k.byCat).sort((a,b)=>b[1]-a[1]).map(([x,v])=>`<span>${esc(x)}<b>${N(money(v))}</b></span>`).join('')}</div>`:''}
     ${k.tx.length?`<div class="tw"><table><tr><th>التاريخ</th><th>الوصف</th><th>النوع</th><th>التصنيف</th><th>الفاتورة</th><th class="n">المبلغ</th><th></th></tr>
     ${k.tx.map(t=>`<tr><td>${N(ymd(t.date))}</td><td>${esc(t.desc)}</td><td>${TYPES[t.type]||esc(t.type)}</td><td>${t.type==='exp'||t.type==='fin'?esc(t.cat||''):'—'}${t.icLink&&t.cat===IC_CAT?(t.icDupOf?' <span class="chip mut" title="مربوطة كنسخة من حركة صرف أو أمر شراء، فلا تُحتسب مرتين في ميزانية التواصل">مربوطة · بلا ازدواج</span>':' <span class="chip occ" title="تطلع في مصروفات التواصل الداخلي وتنحسب في ميزانيتهم">مربوطة</span>'):''}</td><td>${esc(t.invoice||'')}</td>
