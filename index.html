@@ -571,6 +571,7 @@ const QS = (()=>{ try { return new URLSearchParams(location.search); } catch(e){
 let EVQ = QS.get && QS.get('event') ? {eventId:QS.get('event'), eventName:QS.get('title')||''} : null;
 let OPENQ = QS.get && (QS.get('pr')||QS.get('po')) ? {pr:QS.get('pr'), po:QS.get('po')} : null;
 let NEWQ = !!(QS.get && QS.get('newToday'));   // من نقطة مدار في اللوحة: افتح قائمة الجديدة اليوم مفلترة
+let EVALQ = QS.get && QS.get('eval') ? String(QS.get('eval')) : '';   // رابط التقييم الخاص بالطلب المقفل
 function openFromQuery(){
   if (!OPENQ || !S.admin) return;
   if (OPENQ.pr && S.loaded.pr && S.prs.some(p=>p.id===OPENQ.pr)) { const id=OPENQ.pr; OPENQ=null; openPR(id); }
@@ -578,7 +579,7 @@ function openFromQuery(){
 }
 
 /* ===== الحالة ===== */
-const S = { db:null, auth:null, uid:null, admin:false, prs:[], pos:[], evals:[], loaded:{pr:false,po:false}, view:'', flt:'all', err:'', seenNew:null, draft:null, prSent:false, poDraft:null, ov:null };
+const S = { db:null, auth:null, uid:null, admin:false, prs:[], pos:[], evals:[], evalLink:null, evalLinkErr:'', evalLinkLoaded:false, loaded:{pr:false,po:false}, view:'', flt:'all', err:'', seenNew:null, draft:null, prSent:false, poDraft:null, ov:null };
 let unsubs = [];
 
 /* ===== التهيئة (Firebase) ===== */
@@ -644,6 +645,7 @@ function subscribe(){
   if (S.admin) unsubs.push(S.db.collection('po').onSnapshot(snap=>{
     S.pos = snap.docs.map(d=>normDept({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0)); S.loaded.po = true; render(); openFromQuery();
   }, onErr));
+  if (EVALQ && !S.evalLinkLoaded) loadEvalLink();
   if (typeof subscribeDocs === 'function') subscribeDocs();
   if (typeof subscribeP2 === 'function') subscribeP2();   // المرحلة الثانية: قائمة الموردين لتعبئة أمر الشراء
 }
@@ -652,6 +654,7 @@ function subscribe(){
 function route(){
   const h = (location.hash||'').replace('#','');
   const allowed = S.admin ? ['dashboard','new','requests','orders'] : ['new','requests'];
+  if (EVALQ) { S.view='eval'; render(); return; }
   // الفريق: الصفحة الأساسية هي مدار قيمة، ومكتب المشتريات يُفتح من روابطه (#requests و #orders و #new)
   if (S.admin && (!h || h==='dashboard') && !OPENQ) { location.replace('dashboard.html'); return; }
   S.view = allowed.includes(h) ? h : (S.admin ? 'requests' : 'new');
@@ -694,6 +697,7 @@ function render(){
   else if (S.view==='new') html += vNew();
   else if (S.view==='requests') html += vReqs();
   else if (S.view==='orders') html += vOrders();
+  else if (S.view==='eval') html += vEvalLink();
   $('#main').innerHTML = html;
   bind();
   if (!S.poDraft) updateOverlay();
@@ -826,6 +830,7 @@ function bind(){
   const xp = $('#x-pr'); if (xp) xp.onclick = exportPR;
   const xo = $('#x-po'); if (xo) xo.onclick = exportPO;
   const nb = $('#po-blank'); if (nb) nb.onclick = ()=>startPO(null);
+  bindEvalLink();
   const box = $('#pr-sheet'); if (!box) return;
   const d = S.draft;
   box.addEventListener('input', e=>{
@@ -911,10 +916,10 @@ const stars = (name,val) => `<span class="evstars" data-ev="${name}" role="radio
 function evalSection(p){
   const ev = evalOf(p.id), mine = p.requesterId && p.requesterId===S.uid;
   if (!p.evalReady && !ev) return '';
-  if (S.admin) return `<div class="rejbox nopr"><b>تقييم الموظف النهائي:</b> ${ev?`الرضا العام ${ev.overall}/5 · سرعة التنفيذ ${ev.speed}/5 · جودة المستلم ${ev.quality}/5${ev.note?` · ${esc(ev.note)}`:''}`:'بانتظار تقييم الموظف'}</div>`;
+  if (S.admin) return `<div class="rejbox nopr"><b>تقييم الموظف النهائي:</b> ${ev?`الرضا العام ${ev.overall}/5 · سرعة التنفيذ ${ev.speed}/5 · جودة المستلم ${ev.quality}/5${ev.note?` · ${esc(ev.note)}`:''}`:'بانتظار تقييم الموظف'} <button type="button" class="sbtn sbtn-outline" id="ev-copy">نسخ رابط التقييم</button></div>`;
   if (!mine) return '';
   const v = ev || {overall:0,speed:0,quality:0,note:''};
-  return `<div class="rejbox nopr" id="evbox"><b>التقييم النهائي لعملية الشراء</b>
+  return `<div class="rejbox nopr" id="evbox"><b>التقييم النهائي لعملية الشراء</b> <span>طلب الشراء ${esc(PROC.displayNo(p))}${p.evalReady&&p.evalReady.poNo?` · أمر الشراء ${esc(p.evalReady.poNo)}`:''}</span>
    <div class="evrow"><span>الرضا العام</span>${stars('overall',v.overall)}</div>
    <div class="evrow"><span>سرعة التنفيذ</span>${stars('speed',v.speed)}</div>
    <div class="evrow"><span>جودة المستلم</span>${stars('quality',v.quality)}</div>
@@ -922,6 +927,7 @@ function evalSection(p){
    <div class="row" style="margin-top:8px"><button class="sbtn sbtn-purple" id="ev-save">${ev?'حفظ تعديل التقييم':'إرسال التقييم'}</button></div></div>`;
 }
 function bindEval(p){
+  const cp=document.getElementById('ev-copy'); if(cp) cp.onclick=()=>copyEvalLinkForPR(p);
   const box=document.getElementById('evbox'); if(!box) return;
   const cur=evalOf(p.id)||{}, val={overall:cur.overall||0,speed:cur.speed||0,quality:cur.quality||0};
   box.querySelectorAll('.evstars').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
@@ -933,7 +939,7 @@ function bindEval(p){
     const btn=document.getElementById('ev-save'); btn.disabled=true;
     const now=Date.now(), r=p.evalReady||{};
     try{
-      await S.db.doc('proc_eval/'+p.id).set({prId:p.id,poId:r.poId||'',poNo:r.poNo||p.poNo||'',vendor:r.vendor||'',dept:p.dept||'',
+      await S.db.doc('proc_eval/'+p.id).set({prId:p.id,prNo:r.prNo||PROC.displayNo(p),poId:r.poId||'',poNo:r.poNo||p.poNo||'',token:r.token||'',vendor:r.vendor||'',dept:p.dept||'',
         requesterId:S.uid,receiptDate:r.receiptDate||'',overall:val.overall,speed:val.speed,quality:val.quality,
         note:document.getElementById('ev-note').value.trim().slice(0,500),at:cur.at||now,updatedAt:now});
       toast('انحفظ التقييم، شكرًا لك');
@@ -943,11 +949,88 @@ function bindEval(p){
 function evalBoxPO(o){
   if(!S.admin || !o.prId || !['received','closed'].includes(o.status)) return '';
   const ev=evalOf(o.prId);
-  return `<div class="rejbox nopr"><b>تقييم الموظف النهائي:</b> ${ev?`الرضا العام ${ev.overall}/5 · سرعة التنفيذ ${ev.speed}/5 · جودة المستلم ${ev.quality}/5${ev.note?` · ${esc(ev.note)}`:''}`:'بانتظار تقييم الموظف'}</div>`;
+  return `<div class="rejbox nopr"><b>تقييم الموظف النهائي:</b> ${ev?`الرضا العام ${ev.overall}/5 · سرعة التنفيذ ${ev.speed}/5 · جودة المستلم ${ev.quality}/5${ev.note?` · ${esc(ev.note)}`:''}`:'بانتظار تقييم الموظف'} <button type="button" class="sbtn sbtn-outline" id="ev-copy-po">نسخ رابط التقييم</button></div>`;
 }
+const evalToken = () => { const a=new Uint8Array(24); (window.crypto||{}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_,i)=>a[i]=Math.floor(Math.random()*256)); return [...a].map(x=>x.toString(16).padStart(2,'0')).join(''); };
+const evalLinkUrl = token => location.origin+location.pathname+'?eval='+encodeURIComponent(token)+'#eval';
 async function markEvalReady(o, receiptDate){
-  if(!o.prId) return;
-  try{ await S.db.doc('pr/'+o.prId).update({evalReady:{poId:o.id,poNo:PROC.displayNo(o),vendor:o.vendorName||'',receiptDate:receiptDate||(o.receipt&&o.receipt.date)||today(),at:Date.now()}}); }catch(e){}
+  if(!o.prId) return null;
+  const p = S.prs.find(x=>x.id===o.prId) || {};
+  const prev = p.evalReady || {};
+  const token = prev.token || evalToken();
+  const ready = {poId:o.id,prNo:prev.prNo||PROC.displayNo(p)||o.prNo||'',poNo:PROC.displayNo(o),vendor:o.vendorName||'',receiptDate:receiptDate||prev.receiptDate||(o.receipt&&o.receipt.date)||today(),token,at:prev.at||Date.now()};
+  try{
+    await S.db.doc('proc_eval_link/'+token).set({prId:o.prId,prNo:ready.prNo,poId:o.id,poNo:ready.poNo,vendor:ready.vendor,dept:p.dept||o.dept||'',requesterId:p.requesterId||'',receiptDate:ready.receiptDate,at:ready.at,updatedAt:Date.now()});
+    await S.db.doc('pr/'+o.prId).update({evalReady:ready});
+    p.evalReady = ready;
+    return {...ready,url:evalLinkUrl(token)};
+  }catch(e){ return null; }
+}
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); return true; }catch(e){
+    try{ const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); return ok; }catch(_){ return false; }
+  }
+}
+function showEvalLink(url, copied){
+  closeSign();
+  const w=document.createElement('div'); w.id='signov'; w.className='signov';
+  w.innerHTML=`<div class="signcard"><h2>رابط تقييم الموظف</h2><p class="signnote">${copied?'اننسخ الرابط.':'انسخي الرابط من الخانة.'}</p><input id="ev-url" class="signname" dir="ltr" readonly value="${esc(url)}"><div class="signact"><button class="sbtn sbtn-purple" id="ev-url-copy">نسخ رابط التقييم</button><button class="sbtn sbtn-outline" id="ev-url-x">إغلاق</button></div></div>`;
+  document.body.appendChild(w);
+  const inp=document.getElementById('ev-url'); inp.focus(); inp.select();
+  document.getElementById('ev-url-x').onclick=closeSign;
+  document.getElementById('ev-url-copy').onclick=async()=>{ const ok=await copyText(url); toast(ok?'اننسخ رابط التقييم':'تعذّر النسخ، انسخيه يدويًا من الخانة'); if(ok) closeSign(); };
+}
+async function copyEvalLink(o){
+  const ready = await markEvalReady(o,(o.receipt&&o.receipt.date)||today());
+  if(!ready){ toast('تعذّر تجهيز رابط التقييم'); return null; }
+  const copied = await copyText(ready.url);
+  showEvalLink(ready.url, copied);
+  return ready;
+}
+async function copyEvalLinkForPR(p){
+  const o = S.pos.find(x=>x.id===(p.evalReady&&p.evalReady.poId)) || S.pos.find(x=>x.prId===p.id && x.status==='closed') || S.pos.find(x=>x.prId===p.id);
+  if(!o){ toast('لا يوجد أمر شراء مرتبط بعد'); return; }
+  return copyEvalLink(o);
+}
+async function loadEvalLink(){
+  try{
+    const snap = await S.db.doc('proc_eval_link/'+EVALQ).get();
+    if(!snap.exists) S.evalLinkErr='رابط التقييم غير صحيح أو انتهى.';
+    else S.evalLink = {token:EVALQ,...snap.data()};
+  }catch(e){ S.evalLinkErr='تعذّر فتح رابط التقييم ('+(e&&e.code||'خطأ')+').'; }
+  S.evalLinkLoaded = true; render();
+}
+function vEvalLink(){
+  if(!S.evalLinkLoaded) return `<div class="panel"><h2>التقييم النهائي لعملية الشراء</h2><div class="empty">جارٍ فتح رابط التقييم…</div></div>`;
+  if(S.evalLinkErr || !S.evalLink) return `<div class="panel"><h2>التقييم النهائي لعملية الشراء</h2><div class="empty">${esc(S.evalLinkErr||'رابط التقييم غير صحيح.')}</div></div>`;
+  const l=S.evalLink;
+  return `<div class="panel" style="max-width:760px;margin:auto"><h2>التقييم النهائي لعملية الشراء</h2>
+   <div class="signsum"><div><span>طلب الشراء</span><b>${esc(l.prNo||'—')}</b></div><div><span>أمر الشراء</span><b>${esc(l.poNo||'—')}</b></div></div>
+   <div class="rejbox nopr" id="evbox"><div class="evrow"><span>الرضا العام</span>${stars('overall',0)}</div>
+   <div class="evrow"><span>سرعة التنفيذ</span>${stars('speed',0)}</div>
+   <div class="evrow"><span>جودة المستلم</span>${stars('quality',0)}</div>
+   <textarea id="ev-note" maxlength="500" placeholder="ملاحظة (اختياري)" style="width:100%;margin-top:8px"></textarea>
+   <div class="row" style="margin-top:8px"><button class="sbtn sbtn-purple" id="ev-save">إرسال التقييم</button></div></div></div>`;
+}
+function bindEvalLink(){
+  const box=document.getElementById('evbox'); if(!box || S.view!=='eval' || !S.evalLink) return;
+  const val={overall:0,speed:0,quality:0};
+  box.querySelectorAll('.evstars').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    val[g.dataset.ev]=Number(b.dataset.v);
+    g.querySelectorAll('button').forEach(x=>{ const on=Number(x.dataset.v)<=val[g.dataset.ev]; x.className=on?'on':''; x.textContent=on?'★':'☆'; });
+  }));
+  document.getElementById('ev-save').onclick=async()=>{
+    if(!val.overall||!val.speed||!val.quality){ toast('اختاري التقييم في البنود الثلاثة'); return; }
+    const btn=document.getElementById('ev-save'); btn.disabled=true;
+    const l=S.evalLink, now=Date.now();
+    try{
+      await S.db.doc('proc_eval/'+l.prId).set({prId:l.prId,prNo:l.prNo||'',poId:l.poId||'',poNo:l.poNo||'',token:l.token,vendor:l.vendor||'',dept:l.dept||'',
+        requesterId:l.requesterId||'',receiptDate:l.receiptDate||'',overall:val.overall,speed:val.speed,quality:val.quality,
+        note:document.getElementById('ev-note').value.trim().slice(0,500),at:now,updatedAt:now},{merge:true});
+      box.innerHTML='<b>انحفظ التقييم، شكرًا لك.</b>';
+      toast('انحفظ التقييم، شكرًا لك');
+    }catch(e){ btn.disabled=false; toast('تعذّر حفظ التقييم: '+(e&&e.code||'خطأ')); }
+  };
 }
 function prDetail(){
   const p = S.prs.find(x=>x.id===S.ov.id); if(!p) return '';
@@ -992,6 +1075,7 @@ function bindDetail(){
     if (b('o-rc')) b('o-rc').onclick = ()=>openReceipt(o);
     if (b('o-cl')) b('o-cl').onclick = ()=>openClosePO(o);
     if (b('o-survey')) b('o-survey').onclick = ()=>openSurveyEmail(o);
+    if (b('ev-copy-po')) b('ev-copy-po').onclick = ()=>copyEvalLink(o);
     if (b('o-cn')) b('o-cn').onclick = ()=>st('cancelled','ألغى الأمر');
     if (b('o-cp')) b('o-cp').onclick = ()=>copyPO(o);
     if (b('o-rp')) b('o-rp').onclick = ()=>openReplace(o);
@@ -1091,10 +1175,11 @@ function openSurveyAfterClose(o){
   closeSign();
   const w=document.createElement('div'); w.id='signov'; w.className='signov';
   w.innerHTML=`<div class="signcard"><h2>انغلق الأمر</h2>
-   <p class="signnote">تبين ترسلين للموظف إيميل استبيان الرضا عن خدمة طلب الشراء الحين؟ بيفتح برنامج البريد برسالة جاهزة، وترسلينها بنفسك.</p>
-   <div class="signact"><button class="sbtn sbtn-purple" id="sv-after">✉ إرسال إيميل استبيان الرضا</button><button class="sbtn sbtn-outline" id="sv-later">لاحقًا</button></div></div>`;
+   <p class="signnote">رابط التقييم جاهز برقم الطلب المقصود. انسخيه وأرسليه للموظف، أو أرسلي إيميل استبيان الرضا.</p>
+   <div class="signact"><button class="sbtn sbtn-purple" id="ev-after">نسخ رابط التقييم</button><button class="sbtn sbtn-outline" id="sv-after">✉ إرسال إيميل استبيان الرضا</button><button class="sbtn sbtn-outline" id="sv-later">لاحقًا</button></div></div>`;
   document.body.appendChild(w);
   document.getElementById('sv-later').onclick=closeSign;
+  document.getElementById('ev-after').onclick=()=>copyEvalLink(o);
   document.getElementById('sv-after').onclick=()=>openSurveyEmail(o);
 }
 
@@ -1127,7 +1212,8 @@ function openClosePO(o){
     try{
       await S.db.doc('po/'+o.id).update({status:'closed',closedAt:now,matchAtClose,
         log:[...(o.log||[]),{t:now,by:actor(),a:'أغلق الأمر'+(warns.length?' رغم تحذير المطابقة الثلاثية':'')}]});
-      await markEvalReady(o,(o.receipt&&o.receipt.date)||today());
+      const ready = await markEvalReady(o,(o.receipt&&o.receipt.date)||today());
+      if(ready && await copyText(ready.url)) toast('اننسخ رابط التقييم');
       openSurveyAfterClose(o);
     }catch(e){ btn.disabled=false; btn.textContent=warns.length?'إغلاق رغم التحذير':'تأكيد إغلاق الأمر'; toast('تعذّر الإغلاق: '+(e&&e.code||'خطأ')); }
   };
