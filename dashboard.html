@@ -27,7 +27,7 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=8"></script>
-<script src="hr-app.js?v=58"></script>
+<script src="hr-app.js?v=59"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=4"></script>
 <script src="onboarding.js?v=3"></script>
@@ -931,7 +931,7 @@ function empFromDesc(desc){
   const full=emps.find(m=>m.name && nd.includes(empNorm(m.name))); if (full) return full.name;
   const matchName=name=>{ const n=empNorm(name), w=n.split(' ').filter(Boolean); if(w.length<2) return null;
     const exact=emps.find(m=>empNorm(m.name)===n); if(exact) return exact;
-    const c=emps.filter(m=>{ const mw=empNorm(m.name).split(' ').filter(Boolean); return mw.length>=2 && mw[0]===w[0] && mw[mw.length-1]===w[w.length-1]; });
+    const c=emps.filter(m=>{ const mw=empNorm(m.name).split(' ').filter(Boolean); return mw.length>=2 && mw[0]===w[0] && (mw[mw.length-1]===w[w.length-1] || w.every((x,i)=>mw[i]===x)); });
     return c.length===1?c[0]:null; };
   const m=String(desc||'').match(/(?:عيد\s*ميلاد|ميلاد|إكمال\s*(?:سنة|عام)|اكمال\s*(?:سنة|عام)|تكريم|استقرار)\s+(.+)$/);
   if (m) { const name=m[1].split(/[-–—،,|/]/)[0].replace(/[0-9٠-٩].*$/,'').replace(/[.!؟?]+$/,'').trim();
@@ -941,7 +941,7 @@ function empFromDesc(desc){
   const parts=String(desc||'').split(/[-–—]/).map(x=>x.trim()).filter(Boolean);
   if (parts.length>=2) { const tail=parts[parts.length-1].replace(/[0-9٠-٩].*$/,'').replace(/[.!؟?]+$/,'').trim();
     const words=tail.split(/\s+/).filter(Boolean);
-    if (words.length>=2 && words.length<=4) { const mm=matchName(tail); if (mm) return mm.name; } }
+    if (words.length>=2 && words.length<=4) { const mm=matchName(tail); return mm?mm.name:tail; } }
   return '';
 }
 async function saveTx(){
