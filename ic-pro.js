@@ -32,13 +32,16 @@ const PER = [['', 'السنة كاملة'], ['H1', 'النصف الأول'], ['H
 const pad2 = n => String(n).padStart(2, '0');
 const lastDay = (y, m) => new Date(y, m, 0).getDate();
 function perRange(y, p) {
+  /* فترة مخصصة للتقارير: R<من>~<إلى> داخل نفس السنة (ما تظهر في فلتر الصفحات) */
+  const c = /^R(\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d)$/.exec(p || '');
+  if (c) { const lo = `${y}-01-01`, hi = `${y}-12-31`, a0 = c[1] < lo ? lo : c[1] > hi ? hi : c[1], b0 = c[2] > hi ? hi : c[2] < a0 ? a0 : c[2]; return [a0, b0]; }
   let a = 1, b = 12;
   if (/^H[12]$/.test(p)) { a = p === 'H1' ? 1 : 7; b = a + 5; }
   else if (/^Q[1-4]$/.test(p)) { a = (Number(p[1]) - 1) * 3 + 1; b = a + 2; }
   else if (/^M\d\d$/.test(p)) { a = b = Number(p.slice(1)); }
   return [`${y}-${pad2(a)}-01`, `${y}-${pad2(b)}-${pad2(lastDay(y, b))}`];
 }
-const perLabel = (y, p) => p ? `${(PER.find(x => x[0] === p) || [, p])[1]} ${y}` : `سنة ${y}`;
+const perLabel = (y, p) => /^R/.test(p || '') ? (([a, b]) => `الفترة من ${a} إلى ${b}`)(perRange(y, p)) : p ? `${(PER.find(x => x[0] === p) || [, p])[1]} ${y}` : `سنة ${y}`;
 const getPer = () => { const p = S.icPer ?? lsGet('vc-ic-per', ''); return PER.some(x => x[0] === p) ? p : ''; };
 const setPer = p => { S.icPer = p; lsSet('vc-ic-per', p); };
 const perSel = (per, id = 'f_ic_per') => `<select class="inp" data-per="1" id="${id}" aria-label="الفترة">${PER.map(([a, b]) => `<option value="${a}" ${a === per ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
@@ -471,7 +474,7 @@ function printDoc({ title, sub = '', body, landscape }) {
     <style>@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:12mm}*{box-sizing:border-box}body{margin:0;background:#fff;color:#1D1733;font-family:'Almarai',Tahoma,sans-serif;font-size:12px;line-height:1.7;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #442182;padding-bottom:10px;margin-bottom:14px}.hd img{height:48px}.hd h1{margin:0;font-size:19px;color:#442182}.hd p{margin:2px 0 0;color:#6B6585}
     table{width:100%;border-collapse:collapse}th,td{border:1px solid #E3DDF0;padding:5px 7px;text-align:right;vertical-align:top}th{background:#F1EDF8;color:#442182;font-weight:700}td.n{direction:ltr;text-align:left;white-space:nowrap}tr{break-inside:avoid}tr.tot td{background:#F1EDF8;font-weight:800}
-    h2{color:#442182;font-size:15px;margin:18px 0 8px}.ft{margin-top:16px;color:#8A84A3;font-size:10.5px;display:flex;justify-content:space-between;border-top:1px solid #E3DDF0;padding-top:6px}</style></head>
+    h2,h3{color:#442182;font-size:15px;margin:18px 0 8px}.kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}.k{border:1px solid #E3DDF0;border-radius:10px;padding:8px 10px;break-inside:avoid}.k span{display:block;color:#6B6585;font-size:11px}.k b{font-size:16px;color:#442182}.k small{font-size:10px;color:#6B6585;font-weight:400}.ft{margin-top:16px;color:#8A84A3;font-size:10.5px;display:flex;justify-content:space-between;border-top:1px solid #E3DDF0;padding-top:6px}</style></head>
     <body><div class="hd"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><img src="${esc(I.LOGO)}" alt="قيمة المالية"></div>${body}
     <div class="ft"><span>قيمة المالية · Value Capital · الموارد البشرية — التواصل الداخلي</span><span>أُصدر ${esc(dateAr(today()))}</span></div></body></html>`);
   w.document.close();

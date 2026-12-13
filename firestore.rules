@@ -182,6 +182,10 @@ service cloud.firestore {
       allow write: if (canIC() && col in ['ic_budgets','ic_lines','ic_events','ic_requests','ic_employees','ic_templates','ic_issues','ic_archive','pr_requests','vendors'])
                    || (canProc() && col == 'vendors');   // الموردين مشتركين مع أوامر الشراء
     }
+    // نتائج استبيانات التواصل الداخلي (مستوردة من Excel بدون أسماء أو إيميلات): لفريق التواصل فقط (canIC)
+    match /ic_surveys/{id} {
+      allow read, write: if canIC();
+    }
     // مستندات المشتريات (عروض الأسعار والفواتير والعقود): للفريق فقط، وتُقفل نهائيًا بعد توقيع المعتمد
     match /docs/{id} {
       allow read: if isTeam();
