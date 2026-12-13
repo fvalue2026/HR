@@ -172,7 +172,53 @@ function renderSignDocs() {
     + (ds.some(d => d.type === 'عرض سعر') ? '' : '<div class="dxwarn">ما فيه عرض سعر مرفق بهذا الأمر.</div>')
     : '<div class="dxwarn">ما فيه مستندات مرفقة بهذا الأمر. يفضّل إرفاق عرض السعر قبل الاعتماد.</div>';
 }
+/* لوحة توقيع بسيطة مشتركة لشاشة توقيع مسؤول المشتريات */
+function bindSignPad(cv, hint, clr) {
+  const dpr = window.devicePixelRatio || 1; cv.width = cv.offsetWidth * dpr; cv.height = cv.offsetHeight * dpr;
+  const ctx = cv.getContext('2d'); ctx.strokeStyle = '#2a1158'; ctx.lineWidth = 2.6 * dpr; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  let drawing = false, lx = 0, ly = 0, inked = false;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', e => { drawing = true; [lx, ly] = pos(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { if (!drawing) return; const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(x, y); ctx.stroke(); [lx, ly] = [x, y]; inked = true; hint.style.display = 'none'; });
+  const end = () => { drawing = false; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  clr.onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); inked = false; hint.style.display = ''; };
+  return { inked: () => inked, img: () => cv.toDataURL('image/png') };
+}
+/* توقيع مسؤول المشتريات على أمر صادر دون توقيعه؛ يلزم قبل توقيع الاعتماد */
+function openProcSign(o) {
+  if (S.ro) { toast('التوقيع لمحرري المشتريات فقط'); return; }
+  if (PROC.poSigned(o)) { toast('الأمر موقّع اعتمادًا أصلًا'); return; }
+  closeSign();
+  const cur = (o.sigs || [])[0] || {};
+  const w = document.createElement('div'); w.id = 'signov'; w.className = 'signov';
+  w.innerHTML = `<div class="signcard"><h2>توقيع مسؤول المشتريات — أمر الشراء ${esc(PROC.displayNo(o))}</h2>
+   <div class="signsum"><div><span>المورد</span><b>${esc(o.vendorName)}</b></div><div><span>الإجمالي شامل الضريبة</span><b>${money(o.total)} ر.س</b></div></div>
+   <label class="signlbl">اسم مسؤول المشتريات</label><input id="ps-name" class="signname" placeholder="الاسم الكامل" autocomplete="off" value="${esc(cur.name || o.buyer || '')}">
+   <label class="signlbl">التوقيع بالإصبع أو القلم أو الماوس</label>
+   <div class="signpad"><canvas id="ps-cv"></canvas><span class="sig-hint" id="ps-hint">وقّع هنا</span><button type="button" class="sig-clear" id="ps-clr">مسح</button></div>
+   <div class="signact"><button class="sbtn sbtn-purple" id="ps-ok">حفظ التوقيع</button><button class="sbtn sbtn-outline" id="ps-x">إلغاء</button></div></div>`;
+  document.body.appendChild(w);
+  const pad = bindSignPad(document.getElementById('ps-cv'), document.getElementById('ps-hint'), document.getElementById('ps-clr'));
+  document.getElementById('ps-x').onclick = closeSign;
+  document.getElementById('ps-ok').onclick = async () => {
+    const name = document.getElementById('ps-name').value.trim();
+    if (!name) { toast('اكتب اسم مسؤول المشتريات'); document.getElementById('ps-name').focus(); return; }
+    if (!pad.inked()) { toast('وقّع في المربع أولاً'); return; }
+    const btn = document.getElementById('ps-ok'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+    const now = Date.now();
+    const sigs = [...(o.sigs || [{ name: '', date: '', img: '' }, { name: '', date: '', img: '' }])];
+    sigs[0] = { name, date: today(), img: pad.img(), at: now };
+    try {
+      await S.db.doc('po/' + o.id).update({ sigs, procSignedAt: now, procSignedBy: name, procSignedAcct: acct(),
+        log: [...(o.log || []), { t: now, by: actor(), a: 'وقّع مسؤول المشتريات على أمر الشراء' }] });
+      closeSign(); toast('انحفظ توقيع مسؤول المشتريات');
+    } catch (e) { btn.disabled = false; btn.textContent = 'حفظ التوقيع'; toast('تعذّر الحفظ: ' + (e && e.code || 'خطأ')); }
+  };
+  setTimeout(() => document.getElementById('ps-name').focus(), 50);
+}
 function openSign(o) {
+  if (S.ro) { toast('التوقيع لمحرري المشتريات فقط'); return; }
+  if (!PROC.poProcSigned(o)) { toast('يلزم توقيع مسؤول المشتريات قبل توقيع الاعتماد'); return; }
   closeSign(); SG = o;
   const w = document.createElement('div'); w.id = 'signov'; w.className = 'signov';
   w.innerHTML = `<div class="signcard wide"><h2>اعتماد أمر الشراء ${esc(PROC.displayNo(o))}</h2>
@@ -201,6 +247,7 @@ function openSign(o) {
   document.getElementById('sg-clr').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); inked = false; hint.style.display = ''; };
   document.getElementById('sg-x').onclick = closeSign;
   document.getElementById('sg-ok').onclick = async () => {
+    if (!PROC.poProcSigned(o)) { toast('يلزم توقيع مسؤول المشتريات قبل توقيع الاعتماد'); return; }
     const ds = docsOf('po', o), quotes = ds.filter(d => d.type === 'عرض سعر');
     if (quotes.length && !quotes.some(d => S.viewed.has(d.id))) { toast('عايني عرض السعر قبل التوقيع'); return; }
     if (!document.getElementById('sg-ack').checked) { toast('أكّدي الاطلاع على المستندات قبل الاعتماد'); return; }

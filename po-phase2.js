@@ -206,7 +206,9 @@ function p2Stages(pr, pos, focus) {
     const cancelled = o.status === 'cancelled';
     push('أمر الشراء', cancelled ? 'bad' : 'done', o.createdAt || p2ts(o.date), cancelled ? (o.replacedBy ? 'مستبدل' : 'ملغى') : '');
     const legacySig = !o.signedAt && o.sigs && o.sigs[1] && o.sigs[1].img;
-    push('التوقيع', o.signedAt || legacySig ? 'done' : 'wait', o.signedAt || (legacySig ? p2ts(o.sigs[1].date) : NaN));
+    const procSig = (o.sigs || [])[0] || {};
+    push('توقيع المشتريات', PROC.poProcSigned(o) || o.signedAt || legacySig ? 'done' : 'wait', o.procSignedAt || procSig.at || p2ts(procSig.date));
+    push('توقيع الاعتماد', o.signedAt || legacySig ? 'done' : 'wait', o.signedAt || (legacySig ? p2ts(o.sigs[1].date) : NaN));
     if (o.receipt) push('الاستلام', 'done', o.receipt.at || p2ts(o.receipt.date));
     else if (['received', 'closed'].includes(o.status)) push('الاستلام', 'done', NaN);
     else push('الاستلام', 'wait', NaN, o.delivery ? 'المطلوب ' + fmtDate(o.delivery) : '');
@@ -217,10 +219,10 @@ function p2Stages(pr, pos, focus) {
     if (inv.length && pd >= tot - 0.5) push('السداد', 'done', Math.max(...inv.filter(x => x.paid).map(x => p2ts(x.paidDate) || x.at || 0)));
     else if (pd > 0) push('السداد', 'part', NaN, 'مدفوع ' + money(pd));
     else push('السداد', track ? 'wait' : 'na', NaN, track ? '' : 'قبل بدء التتبع');
-  } else ['أمر الشراء', 'التوقيع', 'الاستلام', 'الفوترة', 'السداد'].forEach(l => push(l, stop ? 'skip' : 'wait'));
+  } else ['أمر الشراء', 'توقيع المشتريات', 'توقيع الاعتماد', 'الاستلام', 'الفوترة', 'السداد'].forEach(l => push(l, stop ? 'skip' : 'wait'));
   // المرحلة الحالية: أول مرحلة منتظرة بعد آخر مرحلة منجزة، ومدة كل مرحلة من اللي قبلها
   let prevT = NaN, curSet = false;
-  const stageKey = { 'الاعتماد': 'approval', 'أمر الشراء': 'order', 'التوقيع': 'signature', 'الاستلام': 'receipt', 'الفوترة': 'invoice', 'السداد': 'payment' };
+  const stageKey = { 'الاعتماد': 'approval', 'أمر الشراء': 'order', 'توقيع المشتريات': 'signature', 'توقيع الاعتماد': 'signature', 'الاستلام': 'receipt', 'الفوترة': 'invoice', 'السداد': 'payment' };
   S7.forEach(s => {
     if ((s.st === 'done' || s.st === 'bad') && isFinite(s.t)) { if (isFinite(prevT)) s.after = PROC.businessDaysBetween(prevT, s.t); prevT = s.t; }
     else if ((s.st === 'wait' || s.st === 'part') && !curSet && !stop && !(o && o.status === 'cancelled')) {
