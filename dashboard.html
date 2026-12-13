@@ -27,7 +27,7 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=8"></script>
-<script src="hr-app.js?v=56"></script>
+<script src="hr-app.js?v=57"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -902,7 +902,7 @@ function bind(){
 const canCustEdit = () => !!(D.user && (!window.VC_ACCESS || VC_ACCESS.can(D.user.email,'cust')));
 const icOld = k => k.tx.filter(t=>(t.type==='exp'||t.type==='fin') && t.cat===IC_CAT && t.icLink===undefined);
 function icOldBox(c,k,isOpen){
-  const old = isOpen && canCustEdit() ? icOld(k) : []; if (!old.length) return '';
+  const old = canCustEdit() ? icOld(k) : []; if (!old.length) return '';
   const sum = old.reduce((a,t)=>a+Number(t.amount||0),0);
   return `<div class="card pad" id="c-icold" style="border-color:var(--vc-brand,#442182)"><div class="tools"><div><h2>حركات التواصل الداخلي في هذه العهدة</h2>
     <p class="sub keep" style="margin:0">${N(old.length)} حركة بمبلغ ${N(money(sum))} ريال ما انربطت بعد. لما تربطينها تطلع عند فريق التواصل الداخلي وتنحسب في ميزانيتهم حسب تاريخها.</p></div>
@@ -927,14 +927,22 @@ async function linkOldIC(){
 /* اسم الموظف يُستخرج من الوصف نفسه، مثل: ذا شفز - عيد ميلاد هاني الصادق */
 const empNorm = v => String(v||'').replace(/[ً-ٰٟ]/g,'').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
 function empFromDesc(desc){
-  const X=icData(), nd=empNorm(desc);
-  if (X && X.ic_employees) { const m=X.ic_employees.find(m=>m.name && nd.includes(empNorm(m.name))); if (m) return m.name; }
+  const X=icData(), nd=empNorm(desc), emps=(X&&X.ic_employees)||[];
+  const full=emps.find(m=>m.name && nd.includes(empNorm(m.name))); if (full) return full.name;
+  const matchName=name=>{ const n=empNorm(name), w=n.split(' ').filter(Boolean); if(w.length<2) return null;
+    const exact=emps.find(m=>empNorm(m.name)===n); if(exact) return exact;
+    const c=emps.filter(m=>{ const mw=empNorm(m.name).split(' ').filter(Boolean); return mw.length>=2 && mw[0]===w[0] && mw[mw.length-1]===w[w.length-1]; });
+    return c.length===1?c[0]:null; };
   const m=String(desc||'').match(/(?:عيد\s*ميلاد|ميلاد|إكمال\s*(?:سنة|عام)|اكمال\s*(?:سنة|عام)|تكريم|استقرار)\s+(.+)$/);
-  if (!m) return '';
-  let name=m[1].split(/[-–—،,|/]/)[0].replace(/[0-9٠-٩].*$/,'').replace(/[.!؟?]+$/,'').trim();
-  const words=name.split(/\s+/).filter(Boolean);
-  if (words.length<2 || words.length>4) return '';
-  return name;
+  if (m) { const name=m[1].split(/[-–—،,|/]/)[0].replace(/[0-9٠-٩].*$/,'').replace(/[.!؟?]+$/,'').trim();
+    const words=name.split(/\s+/).filter(Boolean);
+    if (words.length>=2 && words.length<=4) { const mm=matchName(name); return mm?mm.name:name; } }
+  /* صيغة «المورد - اسم الموظف» والمناسبة في عمود مستقل */
+  const parts=String(desc||'').split(/[-–—]/).map(x=>x.trim()).filter(Boolean);
+  if (parts.length>=2) { const tail=parts[parts.length-1].replace(/[0-9٠-٩].*$/,'').replace(/[.!؟?]+$/,'').trim();
+    const words=tail.split(/\s+/).filter(Boolean);
+    if (words.length>=2 && words.length<=4) { const mm=matchName(tail); if (mm) return mm.name; } }
+  return '';
 }
 async function saveTx(){
   const amt = Number($('#t-amt').value), desc = $('#t-desc').value.trim(), type=$('#t-type').value;
