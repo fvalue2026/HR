@@ -277,7 +277,7 @@ function cfgDlg(y) {
       $('#kD', m).onclick = () => { DEF.forEach(([k, , t, w]) => { $('#kt_' + k, m).value = t; $('#kw_' + k, m).value = w; }); upd(); };
       $('#kS', m).onclick = async () => {
         const v = Object.fromEntries(DEF.map(([k]) => [k, { t: num($('#kt_' + k, m).value), w: num($('#kw_' + k, m).value) }]));
-        try { await S.db.doc('hrConfig/icKpi').set({ years: { [y]: v } }, { merge: true }); S.icKpiCfg = { ...(S.icKpiCfg || {}), [y]: v };
+        try { await S.db.doc('hrConfig/icKpi').set(JSON.parse(JSON.stringify({ years: { ...(S.icKpiCfg || {}), [y]: v } }))); S.icKpiCfg = { ...(S.icKpiCfg || {}), [y]: v };
           I.audit('ic', 'مؤشرات الأداء', 'تعديل', `المستهدفات والأوزان ${y}`); toast('حُفظت المستهدفات'); X.closeModal(); render(); }
         catch (e) { toast('تعذّر الحفظ. تأكدي من الصلاحية والاتصال.', 'bad'); }
       };

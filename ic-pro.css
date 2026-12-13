@@ -209,3 +209,12 @@
 .ej-att{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px;max-height:50vh;overflow:auto}.ej-att label{display:flex;gap:6px;align-items:center;padding:4px 6px;border-radius:8px}.ej-att label:hover{background:var(--soft)}.ej-att label[hidden]{display:none}
 @media (max-width:1200px){.ej-tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 @media (max-width:640px){.ej-tiles{grid-template-columns:1fr 1fr!important}}
+
+/* ===== الاستبيانات (ic-surveys.js) ===== */
+.sv-q{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.sv-qh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.sv-qh b{flex:1;min-width:200px}
+.sv-dist{display:flex;gap:6px;align-items:flex-end;height:64px}.sv-dist span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px}
+.sv-dist i{display:block;width:100%;max-width:46px;background:linear-gradient(180deg,#7457B2,#442182);border-radius:6px 6px 2px 2px;min-height:2px}.sv-dist em{font-style:normal;font-size:11px;color:var(--muted)}
+.sv-txt{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.sv-plan{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}.sv-plan li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:10px;padding:6px 10px}.sv-plan label{display:flex;gap:6px;align-items:center;flex:1;min-width:200px}
+.sv-plan input:checked + span{text-decoration:line-through;color:var(--muted)}
