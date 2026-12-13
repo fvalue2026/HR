@@ -1,0 +1,93 @@
+/* =====================================================================
+   طبقة «بنتو» لمدار قيمة ومكتب المشتريات: تنحمّل بعد vc-theme.css.
+   مربعات بأحجام مختلفة: بطاقة بطل بنفسجية، وبطاقة لافندر، وبطاقة عريضة.
+   للرجوع للشكل السابق: احذفي سطر vc-bento.css من dashboard.html و index.html.
+   الشاشة فقط (الطباعة وملفات PDF ما تتأثر).
+   ===================================================================== */
+@media screen {
+:root{
+  --vc-bg:light-dark(#F6F3FB,#120F1C);
+  --bn-r:18px; --bn-line:light-dark(#ECE7F5,#2B2540);
+  --bn-tint:light-dark(#EDE6FA,#2A2148); --bn-tint-ink:light-dark(#442182,#D9CEFA); --bn-tint-sub:light-dark(#5A3D93,#B7A8E6);
+  --bn-hero:light-dark(#442182,#3B1D74); --bn-hero-sub:#D9CCF3;
+}
+
+/* ---------- الأسطح: مسطحة بخط رفيع وزوايا أنعم ---------- */
+.card,.panel,.kpi,.stat,.section,.totals-box,.dxbox{border-radius:var(--bn-r)!important;box-shadow:none!important;border-color:var(--bn-line)!important}
+.btn,.sbtn,.who,.inp,input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:12px!important}
+.btn,.sbtn{box-shadow:none!important}
+.hero,.welcome,.wl{border-radius:22px!important}
+.nav a[aria-current=page],nav button.on{background:var(--bn-tint)!important;color:var(--bn-tint-ink)!important;border-radius:12px!important}
+.nav a[aria-current=page]::before,nav button.on::before{display:none!important}
+.page-head h2{font-weight:800!important;letter-spacing:-.01em}
+
+/* ---------- الأرقام ---------- */
+.kpi .v,.stat .val{font-weight:800!important;letter-spacing:-.02em}
+
+/* ---------- ترتيب البطاقة: العنوان فوق والرقم تحته ---------- */
+.kpi .l{order:1!important}
+.kpi .v{order:2!important;margin-top:auto}
+.kpi .bar{order:3!important}
+.kpi .spark{order:4}
+.kpi .s{order:5!important}
+.stat .row1{order:0}
+.stat .lbl{order:1;color:var(--vc-muted)!important;font-size:13px!important}
+.stat .val{order:2}
+.stat .delta{order:3}
+.stat.zero .val{color:var(--vc-muted)!important;font-size:22px!important;font-weight:700!important}
+
+/* ---------- شبكة بنتو: أي صف فيه 4 بطاقات بالضبط ---------- */
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child){
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr)!important;gap:12px!important}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child) > :is(.kpi,.stat){min-height:118px!important;padding:16px 18px!important}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child) :is(.kpi,.stat) .ico{display:none!important}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child) .stat .row1:not(:has(.more)){display:none}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child) :is(.kpi .v,.stat .val){font-size:26px!important}
+
+/* البطل: بطاقة .hl إن وجدت، وإلا الأولى */
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):has(> .kpi.hl) > .kpi.hl,
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :first-child{
+  order:-1;grid-column:1;grid-row:1 / span 2;background:var(--bn-hero)!important;border-color:transparent!important;color:#fff!important;padding:20px 22px!important}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):has(> .kpi.hl) > .kpi.hl :is(.v,.l,.s),
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :first-child :is(.v,.l,.s,.val,.lbl,.delta,.more,.val small){color:#fff!important}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):has(> .kpi.hl) > .kpi.hl :is(.l,.s),
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :first-child :is(.l,.s,.lbl,.delta,.val small){color:var(--bn-hero-sub)!important}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):has(> .kpi.hl) > .kpi.hl .v,
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :first-child :is(.v,.val){font-size:40px!important;color:#fff!important}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child) > :first-child .delta.bad{color:#FFD3CE!important}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child) > :is(.kpi,.stat)::before{display:none!important}
+.kpi.hl .bar{background:rgba(255,255,255,.22)!important}
+.kpi.hl .bar i{background:#fff!important}
+
+/* بطاقة لافندر: أول بطاقة بعد البطل */
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):has(> .kpi.hl) > :nth-child(1 of :not(.hl)),
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :nth-child(2){
+  background:var(--bn-tint)!important;border-color:transparent!important}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):has(> .kpi.hl) > :nth-child(1 of :not(.hl)) :is(.v,.val),
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :nth-child(2) :is(.v,.val){color:var(--bn-tint-ink)!important}
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):has(> .kpi.hl) > :nth-child(1 of :not(.hl)) :is(.l,.s,.lbl,.delta),
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :nth-child(2) :is(.l,.s,.lbl,.delta){color:var(--bn-tint-sub)!important}
+
+/* بطاقة عريضة: آخر بطاقة تاخذ عمودين */
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):has(> .kpi.hl) > :nth-last-child(1 of :not(.hl)),
+.grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :last-child{grid-column:span 2}
+
+/* خط الاتجاه الصغير داخل البطل */
+.spark{display:block;width:100%;height:44px;margin-top:10px}
+.spark polyline{fill:none;stroke:#C9B8EC;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.spark circle{fill:#fff}
+
+/* ---------- التابلت والجوال ---------- */
+@media (max-width:900px){
+  .grid:has(> :is(.kpi,.stat):nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .grid:has(> :is(.kpi,.stat):nth-child(4):last-child):has(> .kpi.hl) > .kpi.hl,
+  .grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :first-child{grid-column:1 / -1;grid-row:auto;min-height:0!important}
+}
+@media (max-width:600px){
+  .grid:has(> :is(.kpi,.stat):nth-child(4):last-child) > :is(.kpi,.stat){min-height:96px!important;padding:12px 14px!important}
+  .grid:has(> :is(.kpi,.stat):nth-child(4):last-child) :is(.kpi .v,.stat .val){font-size:21px!important}
+  .grid:has(> :is(.kpi,.stat):nth-child(4):last-child):has(> .kpi.hl) > .kpi.hl .v,
+  .grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :first-child :is(.v,.val){font-size:30px!important}
+  :root{--bn-r:16px}
+}
+}
