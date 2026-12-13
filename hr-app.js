@@ -75,6 +75,7 @@ const IC_COUNT = new Set(['approved', 'awaiting_payment', 'paid']);
 const SP_TYPES = { request: 'طلب صرف', po: 'أمر شراء', reward: 'صرف مكافأة', invoice: 'فاتورة', other: 'أخرى' };
 const SP_TC = { request: 'co', po: 'good', reward: 'occ', invoice: 'warn', other: 'mut' };
 const spType = r => SP_TYPES[r && r.type] ? r.type : 'request';
+const PAY_M = { bank: 'تحويل بنكي', card: 'بطاقة الشركة', cust: 'عهدة', cash: 'نقدًا', po: 'أمر شراء', other: 'أخرى' };
 const typeChip = t => `<span class="chip ${SP_TC[t] || 'mut'}">${esc(SP_TYPES[t] || SP_TYPES.request)}</span>`;
 const PR_ST = { draft: 'مسودة', submitted: 'بانتظار الاعتماد', approved: 'معتمد', ordered: 'صدر أمر الشراء', received: 'تم الاستلام', paid: 'مسدد', rejected: 'مرفوض', cancelled: 'ملغى' };
 const PR_COUNT = new Set(['approved', 'ordered', 'received', 'paid']);
@@ -272,8 +273,16 @@ function M() {
     e.subItem = a.subItem || ''; e.empId = a.empId || ''; if (a.empName) e.empName = a.empName; e.dept = a.dept || ''; e.linked = true;
   }
   memo.links = lk;
+  /* الإقفال المالي والتصنيف التاريخي (ic_archive بنوع spmeta): ما يغيّر المبالغ ولا التواريخ، يحدد حالة المتابعة فقط */
+  const sm = spMetaMap();
+  for (const e of entries) { const m = sm[e.src + ':' + e.id]; e.closed = !!(m && m.closed); e.hist = !!(m && m.hist); }
+  memo.sm = sm;
   return memo;
 }
+/* سجل الإقفال/التصنيف لكل حركة، المفتاح src:id (ic أو po أو cust أو pr) */
+function spMetaMap() { const o = {}; for (const a of D.ic_archive) if (a.kind === 'spmeta' && a.src && a.srcId) o[a.src + ':' + a.srcId] = a; return o; }
+const spMeta = (src, id) => D.ic_archive.find(a => a.kind === 'spmeta' && a.src === src && a.srcId === id) || null;
+const spClosed = (src, id) => { const m = spMeta(src, id); return !!(m && m.closed); };
 const prCost = p => num(p.actualAmount) || num(p.amount);
 /* تشابه قوي بين مسارين: المبلغ نفسه مع فاتورة مطابقة (إن وجدت) أو تاريخ خلال 7 أيام. رقم الفاتورة اختياري دائمًا */
 const invKey = v => { const s = String(v || '').trim().toLowerCase().replace(/[\s\-_/]/g, ''); return s && s !== '-' ? s : ''; };
@@ -299,13 +308,16 @@ function icYear(y) {
   const byB = {}, byL = {};
   for (const b of budgets) byB[b.id] = { spent: 0, committed: 0 };
   for (const l of lines) byL[l.id] = { spent: 0, committed: 0, n: 0 };
+  const apprIds = new Set(budgets.filter(b => b.status === 'approved' || b.status === 'closed').map(b => b.id)), histAppr = [];
   for (const e of ent) {
     const k = e.paid ? 'spent' : 'committed';
+    /* مصروف تاريخي (قبل اعتماد الميزانية) معتمد تصنيفه: يظهر في إنفاق السنة الفعلي ولا يُخصم من الميزانية المعتمدة */
+    if (e.hist && apprIds.has(e.budgetId)) { histAppr.push(e); continue; }
     if (byB[e.budgetId]) byB[e.budgetId][k] += e.amount;
     if (byL[e.lineId]) { byL[e.lineId][k] += e.amount; byL[e.lineId].n++; }
   }
-  const unlinked = ent.filter(e => !byL[e.lineId]);
-  return { budgets, lines, ent, byB, byL, unlinked };
+  const unlinked = ent.filter(e => !byL[e.lineId] && !e.hist);
+  return { budgets, lines, ent, byB, byL, unlinked, histAppr };
 }
 function currentApproved(y) {
   const t = today();
@@ -1290,8 +1302,8 @@ function icReqForm(rec) {
   const v = isNew ? { id: newId('r'), type: 'request', budgetId: ap ? ap.id : '', lineId: '', date: yOf(today()) === S.year ? today() : `${S.year}-01-01`, title: '', beneficiary: '', amount: '', vendor: '', status: 'approved', eventId: '', procId: '', number: '', invoiceNo: '', paidDate: '', note: '', ...rec } : rec;
   if (isNew && v.eventId && !v.title) v.title = evName(v.eventId);
   openForm({
-    title: isNew ? 'حركة صرف جديدة' : 'حركة صرف', value: { ...v, type: spType(v) }, readonly: !can('ic'),
-    note: 'الربط بالميزانية اختياري: اختاري «خارج الميزانية» وتنحفظ الحركة بدون بند وما تُخصم من أي ميزانية، وتظهر في «صرف بدون ميزانية معتمدة». إذا ارتبطت بطلب شراء، تُحتسب تكلفتها مرة واحدة من هنا.',
+    title: isNew ? 'حركة صرف جديدة' : 'حركة صرف' + (!isNew && spClosed('ic', v.id) ? ' (مقفلة)' : ''), value: { ...v, type: spType(v) }, readonly: !can('ic') || (!isNew && spClosed('ic', v.id)),
+    note: (!isNew && spClosed('ic', v.id) ? '<b>هذه الحركة مقفلة ماليًا:</b> للعرض فقط، والتعديل بعد إعادة فتحها من صفحة المصروفات (لمالك النظام مع ذكر السبب).<br>' : '') + 'الربط بالميزانية اختياري: اختاري «خارج الميزانية» وتنحفظ الحركة بدون بند وما تُخصم من أي ميزانية، وتظهر في «صرف بدون ميزانية معتمدة». إذا ارتبطت بطلب شراء، تُحتسب تكلفتها مرة واحدة من هنا.',
     fields: [
       { k: 'type', l: 'نوع الحركة', t: 'select', o: Object.entries(SP_TYPES), req: 1 },
       { k: 'title', l: 'البيان', req: 1, full: 1 },
@@ -1310,6 +1322,8 @@ function icReqForm(rec) {
       { k: 'poId', l: 'أمر الشراء الرسمي المرتبط', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? DASH().D.pos.filter(o => o.cat === 'التواصل الداخلي' && o.status !== 'cancelled').map(o => [o.id, `${PROC.displayNo(o)} · ${o.vendorName || ''} (${fmt(o.total)})`]) : [])], hint: x => x.poId ? 'أمر الشراء المرتبط لن يُحتسب مرة ثانية.' : 'أوامر الشراء المصنفة «التواصل الداخلي» تُحتسب تلقائيًا؛ اربطيها هنا فقط إذا سجلتِ نفس المبلغ في هذا الطلب.' },
       { k: 'custId', l: 'حركة العهدة المرتبطة', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? (DASH().D.ctx || []).filter(t => t.cat === 'التواصل الداخلي' && t.icLink && (t.type === 'exp' || t.type === 'fin')).map(t => [t.id, `${t.date || ''} · ${t.desc || 'مصروف عهدة'} (${fmt(num(t.amount))})`]) : [])], hint: x => x.custId ? 'حركة العهدة المرتبطة لن تُحتسب مرة ثانية.' : 'حركات العهدة بتصنيف «التواصل الداخلي» تُحتسب تلقائيًا؛ اربطيها هنا فقط إذا سجلتِ نفس المبلغ في هذا الطلب.' },
       { k: 'number', l: 'رقم الطلب' }, { k: 'invoiceNo', l: 'رقم الفاتورة' }, { k: 'paidDate', l: 'تاريخ السداد', t: 'date' },
+      { k: 'payMethod', l: 'طريقة الدفع', t: 'select', o: [['', '—'], ...Object.entries(PAY_M)] },
+      { k: 'links', l: 'روابط المرفقات (اختياري)', t: 'textarea', full: 1, rows: 2, hint: 'رابط في كل سطر: الفاتورة أو عرض السعر في OneDrive أو SharePoint. الروابط تبقى خاصة بحساب الشركة.' },
       { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
     onChange: (x, k) => {
       if (k === 'procId' && x.procId) { const p = D.pr_requests.find(q => q.id === x.procId); if (p) return { amount: x.amount || prCost(p), title: x.title || p.title, vendor: x.vendor || p.vendor || '', eventId: x.eventId || p.eventId || '' }; }
@@ -1450,7 +1464,7 @@ PAGES['ic-dashboard'] = {
     const appr = ic.budgets.filter(b => b.status === 'approved' || b.status === 'closed'), unk = ic.budgets.filter(b => b.status === 'unknown'), prop = ic.budgets.filter(b => b.status === 'proposed');
     const A = appr.reduce((a, b) => a + num(b.amount), 0), sp = appr.reduce((a, b) => a + ic.byB[b.id].spent, 0), cm = appr.reduce((a, b) => a + ic.byB[b.id].committed, 0);
     const nob = M().entries.filter(e => e.src === 'ic' && !e.budgetId && e.year === y);   // حركات «خارج الميزانية»: ما تُخصم من أي ميزانية
-    const unkSum = unk.reduce((a, b) => a + ic.byB[b.id].spent + ic.byB[b.id].committed, 0), nobSum = nob.reduce((a, e) => a + e.amount, 0), outside = unkSum + nobSum;
+    const unkSum = unk.reduce((a, b) => a + ic.byB[b.id].spent + ic.byB[b.id].committed, 0), nobSum = nob.reduce((a, e) => a + e.amount, 0), histSum = ic.histAppr.reduce((a, e) => a + e.amount, 0), outside = unkSum + nobSum + histSum;
     const iss = D.ic_issues.filter(i => !i.year || Number(i.year) === y).sort((a, b) => (a.status === 'resolved') - (b.status === 'resolved'));
     const sevC = { high: 'bad', medium: 'warn', low: 'mut' }, sevL = { high: 'عالية', medium: 'متوسطة', low: 'منخفضة' };
     const evs = D.ic_events.filter(e => yOf(e.date) === y), done = evs.filter(e => e.status === 'done');
@@ -1467,7 +1481,7 @@ PAGES['ic-dashboard'] = {
       [...ls].sort((a, c) => rank[lineState(a.amount, usedL(a))] - rank[lineState(c.amount, usedL(c))] || (a.order ?? 99) - (c.order ?? 99)),
       { empty: 'لا توجد بنود لهذه الميزانية', click: l => 'ln:' + l.id, total: ['الإجمالي', fmt0(ls.reduce((a, l) => a + num(l.amount), 0)), fmt0(ic.byB[b.id].spent), fmt0(ic.byB[b.id].committed), fmt0(num(b.amount) - ic.byB[b.id].spent - ic.byB[b.id].committed), '', ''] });
     const budSec = b => { const u = ic.byB[b.id], ls = ic.lines.filter(l => l.budgetId === b.id), ub = u.spent + u.committed;
-      const un = ic.ent.filter(e => e.budgetId === b.id && !ic.byL[e.lineId]);
+      const un = ic.ent.filter(e => e.budgetId === b.id && !ic.byL[e.lineId] && !e.hist);
       return `<section class="card mt"><div class="card-h"><h3>${esc(b.label)} ${stChip(B_ST, b.status, ['approved'], ['closed'])}<small>${esc(dateAr(b.start))} – ${esc(dateAr(b.end))}${b.approvedOn ? ' · اعتماد ' + esc(dateAr(b.approvedOn)) : ''} · اضغطي البند لعرض حركاته</small></h3>
         <div style="min-width:220px">${pbar(ub, num(b.amount))}<div class="hint num">${fmt0(ub)} من ${fmt0(b.amount)} ريال</div></div></div>
         ${lineTable(b, ls)}
@@ -1482,7 +1496,7 @@ PAGES['ic-dashboard'] = {
     return head(`لوحة قيادة التواصل الداخلي ${y}`, 'الميزانية المعتمدة والمستخدم منها والمتاح، وحالة كل بند. المبالغ مقرّبة لأقرب ريال.', `<button class="btn" data-act="xl">${ico('download')}تصدير Excel كامل</button>` + addBtn('ic', 'newReq', 'حركة صرف')) +
       `<div class="grid g4f">${stat({ icon: 'wallet', val: fmt0(A), unit: 'ريال', lbl: 'المعتمد', delta: appr.length ? appr.map(b => esc(b.label)).join('، ') : 'لا توجد ميزانية معتمدة' })}
         ${stat({ icon: 'coin', val: fmt0(sp), unit: 'ريال', lbl: 'المصروف الفعلي', delta: A ? `${pct(sp, A).toFixed(0)}% من المعتمد` : '' })}
-        ${stat({ icon: 'clock', val: fmt0(cm), unit: 'ريال', lbl: 'الملتزم به', delta: outside ? `بدون ميزانية ${fmt0(outside)} ريال` : 'ينقص المتاح' })}
+        ${stat({ icon: 'clock', val: fmt0(cm), unit: 'ريال', lbl: 'الملتزم به', delta: outside ? (histSum ? `خارج المعتمد ${fmt0(outside)} ريال (منها تاريخية ${fmt0(histSum)})` : `بدون ميزانية ${fmt0(outside)} ريال`) : 'ينقص المتاح' })}
         ${stat({ icon: 'chart', val: fmt0(avail), unit: 'ريال', lbl: 'المتاح', tone: avail < 0 ? 'bad' : '', delta: avail < 0 ? 'تجاوز للميزانية' : A ? `${pct(avail, A).toFixed(0)}% من المعتمد` : '' })}</div>
       ${icPace(appr, used, A)}
       ${appr.map(budSec).join('') || (ic.budgets.length ? `<div class="card mt empty">لا توجد ميزانية معتمدة لسنة ${y}.</div>` : `<div class="card mt empty">لا توجد ميزانيات لسنة ${y}. <a href="#ic-setup">أضيفي ميزانية</a></div>`)}
@@ -1652,7 +1666,7 @@ function linkForm(src, id) {
   const lid = fbId(`lnk-${src}-${id}`), ex = D.ic_archive.find(a => a.id === lid);
   const v = { id: lid, kind: 'link', src, srcId: id, budgetId: e.budgetId || '', lineId: e.lineId || '', subItem: e.subItem || '', empId: e.empId || '', empName: e.empName || (empById(e.empId) || {}).name || '', dept: e.dept || '', eventId: e.eventId || '', note: (ex && ex.note) || '' };
   openForm({
-    title: 'ربط الصرف بالتواصل الداخلي', value: v, readonly: !can('ic'),
+    title: 'ربط الصرف بالتواصل الداخلي', value: v, readonly: !can('ic') || spClosed(src, id),
     note: `<span><b>${esc(e.title)}</b> · <span class="num">${fmt(e.amount)}</span> ريال${e.date ? ' · <span class="num">' + esc(e.date) + '</span>' : ''}<br>من ${LNK_SRC[src]}: المبلغ والفاتورة يتعدلون من هناك. هنا تحددين الموظف والبند والتفصيل، والمبلغ يُحتسب مرة واحدة.${ex ? ' زر «حذف» يلغي الربط فقط.' : ''}</span>`,
     fields: [
       { k: 'budgetId', l: 'الميزانية', t: 'select', o: () => [['', '— حسب تاريخ الحركة —'], ...yBudgetOpts(0, false)] },
@@ -2558,4 +2572,8 @@ window.HR = {
 /* أدوات اللوحة للصفحات الإضافية (benefits.js) */
 window.HRX = { S, D, PAGES, $, $$, esc, num, fmt, pct, today, nowISO, newId, dateAr, yOf, head, stat, table, hbars, ico, chip: stChip, openModal, closeModal, confirmBox, toast,
   onAct, bindFilters, F, setF, search, sel, match, schedule, icSimilar, simLabel, render: () => render(), lsGet, lsSet, who: u => who(u), can: s => can(s) };
+/* أدوات التواصل الداخلي للوحدة الإضافية ic-pro.js (نفس الحسابات، بدون تكرار) */
+window.HRX.ic = { M, icYear, spendRows, icReqForm, linkForm, prView, poView, custView, spMeta, spMetaMap, spClosed, IC_ST, PR_ST, IC_COUNT, PR_COUNT, SP_TYPES, PAY_M, B_ST, EV_ST, MONTHS,
+  lineName, budName, evName, empById, isEmpLine, exportXlsx, writeMany, save, remove, audit, set, setTab, tabOf, stChip, daysBetween, invKey, fbId, saveFile, LOGO, addBtn, spType,
+  eventOpts, lineOpts, yBudgetOpts, openForm, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH() };
 })();

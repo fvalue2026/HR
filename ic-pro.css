@@ -1,0 +1,63 @@
+/* =====================================================================
+   التواصل الداخلي (احترافي): المصروفات والإقفال ولوحات المؤشرات
+   ألوان الهوية فقط: البنفسجي #442182 ودرجاته، وألوان الحالات الرسمية (عبر متغيرات النظام)
+   ===================================================================== */
+.sp-kpis{margin-bottom:10px}
+.sp-strip{display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 16px;margin-bottom:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:13px;color:var(--muted)}
+.sp-strip span{display:inline-flex;align-items:center;gap:6px}.sp-strip b{color:var(--ink)}
+.sp-strip .i{width:16px;height:16px;color:var(--brand)}
+/* التبويبات */
+.sp-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px;margin-bottom:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);scrollbar-width:thin}
+.sp-tabs button{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:8px 14px;border-radius:10px;font:inherit;font-weight:700;font-size:13.5px;color:var(--muted);cursor:pointer;min-height:38px;transition:background .15s,color .15s}
+.sp-tabs button span{min-width:24px;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--muted);font-size:12px;text-align:center}
+.sp-tabs button:hover{color:var(--ink)}
+.sp-tabs button.on{background:var(--brand);color:#fff}.sp-tabs button.on span{background:rgba(255,255,255,.22);color:#fff}
+.sp-tabs button.warn:not(.on) span{background:var(--warn-bg);color:var(--warn)}
+.sp-tabs button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* الجدول */
+.sp-grid table{min-width:980px}
+.sp-grid th{white-space:nowrap}
+.sp-sort{border:0;background:none;font:inherit;font-weight:700;color:inherit;cursor:pointer;padding:0}
+.sp-sort.on{color:var(--brand)}
+.sp-ck{width:34px;text-align:center}.sp-ck input{width:17px;height:17px;accent-color:var(--brand);cursor:pointer}
+.sp-grid tr.sel td{background:color-mix(in srgb,var(--brand) 8%,transparent)}
+.sp-grid tr.is-closed td{color:var(--muted)}
+.sp-acts{display:inline-flex;gap:4px;flex-wrap:nowrap}.sp-acts .btn{padding:4px 8px;min-height:30px}
+.sp-acts .i,.sp-grid .chip .i{width:15px;height:15px;vertical-align:-3px}
+/* شريط التحديد */
+.sp-bulk{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;margin:0 0 12px;border-radius:14px;background:var(--brand);color:#fff;box-shadow:0 8px 24px rgba(68,33,130,.25);animation:spIn .2s ease}
+.sp-bulk b{margin-inline-end:auto}.sp-bulk .btn{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)}
+.sp-bulk .btn:hover{background:rgba(255,255,255,.24)}
+@keyframes spIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+/* تحتاج معالجة */
+.sp-fix{padding:14px;margin-bottom:12px}
+.sp-fix-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.sp-fix-i{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font:inherit;text-align:start;color:var(--ink);transition:border-color .15s,transform .15s}
+.sp-fix-i b{font-size:22px;font-weight:800;color:var(--warn)}.sp-fix-i span{font-size:12.5px;font-weight:700}.sp-fix-i small{color:var(--muted);font-size:11.5px}
+.sp-fix-i:hover{border-color:var(--brand);transform:translateY(-1px)}
+.sp-fix-i.on{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.sp-fix-i.zero b{color:var(--muted)}
+.sp-why{margin-top:10px;font-size:13.5px}.sp-why summary{cursor:pointer;color:var(--brand);font-weight:700}.sp-why ul{margin:8px 0 0;padding-inline-start:20px;line-height:1.9}
+@media (max-width:1100px){.sp-fix-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:600px){.sp-fix-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* المعاينات */
+.sp-prev{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.sp-prev-k{flex:1;min-width:140px;display:flex;flex-direction:column;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.sp-prev-k span{font-size:12.5px;color:var(--muted)}.sp-prev-k b{font-size:22px;font-weight:800;color:var(--brand)}.sp-prev-k small{color:var(--muted)}
+.sp-prev-k.warn b{color:var(--warn)}.sp-prev-k.mut b{color:var(--muted)}
+.sp-h4{margin:10px 0 6px;font-size:14px}
+.sp-dup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.sp-dup .hint{grid-column:1/2}
+.sp-cols{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.sp-cols li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:10px}
+.sp-cols label{display:flex;gap:8px;align-items:center;cursor:pointer}.sp-cols input{accent-color:var(--brand)}
+.sp-cols .btn{padding:3px 7px;min-height:28px}.sp-cols .i{width:14px;height:14px}
+.sp-links{margin:0;padding-inline-start:18px;line-height:2}
+@media (prefers-reduced-motion:reduce){.sp-bulk,.sp-fix-i{animation:none;transition:none}}
+
+/* جدول المعاينة المختصر داخل النوافذ */
+.sp-mini table{width:100%;border-collapse:collapse}
+.sp-mini th,.sp-mini td{border:0;border-bottom:1px solid var(--line);padding:8px 10px;background:none}
+.sp-mini th{background:var(--soft);font-size:12.5px;color:var(--muted)}
+/* خلايا الجدول الرئيسي: التاريخ والمبالغ والحالات في سطر واحد */
+.sp-grid td.nw,.sp-grid td.n,.sp-grid td .chip{white-space:nowrap}
