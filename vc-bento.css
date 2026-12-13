@@ -89,4 +89,21 @@
   .grid:has(> :is(.kpi,.stat):nth-child(4):last-child):not(:has(> .kpi.hl)) > :first-child :is(.v,.val){font-size:30px!important}
   :root{--bn-r:16px}
 }
+
+/* ---------- الكلمة الجانبية المنقطة (اسم القسم على يسار الصفحة) ---------- */
+.vc-word{display:none}
+@media (min-width:1200px){
+  .vc-word{display:block;position:fixed;left:6px;top:50%;z-index:0;pointer-events:none;user-select:none;
+    writing-mode:vertical-rl;transform:translateY(-50%) rotate(180deg);white-space:nowrap;line-height:1.35;padding:.1em .02em;
+    font-family:Almarai,sans-serif;font-weight:800;font-size:min(120px,9vw,calc(84vh / (var(--len,8) * .62)));
+    background:radial-gradient(circle,light-dark(rgba(68,33,130,.30),rgba(190,165,245,.30)) 1.15px,transparent 1.45px) 0 0/4px 4px;
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+  body.has-word .main{padding-left:clamp(156px,13vw,190px)!important}
 }
+/* ---------- العلامة المائية: علامة V باهتة في خلفية الصفحة (خلف المحتوى، فاللوحة الترحيبية والبطاقات ما تتأثر) ---------- */
+.vc-wm{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:url(logo-v.svg?v=1) center 55%/min(62vw,640px) auto no-repeat;opacity:.07}
+:root[data-theme=dark] .vc-wm{opacity:.09}
+@media (max-width:600px){.vc-wm{background-size:86vw auto}}
+}
+@media print{.vc-word,.vc-wm{display:none!important}}
