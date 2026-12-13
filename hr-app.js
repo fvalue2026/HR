@@ -162,8 +162,13 @@ function dbErr(e) {
   if (c === 'unavailable') return 'انقطع الاتصال. تحققي من الإنترنت وأعيدي المحاولة.';
   return 'تعذّر الحفظ. تحققي من الاتصال وأعيدي المحاولة.';
 }
+/* توحيد اسم إدارة الموارد البشرية (رأس المال البشري، الموارد البشريه، HR...) */
+const HR_DEPT = 'إدارة الموارد البشرية';
+const normDeptHR = d => { const s = String(d ?? '').trim(); return /رأس\s*المال\s*البشري|الموارد\s*البشري[ةه]|^hr$|human\s*(capital|resources)/i.test(s) ? HR_DEPT : s; };
+const fixDept = r => { if (r && typeof r.dept === 'string' && r.dept) r.dept = normDeptHR(r.dept); return r; };
 async function save(col, rec, label) {
   const meta = COLS[col];
+  rec = fixDept({ ...rec });
   if (!can(meta.sec)) { toast('صلاحيتك عرض فقط في هذا القسم.', 'bad'); throw new Error('denied'); }
   const prev = D[col].find(r => r.id === rec.id);
   const clean = JSON.parse(JSON.stringify(rec));
@@ -241,7 +246,17 @@ function M() {
         budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي' });
     }
   }
-  memo.entries = entries; memo.refBy = refBy; memo.prById = prById;
+  /* روابط التواصل الداخلي على حركات العهدة والمشتريات (ic_archive بنوع link): الموظف والبند والتفصيل والفعالية، والمبلغ من المصدر */
+  const lk = {}; for (const a of D.ic_archive) if (a.kind === 'link' && a.src && a.srcId) lk[a.src + ':' + a.srcId] = a;
+  for (const e of entries) {
+    if (e.src === 'ic') continue; const a = lk[e.src + ':' + e.id]; if (!a) continue;
+    const l = a.lineId ? D.ic_lines.find(x => x.id === a.lineId) : null;
+    if (l) { e.lineId = l.id; e.budgetId = l.budgetId; } else if (a.budgetId) { e.budgetId = a.budgetId; e.lineId = ''; }
+    if (e.budgetId && bYear[e.budgetId]) e.year = bYear[e.budgetId];
+    if (a.eventId) e.eventId = evOk(a.eventId);
+    e.subItem = a.subItem || ''; e.empId = a.empId || ''; e.dept = a.dept || ''; e.linked = true;
+  }
+  memo.entries = entries; memo.refBy = refBy; memo.prById = prById; memo.links = lk;
   return memo;
 }
 const prCost = p => num(p.actualAmount) || num(p.amount);
@@ -1438,8 +1453,8 @@ function spendRows(y) {
     const p = e.src === 'pr' ? E.prById[e.id] : null;
     rows.push({ key: e.src + ':' + e.id, src: e.src, date: e.date, title: e.title, who: p ? p.vendor || '' : (String(e.title).split(' · ')[1] || ''), type: 'po', budgetId: e.budgetId, lineId: e.lineId, eventId: e.eventId,
       amount: e.amount, counted: true, st: e.paid ? 'paid' : 'approved', chip: p ? stChip(PR_ST, p.status) : e.paid ? '<span class="chip good">مستلم</span>' : '<span class="chip warn">التزام</span>',
-      sub: '', emp: '', empKey: '', need: false, inv: p ? p.invoiceNo || '' : '', vendor: p ? p.vendor || '' : '',
-      link: `<span class="chip mut">${e.src === 'po' ? 'من مكتب المشتريات' : e.src === 'cust' ? 'من العهدة' : 'طلب شراء تواصل'}</span>` });
+      sub: e.subItem || '', emp: (empById(e.empId) || {}).name || '', empKey: e.empId || '', need: false, inv: p ? p.invoiceNo || '' : '', vendor: p ? p.vendor || '' : '',
+      link: `<span class="chip mut">${e.src === 'po' ? 'من مكتب المشتريات' : e.src === 'cust' ? 'من العهدة' : 'طلب شراء تواصل'}</span>${e.linked ? ` <span class="chip co" title="مربوط من التواصل الداخلي">${ico('link')} مربوط</span>` : ''}` });
   }
   /* طلبات شراء التواصل غير المحتسبة (مسودة أو بانتظار الاعتماد): تظهر للمتابعة وما تدخل في المجموع */
   for (const p of D.pr_requests) {
@@ -1540,7 +1555,35 @@ function custView(id) {
   openModal(t.desc || 'مصروف عهدة', `<div class="banner info">${ico('link')}<span>مصروف من العهدة، مربوط بالتواصل الداخلي ومحتسب في الميزانية مرة واحدة. التعديل يكون من صفحة العهدة.</span></div>
     <dl class="kv"><dt>التاريخ</dt><dd>${esc(dateAr(t.date))}</dd><dt>المبلغ</dt><dd class="num"><b>${fmt(num(t.amount))} ريال</b></dd><dt>العهدة</dt><dd>${esc(c.name || '—')}</dd>
       <dt>الفاتورة</dt><dd>${esc(t.invoice || '—')}</dd><dt>الربط</dt><dd>${t.icEventId ? `<span class="chip occ">${esc(evName(t.icEventId))}</span> ` : ''}${t.icLineId ? `<span class="chip co">${esc(lineName(t.icLineId))}</span>` : '<span class="hint">البند حسب تاريخ الحركة</span>'}</dd></dl>`,
-    `<span class="actions"><a class="btn" href="#cust">${ico('wallet')}صفحة العهدة</a></span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`);
+    `<span class="actions"><a class="btn" href="#cust">${ico('wallet')}صفحة العهدة</a>${lnkBtn()}</span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`, m => bindLnk(m, 'cust', id));
+}
+/* ربط حركة من العهدة أو المشتريات بالموظف والبند (يُحفظ في ic_archive بنوع link؛ المبلغ يبقى من المصدر ويُحتسب مرة واحدة) */
+const lnkBtn = () => can('ic') ? `<button class="btn pri" type="button" data-lnk>${ico('link')}ربط بالموظف والبند</button>` : '';
+const bindLnk = (m, src, id) => { const b = $('[data-lnk]', m); if (b) b.onclick = () => { closeModal(); linkForm(src, id); }; };
+const LNK_SRC = { cust: 'العهدة', po: 'مكتب المشتريات', pr: 'طلبات شراء التواصل' };
+function linkForm(src, id) {
+  const e = M().entries.find(x => x.src === src && x.id === id); if (!e) { toast('هذه الحركة غير محتسبة، ما يمكن ربطها.', 'bad'); return; }
+  const lid = fbId(`lnk-${src}-${id}`), ex = D.ic_archive.find(a => a.id === lid);
+  const v = { id: lid, kind: 'link', src, srcId: id, budgetId: e.budgetId || '', lineId: e.lineId || '', subItem: e.subItem || '', empId: e.empId || '', dept: e.dept || '', eventId: e.eventId || '', note: (ex && ex.note) || '' };
+  openForm({
+    title: 'ربط الصرف بالتواصل الداخلي', value: v, readonly: !can('ic'),
+    note: `<span><b>${esc(e.title)}</b> · <span class="num">${fmt(e.amount)}</span> ريال${e.date ? ' · <span class="num">' + esc(e.date) + '</span>' : ''}<br>من ${LNK_SRC[src]}: المبلغ والفاتورة يتعدلون من هناك. هنا تحددين الموظف والبند والتفصيل، والمبلغ يُحتسب مرة واحدة.${ex ? ' زر «حذف» يلغي الربط فقط.' : ''}</span>`,
+    fields: [
+      { k: 'budgetId', l: 'الميزانية', t: 'select', o: () => [['', '— حسب تاريخ الحركة —'], ...yBudgetOpts(0, false)] },
+      { k: 'lineId', l: 'البند', t: 'select', o: x => x.budgetId ? lineOpts(x.budgetId) : [['', '— اختاري الميزانية أولًا —']] },
+      { k: 'subItem', l: 'تفصيل الصرف', t: 'list', o: x => lineSubs(x.lineId), show: x => !!x.lineId || !!x.subItem },
+      { k: 'empId', l: 'الموظف', t: 'select', o: () => empOpts(), hint: x => { const m = empById(x.empId); return m ? [m.dept, m.empNo ? 'الرقم ' + m.empNo : ''].filter(Boolean).join(' · ') : 'اختياري: يظهر الصرف عند الموظف وفي استحقاقاته.'; } },
+      { k: 'dept', l: 'الإدارة', t: 'list', o: () => [...new Set(D.ic_employees.map(m => m.dept).filter(Boolean))].sort() },
+      { k: 'eventId', l: 'الفعالية', t: 'select', o: () => eventOpts(0) },
+      { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
+    onChange: (x, k) => { if (k === 'empId' && x.empId) { const m = empById(x.empId); if (m && m.dept) return { dept: m.dept }; } },
+    onSave: async x => {
+      const lineId = x.budgetId ? x.lineId || '' : '';
+      await save('ic_archive', { ...x, kind: 'link', src, srcId: id, budgetId: x.budgetId || '', lineId, subItem: lineId ? x.subItem || '' : '', empId: x.empId || '', at: nowISO() }, 'ربط: ' + e.title);
+      if (lineId && x.subItem) await addSubToLine(lineId, x.subItem);
+    },
+    onDelete: ex ? x => remove('ic_archive', x, 'إلغاء ربط: ' + e.title).then(closeModal) : null
+  });
 }
 /* عرض للقراءة فقط: طلب شراء تواصل قديم */
 function prView(id) {
@@ -1552,7 +1595,7 @@ function prView(id) {
       <dt>الأرقام</dt><dd>${esc([p.number && 'PR ' + p.number, p.poNumber && 'PO ' + p.poNumber, p.invoiceNo && 'فاتورة ' + p.invoiceNo].filter(Boolean).join(' · ') || '—')}</dd>
       <dt>الربط</dt><dd>${p.eventId ? `<span class="chip occ">${esc(evName(p.eventId))}</span> ` : ''}${p.icBudgetId ? `<span class="chip co">${esc(budName(p.icBudgetId))}${p.icLineId ? ' · ' + esc(lineName(p.icLineId)) : ''}</span>` : ''}${!p.eventId && !p.icBudgetId ? '—' : ''}</dd>
       ${p.description ? `<dt>التفاصيل</dt><dd>${esc(p.description)}</dd>` : ''}${(p.quotes || []).length ? `<dt>عروض الأسعار</dt><dd>${p.quotes.map(q => `${esc(q.vendor)}: <span class="num">${fmt(q.price)}</span>`).join(' · ')}</dd>` : ''}</dl>`,
-    `<span class="actions"><a class="btn" href="index.html#requests">${ico('cart')}مكتب المشتريات</a></span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`);
+    `<span class="actions"><a class="btn" href="index.html#requests">${ico('cart')}مكتب المشتريات</a>${PR_COUNT.has(p.status) && !refIC ? lnkBtn() : ''}</span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`, m => bindLnk(m, 'pr', id));
 }
 /* عرض للقراءة فقط: أمر شراء رسمي من مكتب المشتريات، مع رابط لمصدره */
 function poView(id) {
@@ -1561,7 +1604,7 @@ function poView(id) {
     <dl class="kv"><dt>المورد</dt><dd>${esc(o.vendorName || '—')}</dd><dt>التاريخ</dt><dd>${esc(dateAr(e.date))}</dd><dt>المبلغ</dt><dd class="num"><b>${fmt(e.amount)} ريال</b></dd>
       <dt>الحالة</dt><dd>${esc((X.PO_ST || {})[o.status] || o.status || '—')}</dd><dt>الفعالية</dt><dd>${e.eventId ? `<span class="chip occ">${esc(evName(e.eventId))}</span>` : '—'}</dd>
       <dt>الميزانية</dt><dd>${e.budgetId ? esc(budName(e.budgetId)) + (e.lineId ? ' · ' + esc(lineName(e.lineId)) : '') : 'خارج الميزانية'}</dd></dl>`,
-    `<span class="actions"><a class="btn pri" href="index.html?po=${encodeURIComponent(o.id)}#orders">${ico('cart')}فتح أمر الشراء في مكتب المشتريات</a></span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`);
+    `<span class="actions"><a class="btn pri" href="index.html?po=${encodeURIComponent(o.id)}#orders">${ico('cart')}فتح أمر الشراء في مكتب المشتريات</a>${lnkBtn()}</span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`, m => bindLnk(m, 'po', id));
 }
 
 /* الفعاليات والتقويم: تبويبان «القائمة» و«التقويم» */
@@ -1637,7 +1680,9 @@ const ENT_LINE = { birthday: /ميلاد/, y1: /استقرار|سنة/, y5: /5 �
 function entReqs(a, y) {
   const n = String(a.emp.name || '').trim(), re = ENT_LINE[a.kind];
   if (!re) return [];
-  return D.ic_requests.filter(r => IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y && (r.empId ? r.empId === a.emp.id : String(r.beneficiary || '').trim() === n) && re.test(lineName(r.lineId) + ' ' + r.title));
+  return [...D.ic_requests.filter(r => IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y && (r.empId ? r.empId === a.emp.id : String(r.beneficiary || '').trim() === n) && re.test(lineName(r.lineId) + ' ' + r.title)),
+    /* حركات العهدة والمشتريات المربوطة بالموظف من التواصل الداخلي */
+    ...M().entries.filter(e => e.src !== 'ic' && e.empId === a.emp.id && (e.date ? yOf(e.date) : e.year) === y && re.test(lineName(e.lineId) + ' ' + e.title))];
 }
 const entPaid = (a, y) => entReqs(a, y).length > 0;
 /* المبلغ الفعلي = مجموع الصرف المسجّل (المبالغ الثابتة في الإعدادات تقدير للتخطيط فقط) */
@@ -1649,7 +1694,8 @@ const entAmtHtml = (a, y) => entPaid(a, y) ? fmt(entActual(a, y)) : '<span class
 function empEntNote(e) {
   const y = S.year, list = annivs(y).filter(a => ENT_K[a.kind] && a.emp.id === e.id);
   /* كل ما صُرف للموظف هذه السنة (الحركات المرتبطة به بالاختيار) */
-  const sp = D.ic_requests.filter(r => r.empId === e.id && IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const sp = [...D.ic_requests.filter(r => r.empId === e.id && IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y),
+    ...M().entries.filter(x => x.src !== 'ic' && x.empId === e.id && (x.date ? yOf(x.date) : x.year) === y)].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const spHtml = sp.length ? `<div style="margin-top:8px"><b>المصروف للموظف ${y}</b> · <span class="num">${fmt(sp.reduce((a, r) => a + num(r.amount), 0))}</span> ريال<ul style="margin:6px 0 0;padding-inline-start:18px">${sp.map(r => `<li>${esc(lineName(r.lineId) || r.title)}${r.subItem ? ' · ' + esc(r.subItem) : ''} · <span class="num">${esc(r.date || '—')}</span> · <span class="num">${fmt(r.amount)}</span> ريال</li>`).join('')}</ul></div>` : '';
   if (!list.length) return `استحقاقات ${y}: لا توجد استحقاقات لهذا الموظف هذه السنة.${spHtml}`;
   return `<b>استحقاقات ${y}</b><ul style="margin:6px 0 0;padding-inline-start:18px">${list.map(a => `<li>${esc(ENT_K[a.kind])} · <span class="num">${esc(a.date)}</span> · ${entPaid(a, y) ? `<span class="num">${fmt(entActual(a, y))}</span> ريال` : '—'} · ${entStChip(a, y)}</li>`).join('')}</ul>${spHtml}`;
@@ -2065,7 +2111,7 @@ async function runImport(parsed, mode, label) {
   const ops = [];
   for (const [c, rows] of cols) {
     const ids = new Set(rows.map(r => fbId(r.id)));
-    for (const r of rows) { const clean = JSON.parse(JSON.stringify(r)); delete clean.media; ops.push({ col: c, data: { ...clean, id: fbId(r.id), importedAt: nowISO() } }); }
+    for (const r of rows) { const clean = fixDept(JSON.parse(JSON.stringify(r))); delete clean.media; ops.push({ col: c, data: { ...clean, id: fbId(r.id), importedAt: nowISO() } }); }
     if (mode === 'replace') for (const ex of D[c]) if (!ids.has(ex.id)) ops.push({ col: c, id: ex.id, del: 1 });
   }
   const n = ops.length;
@@ -2131,7 +2177,7 @@ async function importSpendXlsx(file, replace) {
     const evN = normAr(g(r, 'الفعالية')), ev = evN ? D.ic_events.find(x => normAr(x.name) === evN && (!date || yOf(x.date) === yOf(date))) : null;
     const stRaw = String(g(r, 'الحالة')).trim(), status = ST_AR[normAr(stRaw)] || ST_AR[stRaw] || (IC_ST[stRaw] ? stRaw : amount ? 'paid' : 'draft');
     rows.push({ id: newId('r'), type: 'request', budgetId: b ? b.id : '', lineId, subItem: lineId ? String(g(r, 'تفصيل الصرف')).trim() : '', date, title, beneficiary: e ? e.name : empNm,
-      empId: e ? e.id : '', dept: String(g(r, 'الإدارة')).trim() || (e && e.dept) || '', amount, vendor: '', status, eventId: ev ? ev.id : '', procId: '', number: '', invoiceNo: String(g(r, 'رقم الفاتورة')).trim(), paidDate: '', note: String(g(r, 'ملاحظات')).trim(), src: 'Excel', row: i + 2 });
+      empId: e ? e.id : '', dept: normDeptHR(String(g(r, 'الإدارة')).trim() || (e && e.dept) || ''), amount, vendor: '', status, eventId: ev ? ev.id : '', procId: '', number: '', invoiceNo: String(g(r, 'رقم الفاتورة')).trim(), paidDate: '', note: String(g(r, 'ملاحظات')).trim(), src: 'Excel', row: i + 2 });
   });
   if (!rows.length) { toast('ما لقيت حركات في الملف', 'bad'); return; }
   /* خيارات التفصيل الجديدة تنضاف لبنودها */
@@ -2410,7 +2456,7 @@ window.HR = {
     const timer = setTimeout(() => { if (!S.ready) { S.slow = true; S.ready = true; render(); } }, 10000);
     const mark = k => { S.loaded.add(k); if (!S.ready && done()) { clearTimeout(timer); S.ready = true; S.ver++; render(); return; } schedule(); };
     const fail = k => e => { console.warn('hr', k, e && e.code); S.slow = true; mark(k); };
-    for (const c of Object.keys(COLS)) S.unsub.push(db.collection(c).onSnapshot(s => { D[c] = s.docs.map(d => ({ ...d.data(), id: d.id })); mark(c); }, fail(c)));
+    for (const c of Object.keys(COLS)) S.unsub.push(db.collection(c).onSnapshot(s => { D[c] = s.docs.map(d => fixDept({ ...d.data(), id: d.id })); mark(c); }, fail(c)));
     if (!ACC.canSeePage || ACC.canSeePage(S.uid, 'sys-audit')) S.unsub.push(db.collection('audit').orderBy('at', 'desc').limit(500).onSnapshot(s => { D.audit = s.docs.map(d => ({ ...d.data(), id: d.id })); schedule(); }, () => {}));
     S.unsub.push(db.doc('hrConfig/settings').onSnapshot(s => { S.settings = s.exists ? { ...DEF_SETTINGS, ...s.data() } : { ...DEF_SETTINGS }; mark('cfg:s'); }, fail('cfg:s')));
     if (window.BEN) try { window.BEN.start(db); } catch (e) { console.warn('ben', e); }   // مزايا الموظفين: اشتراكاتها مستقلة عشان ما تأخر تحميل اللوحة
