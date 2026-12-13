@@ -574,8 +574,7 @@ const NAV = [
     { href: 'index.html#requests', l: 'مكتب المشتريات', i: 'cart' }] },
   { g: 'ben', l: 'مزايا الموظفين', items: [   // صفحاتها في benefits.js
     { k: 'ben-training', l: 'التدريب', i: 'target', d: 'البرامج ونتائج التقييم' },
-    { k: 'ben-onboarding', l: 'Onboarding', i: 'users', d: 'تجربة الموظفين الجدد ورضاهم' },
-    { k: 'ben-requests', l: 'طلبات الموظفين', i: 'doc', d: 'الاستئذان وتصحيح البصمة' }] },
+    { k: 'ben-onboarding', l: 'Onboarding', i: 'users', d: 'تجربة الموظفين الجدد ورضاهم' }] },
   { g: 'fin', l: 'المالية', items: [
     { k: 'cust', l: 'العهدة', i: 'wallet', d: 'الرصيد والحركات' }] },
   { g: 'rep', l: 'التقارير', items: [   // صفحاتها في deptcost.js
@@ -659,7 +658,7 @@ function renderTop() {
     const oc = $('#orbitNewCount'); if (oc) oc.textContent = fresh.length;
   }
   const n = allNav.find(x => x.k === S.route);
-  $('#topT').textContent = S.route === 'new-today' ? 'جديدة اليوم' : n ? n.l : (DPAGE[S.route] || ['اللوحة الرئيسية'])[0];
+  $('#topT').textContent = S.route === 'new-today' ? 'جديدة اليوم' : S.route === 'management-report' ? 'تصدير تقرير الإدارة' : n ? n.l : (DPAGE[S.route] || ['اللوحة الرئيسية'])[0];
   const yb = $('#years'); yb.hidden = NOYEAR.has(S.route);
   yb.innerHTML = years().map(y => `<button role="tab" aria-selected="${y === S.year}" class="${y === S.year ? 'on' : ''}" data-y="${y}">${y}</button>`).join('');
   $$('#years button').forEach(b => b.onclick = () => { S.year = Number(b.dataset.y); lsSet('vc-hr-year', S.year); S.calMonth = null; render(); });
@@ -861,8 +860,6 @@ function platformNewToday() {
     .forEach(e => add('الفعاليات', e.name || 'فعالية', e.date || '', '', 'ev', e.id));
   (D.ic_employees || []).filter(e => arrivedToday(e))
     .forEach(e => add('الموظفون', e.name || 'موظف جديد', e.dept || '', '#ic-employees'));
-  (D.hr_requests || []).filter(r => arrivedToday(r) && ['manager', 'hr', 'ceo'].includes(r.stage))
-    .forEach(r => add('طلبات الموظفين', (r.emp && r.emp.name) || 'طلب موظف', r.reqType || 'استئذان أو تصحيح بصمة', '#ben-requests'));
   (D.tr_responses || []).filter(r => r.src === 'online' && arrivedToday(r, 'at'))
     .forEach(r => add('التدريب', r.name || 'تقييم تدريب', 'وصل من رابط التقييم', '#ben-training'));
   (D.onb_responses || []).filter(r => r.src === 'online' && arrivedToday(r, 'at'))
@@ -2454,11 +2451,57 @@ PAGES['sys-audit'] = {
   },
   mount(root) { bindFilters(root, 'sys-audit'); }
 };
+/* نسخة كاملة للمنصة: كل مجموعات Firebase (المشتريات والعهدة والتواصل والتقييمات والإعدادات…).
+   للمالكة فقط، وتنقرا وقت الضغط. المجموعة اللي ما تسمح القواعد بقراءتها تنذكر في الملف وتنتخطى. */
+const FULL_COLS = {
+  pr: 'طلبات الشراء', po: 'أوامر الشراء', docs: 'مستندات المشتريات', agreements: 'الاتفاقيات', vendors: 'الموردون',
+  proc_eval: 'تقييمات المشتريات', proc_eval_link: 'روابط التقييم', custody: 'العهد', custodyTx: 'حركات العهدة',
+  ic_budgets: 'ميزانيات التواصل', ic_lines: 'بنود الميزانية', ic_events: 'الفعاليات', ic_requests: 'مصروفات التواصل',
+  ic_employees: 'الموظفون', ic_templates: 'قوالب الرسائل', ic_issues: 'ملاحظات التواصل', ic_archive: 'أرشيف التواصل', pr_requests: 'طلبات شراء التواصل',
+  hr_gov_expiry: 'الالتزامات الحكومية', tr_programs: 'برامج التدريب', tr_public: 'روابط التدريب', tr_responses: 'تقييمات التدريب',
+  onb_hires: 'المنضمون الجدد', onb_public: 'روابط Onboarding', onb_responses: 'استبيانات Onboarding', hr_requests: 'طلبات الموظفين (قديمة)',
+  config: 'الإعدادات', hrConfig: 'إعدادات التواصل', audit: 'سجل التغييرات'
+};
+async function fullDump(withFiles) {
+  const out = {}, skipped = [];
+  for (const c of Object.keys(FULL_COLS)) {
+    try { const q = await S.db.collection(c).get(); out[c] = q.docs.map(d => ({ ...d.data(), id: d.id })); }
+    catch (e) { skipped.push(c); }
+  }
+  // عدّادات الترقيم: تنقرا بالاسم (pr-2026، po-2026…)
+  const y = Number(today().slice(0, 4)); out.counters = [];
+  for (const t of ['pr', 'po']) for (const yy of [y - 1, y, y + 1]) {
+    try { const d = await S.db.doc(`counters/${t}-${yy}`).get(); if (d.exists) out.counters.push({ ...d.data(), id: d.id }); } catch (e) {}
+  }
+  // ملفات المستندات (أجزاء الملف داخل كل مستند): في JSON بس
+  if (withFiles) for (const d of (out.docs || [])) {
+    try { const q = await S.db.collection('docs').doc(d.id).collection('parts').get(); if (!q.empty) d.__parts = q.docs.map(x => ({ ...x.data(), id: x.id })); } catch (e) {}
+  }
+  return { out, skipped };
+}
+const plainVal = v => v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v;
+const cellVal = v => { v = plainVal(v); if (v && typeof v === 'object') v = JSON.stringify(v, (k, x) => plainVal(x)); return typeof v === 'string' && v.length > 32000 ? v.slice(0, 200) + '… (مقطوع: موجود كامل في نسخة JSON)' : v; };
+let fullBusy = false;
+async function fullBackup(kind) {
+  if (fullBusy) return; fullBusy = true; toast('جاري تجهيز النسخة الكاملة…');
+  try {
+    const { out, skipped } = await fullDump(kind === 'json');
+    const n = Object.values(out).reduce((a, r) => a + r.length, 0);
+    if (kind === 'json') saveFile(`نسخة-مدار-قيمة-كاملة-${today()}.json`, JSON.stringify({ format: 'vc-full-backup', version: 1, exportedAt: nowISO(), by: S.uid, skipped, collections: out }, (k, x) => plainVal(x), 1));
+    else await exportXlsx(`نسخة-مدار-قيمة-كاملة-${today()}.xlsx`, [['ملخص', [...Object.keys(out).map(c => ({ 'المجموعة': FULL_COLS[c] || 'عدادات الترقيم', 'الاسم في Firebase': c, 'عدد السجلات': out[c].length })), ...skipped.map(c => ({ 'المجموعة': FULL_COLS[c], 'الاسم في Firebase': c, 'عدد السجلات': 'ما انقرت (صلاحيات)' }))]],
+      ...Object.keys(out).filter(c => out[c].length).map(c => [c, out[c].map(r => Object.fromEntries(Object.entries(r).filter(([k]) => k !== '__parts').map(([k, v]) => [k, cellVal(v)])))])]);
+    toast(`انحفظت النسخة: ${fmt(n)} سجل${skipped.length ? ` · ما انقرت: ${skipped.length} مجموعة` : ''}`);
+  } catch (e) { console.warn(e); toast('تعذّر تجهيز النسخة الكاملة. جرّبي مرة ثانية.', 'bad'); }
+  fullBusy = false;
+}
+
 PAGES['sys-backup'] = {
   html() {
     const n = Object.keys(COLS).reduce((a, c) => a + D[c].length, 0);
-    return head('النسخ الاحتياطي', 'بيانات التواصل الداخلي محفوظة في Firebase. النسخة الاحتياطية لأمان إضافي أو للنقل.') +
-      `<div class="grid g2"><section class="card pad"><h3 style="margin-top:0">تنزيل نسخة كاملة</h3><p class="hint">${n} سجل في ${Object.keys(COLS).length} مجموعة، مع الإعدادات. ملف JSON يمكن استعادته هنا.</p>
+    return head('النسخ الاحتياطي', 'Firebase المجاني ما يسوي نسخ احتياطية تلقائية. نزّلي نسخة كاملة مرة بالشهر واحفظيها في مكان آمن.') +
+      (can('sys') ? `<section class="card pad" id="full-backup"><h3 style="margin-top:0">نسخة كاملة للمنصة</h3><p class="hint keep">كل البيانات: المشتريات ومستنداتها والاتفاقيات والتقييمات، والعهدة وحركاتها، والتواصل الداخلي، والالتزامات الحكومية، والإعدادات. ملف JSON فيه كل شي حتى ملفات المستندات، وExcel للقراءة.</p>
+        <div class="actions"><button class="btn pri keep" data-act="fullJson">${ico('download')}نسخة كاملة JSON</button><button class="btn keep" data-act="fullXl">${ico('download')}نسخة كاملة Excel</button></div></section><div class="gap"></div>` : '') +
+      `<div class="grid g2"><section class="card pad"><h3 style="margin-top:0">نسخة التواصل الداخلي</h3><p class="hint">${n} سجل في ${Object.keys(COLS).length} مجموعة، مع الإعدادات. ملف JSON يمكن استعادته هنا.</p>
         <div class="actions"><button class="btn pri" data-act="json">${ico('download')}تنزيل JSON</button><button class="btn" data-act="xl">${ico('download')}Excel لكل البيانات</button></div></section>
       <section class="card pad"><h3 style="margin-top:0">نقل من النظام السابق أو استعادة نسخة</h3><p class="hint">اختاري ملف النسخة المنزّل من «النسخ الاحتياطي» في نظام الموارد البشرية السابق. تُدمج البيانات مع الموجود. لصاحبة النظام فقط.</p>
         <button class="btn pri" data-act="restore" ${can('sys') ? '' : 'disabled'}>${ico('upload')}اختيار ملف النسخة</button></section></div>`;
@@ -2467,7 +2510,9 @@ PAGES['sys-backup'] = {
     onAct(root, {
       json: () => saveFile(`نسخة-مدار-قيمة-التواصل-${today()}.json`, JSON.stringify({ format: 'vc-hr-backup', version: 1, exportedAt: nowISO(), collections: Object.fromEntries(Object.keys(COLS).map(c => [c, D[c]])), config: { settings: S.settings } }, null, 1)),
       xl: () => exportXlsx(`بيانات-التواصل-الداخلي-${today()}.xlsx`, Object.keys(COLS).map(c => [COLS[c].label, D[c].map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'object' && v ? JSON.stringify(v) : v])))])),
-      restore: () => importFile('merge')
+      restore: () => importFile('merge'),
+      fullJson: () => fullBackup('json'),
+      fullXl: () => fullBackup('xl')
     });
   }
 };

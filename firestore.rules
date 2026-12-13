@@ -260,19 +260,11 @@ service cloud.firestore {
 
     // ===== مزايا الموظفين: طلبات الاستئذان وتصحيح البصمة =====
     // الموظف يقدّم، ويفتح طلبه برابطه (المعرّف طويل وعشوائي، وما فيه سرد). المدير يوقّع وهو بانتظاره، والرئيس التنفيذي يوقّع وهو بانتظاره. والباقي للفريق
+    // طلبات الموظفين (الاستئذان وتصحيح البصمة): النموذج انحذف في ديسمبر 2026.
+    // الطلبات القديمة محفوظة: الفريق يقراها للنسخة الاحتياطية، والمالكة تقدر تحذفها. ما فيه إضافة ولا توقيع.
     match /hr_requests/{id} {
-      allow list: if isTeam();
-      allow get: if signedIn();
-      allow create: if canBen() || (signedIn()
-        && id.size() >= 20
-        && request.resource.data.stage == 'manager'
-        && !('mgrSign' in request.resource.data) && !('hrSign' in request.resource.data) && !('ceoSign' in request.resource.data)
-        && request.resource.data.empSig is string && request.resource.data.empSig.size() < 300000);
-      allow update: if canBen()
-        || (signedIn() && resource.data.stage == 'manager' && request.resource.data.stage in ['hr', 'rejected']
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mgrSign', 'stage', 'log', 'updatedAt']))
-        || (signedIn() && resource.data.stage == 'ceo' && request.resource.data.stage in ['done', 'rejected']
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ceoSign', 'stage', 'log', 'updatedAt']));
+      allow read: if isTeam();
+      allow create, update: if false;
       allow delete: if isOwner();
     }
   }
