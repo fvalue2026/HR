@@ -32,13 +32,16 @@ const PER = [['', 'السنة كاملة'], ['H1', 'النصف الأول'], ['H
 const pad2 = n => String(n).padStart(2, '0');
 const lastDay = (y, m) => new Date(y, m, 0).getDate();
 function perRange(y, p) {
+  /* فترة مخصصة للتقارير: R<من>~<إلى> داخل نفس السنة (ما تظهر في فلتر الصفحات) */
+  const c = /^R(\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d)$/.exec(p || '');
+  if (c) { const lo = `${y}-01-01`, hi = `${y}-12-31`, a0 = c[1] < lo ? lo : c[1] > hi ? hi : c[1], b0 = c[2] > hi ? hi : c[2] < a0 ? a0 : c[2]; return [a0, b0]; }
   let a = 1, b = 12;
   if (/^H[12]$/.test(p)) { a = p === 'H1' ? 1 : 7; b = a + 5; }
   else if (/^Q[1-4]$/.test(p)) { a = (Number(p[1]) - 1) * 3 + 1; b = a + 2; }
   else if (/^M\d\d$/.test(p)) { a = b = Number(p.slice(1)); }
   return [`${y}-${pad2(a)}-01`, `${y}-${pad2(b)}-${pad2(lastDay(y, b))}`];
 }
-const perLabel = (y, p) => p ? `${(PER.find(x => x[0] === p) || [, p])[1]} ${y}` : `سنة ${y}`;
+const perLabel = (y, p) => /^R/.test(p || '') ? (([a, b]) => `الفترة من ${a} إلى ${b}`)(perRange(y, p)) : p ? `${(PER.find(x => x[0] === p) || [, p])[1]} ${y}` : `سنة ${y}`;
 const getPer = () => { const p = S.icPer ?? lsGet('vc-ic-per', ''); return PER.some(x => x[0] === p) ? p : ''; };
 const setPer = p => { S.icPer = p; lsSet('vc-ic-per', p); };
 const perSel = (per, id = 'f_ic_per') => `<select class="inp" data-per="1" id="${id}" aria-label="الفترة">${PER.map(([a, b]) => `<option value="${a}" ${a === per ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
