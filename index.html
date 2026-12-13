@@ -955,10 +955,18 @@ function evalBoxPO(o){
 }
 const evalToken = () => { const a=new Uint8Array(24); (window.crypto||{}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_,i)=>a[i]=Math.floor(Math.random()*256)); return [...a].map(x=>x.toString(16).padStart(2,'0')).join(''); };
 const evalLinkUrl = token => location.origin+location.pathname+'?eval='+encodeURIComponent(token)+'#eval';
+function evalReadyMsg(){
+  const c = S.evalReadyErr || '';
+  if(c==='permission-denied') return 'تعذّر تجهيز رابط التقييم: صلاحيات Firebase تمنع الحفظ. انشري قواعد Firebase الكاملة في Firebase Console ثم حاولي مجددًا';
+  if(c==='no-pr' || c==='not-found') return 'تعذّر تجهيز رابط التقييم: لا يوجد طلب شراء مرتبط بهذا الأمر';
+  if(c==='unavailable' || c==='deadline-exceeded') return 'تعذّر تجهيز رابط التقييم: تحققي من الإنترنت وحاولي مجددًا';
+  return 'تعذّر تجهيز رابط التقييم' + (c ? ' ('+c+')' : '');
+}
 async function markEvalReady(o, receiptDate){
+  S.evalReadyErr = '';
   const p = linkedPR(o) || {};
   const prId = o.prId || p.id;
-  if(!prId) return null;
+  if(!prId){ S.evalReadyErr='no-pr'; return null; }
   const prev = p.evalReady || {};
   const token = prev.token || evalToken();
   const ready = {poId:o.id,prNo:prev.prNo||PROC.displayNo(p)||o.prNo||'',poNo:PROC.displayNo(o),vendor:o.vendorName||'',receiptDate:receiptDate||prev.receiptDate||(o.receipt&&o.receipt.date)||today(),token,at:prev.at||Date.now()};
@@ -967,7 +975,7 @@ async function markEvalReady(o, receiptDate){
     await S.db.doc('pr/'+prId).update({evalReady:ready});
     p.evalReady = ready;
     return {...ready,url:evalLinkUrl(token)};
-  }catch(e){ return null; }
+  }catch(e){ S.evalReadyErr=(e&&e.code)||'error'; return null; }
 }
 async function copyText(t){
   try{ await navigator.clipboard.writeText(t); return true; }catch(e){
@@ -985,7 +993,7 @@ function showEvalLink(url, copied){
 }
 async function copyEvalLink(o){
   const ready = await markEvalReady(o,(o.receipt&&o.receipt.date)||today());
-  if(!ready){ toast('تعذّر تجهيز رابط التقييم'); return null; }
+  if(!ready){ toast(evalReadyMsg()); return null; }
   const copied = await copyText(ready.url);
   showEvalLink(ready.url, copied);
   return ready;
@@ -1151,7 +1159,7 @@ function linkedPR(o){
 async function openSurveyEmail(o){
   closeSign();
   const ready = await markEvalReady(o,(o.receipt&&o.receipt.date)||today());
-  if(!ready){ toast('تعذّر تجهيز رابط التقييم الداخلي لهذا الطلب، وتأكدي من نشر قواعد Firebase'); return; }
+  if(!ready){ toast(evalReadyMsg()); return; }
   const p = linkedPR(o);
   const name = p ? (p.requester || '') : '';
   const itemNames = [...new Set((((o.items&&o.items.length)?o.items.map(i=>i&&i.desc):(p&&p.items?p.items.map(i=>i&&i.name):[]))).map(x=>String(x||'').replace(/\s+/g,' ').trim()).filter(Boolean))];
