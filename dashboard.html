@@ -27,7 +27,7 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=5"></script>
-<script src="hr-app.js?v=51"></script>
+<script src="hr-app.js?v=52"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -108,6 +108,7 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 .ic-link[hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=23">
+<link rel="stylesheet" href="vc-bento.css?v=1">
 <script defer src="vc-splash.js?v=2" data-mode="full"></script>
 </head>
 <body>
@@ -134,7 +135,12 @@ const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money = n => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+/* المبالغ: بدون كسور إذا الرقم صحيح (1,800 بدل 1,800.00)، وبهللتين إذا فيه كسر */
+const money = n => { const v=Math.round(Number(n||0)*100)/100; return v.toLocaleString('en-US',{minimumFractionDigits:Number.isInteger(v)?0:2,maximumFractionDigits:2}); };
+/* خط اتجاه صغير (SVG) لبطاقة البطل */
+const spark = vals => { const v=vals.map(x=>Number(x)||0); if(v.length<2||!v.some(Boolean)) return ''; const mx=Math.max(...v), mn=Math.min(0,...v), W=160, H=40, r=mx-mn||1;
+  const pts=v.map((x,i)=>[(W-(i/(v.length-1))*W).toFixed(1), (H-4-((x-mn)/r)*(H-8)).toFixed(1)]);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p=>p.join(',')).join(' ')}"/><circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3"/></svg>`; };
 const int = n => Math.round(Number(n||0)).toLocaleString('en-US');
 const N = v => `<span class="num">${v}</span>`;
 const deptN = d => { const s=String(d||'').trim(); return /رأس\s*المال\s*البشري|الموارد\s*البشري[ةه]|^hr$|human\s*(capital|resources)/i.test(s) ? 'الموارد البشرية' : s; };   // رأس المال البشري = الموارد البشرية
@@ -566,7 +572,7 @@ function vProc(){
     <div class="kpi"><span class="l">طلبات جديدة · ${y}</span><span class="v">${N(open.filter(p=>p.status==='new').length)}</span></div>
     <div class="kpi"><span class="l">معتمدة · ${y}</span><span class="v">${N(open.filter(p=>p.status==='approved').length)}</span></div>
     <div class="kpi"><span class="l">أوامر قيد الانتظار · ${y}</span><span class="v">${N(recent.filter(o=>o.status==='issued').length)}</span></div>
-    <div class="kpi hl"><span class="l">إجمالي المشتريات ${y}</span><span class="v">${N(int(pos.reduce((a,r)=>a+r.total,0)))}</span><span class="s">${N(pos.length)} طلب${nFile?` · ${N(nFile)} من ملف المتابعة و${N(pos.length-nFile)} من الموقع`:''} · شامل الضريبة</span></div>
+    <div class="kpi hl"><span class="l">إجمالي المشتريات ${y}</span><span class="v">${N(int(pos.reduce((a,r)=>a+r.total,0)))}</span>${spark(Array.from({length: y===new Date().getFullYear()?new Date().getMonth()+1:12},(_,i)=>pos.filter(o=>+ymd(o.date).slice(5,7)===i+1).reduce((a,r)=>a+(Number(r.total)||0),0)))}<span class="s">${N(pos.length)} طلب${nFile?` · ${N(nFile)} من ملف المتابعة و${N(pos.length-nFile)} من الموقع`:''} · شامل الضريبة</span></div>
   </div><div class="gap"></div>
   ${(()=>{ const ps=activePOs().filter(o=>inYear(o.date,y)), sum=f=>ps.reduce((a,o)=>a+f(o),0);
      const com=sum(o=>Number(o.total)||0), inv=sum(o=>(o.inv||[]).reduce((a,x)=>a+(Number(x.amount)||0),0)), paid=sum(o=>(o.inv||[]).filter(x=>x.paid).reduce((a,x)=>a+(Number(x.amount)||0),0));
@@ -897,7 +903,7 @@ function icOldBox(c,k,isOpen){
   const old = isOpen && canCustEdit() ? icOld(k) : []; if (!old.length) return '';
   const sum = old.reduce((a,t)=>a+Number(t.amount||0),0);
   return `<div class="card pad" id="c-icold" style="border-color:var(--vc-brand,#442182)"><div class="tools"><div><h2>حركات التواصل الداخلي في هذه العهدة</h2>
-    <p class="sub" style="margin:0">${N(old.length)} حركة بمبلغ ${N(money(sum))} ريال ما انربطت بعد. لما تربطينها تطلع عند فريق التواصل الداخلي وتنحسب في ميزانيتهم حسب تاريخها.</p></div>
+    <p class="sub keep" style="margin:0">${N(old.length)} حركة بمبلغ ${N(money(sum))} ريال ما انربطت بعد. لما تربطينها تطلع عند فريق التواصل الداخلي وتنحسب في ميزانيتهم حسب تاريخها.</p></div>
     <div class="tools right"><button class="btn pri" id="c-iclink">اربطيها بالتواصل الداخلي</button></div></div></div><div class="gap"></div>`;
 }
 async function linkOldIC(){
