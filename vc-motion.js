@@ -1,0 +1,75 @@
+/* =====================================================================
+   حركة الصفحات في مدار قيمة (مستوحاة من فيديو الداشبورد المرجعي):
+   - لما تنفتح صفحة: البطاقات تطلع وحدة ورا الثانية من ضباب خفيف لوضوح مع صعود بسيط.
+   - الأرقام تعد من الصفر لقيمتها.
+   - الأشرطة والدوائر والخطوط ترسم نفسها.
+   الحركة فقط: ما تغيّر التصميم ولا البيانات. تحترم «تقليل الحركة» في الجهاز.
+   للإيقاف: احذفي سطر vc-motion.js و vc-motion.css من dashboard.html.
+   ===================================================================== */
+(function () {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const BLOCKS = '.page-head,.hero,.wl,.card,.kpi,.stat,.pc-hero,.pc-card,.pc-kpi,.pf-card,.pf-kpi,.dc-card,.banner,.pc-t5,.pc-row,.pf-row';
+  const NUMS = '.kpi .v,.stat .val,.pc-ring3d .val,.pc-center b,.pc-donut .val b,.pc-stage .s,.pc-t5 .a,.pc-chip,.pf-kpi .v,.pf-steps b';
+  let until = 0, t0 = 0;
+  const arm = () => { until = Date.now() + 1600; t0 = 0; };
+
+  // البطاقات: تطلع بالتتابع
+  function reveal(root, el0) {
+    const all = [...root.querySelectorAll(BLOCKS)];
+    const top = all.filter(el => !all.some(p => p !== el && p.contains(el) && !p.matches('.pc-card,.card')) );
+    let i = 0;
+    top.forEach(el => {
+      if (el.offsetParent === null) return;
+      const r = el.getBoundingClientRect(); if (r.top > innerHeight * 1.6) return; // اللي تحت الشاشة بعيد ما يتأخر
+      el.style.setProperty('--vm-d', (Math.min(i++, 14) * 55 - el0) + 'ms'); // لو الصفحة انرسمت من جديد نكمل من نفس النقطة
+      el.classList.remove('vm-in'); void el.offsetWidth; el.classList.add('vm-in');
+      el.addEventListener('animationend', e => { if (e.target === el) el.classList.remove('vm-in'); }, { once: true });
+    });
+  }
+  // الأرقام: عدّ من الصفر
+  const fmtLike = (tpl, v) => {
+    const dec = (tpl.split('.')[1] || '').replace(/\D.*$/, '').length;
+    const s = v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    return tpl.includes(',') || v >= 1000 ? s : s.replace(/,/g, '');
+  };
+  function countUp(root, el0) {
+    root.querySelectorAll(NUMS).forEach(el => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node; while ((node = walker.nextNode())) {
+        const m = node.nodeValue.match(/\d[\d,]*(\.\d+)?/); if (!m) continue;
+        const target = parseFloat(m[0].replace(/,/g, '')); if (!isFinite(target) || target === 0) continue;
+        const pre = node.nodeValue.slice(0, m.index), post = node.nodeValue.slice(m.index + m[0].length), tpl = m[0], n = node;
+        const start = performance.now() - el0, dur = 900 + Math.min(500, target / 50);
+        const step = t => { const k = Math.min(1, (t - start) / dur), e = 1 - Math.pow(1 - k, 3);
+          n.nodeValue = pre + fmtLike(tpl, k < 1 ? target * e : target) + post; if (k < 1) requestAnimationFrame(step); };
+        requestAnimationFrame(step); break;
+      }
+    });
+  }
+  // الرسوم: ترقيم الشرائح والنقاط عشان تطلع بالتتابع
+  function charts(root) {
+    root.querySelectorAll('.pc-wheel .wd,.pc-wheel .cap,.pc-wheel .wd0').forEach((p, i) => p.style.setProperty('--vm-i', i));
+    root.querySelectorAll('.pc-pulse .ln').forEach(l => { try { const L = l.getTotalLength(); l.style.setProperty('--vm-len', L); } catch (e) {} });
+    root.querySelectorAll('.ph-sat').forEach((p, i) => p.style.setProperty('--vm-i', i));
+    root.querySelectorAll('.pc-stage,.pc-bub,.pct-ev,.pc-tl .pct-ev,.mbars div').forEach((p, i) => p.style.setProperty('--vm-i', i));
+  }
+  function play() {
+    const m = document.getElementById('main'); if (!m) return;
+    const now = Date.now(); if (!t0) t0 = now; const el0 = now - t0;
+    reveal(m, el0); if (el0 < 1100) countUp(m, el0); charts(m);
+    if (el0 < 60) { document.documentElement.classList.remove('vm-play'); void m.offsetWidth; }
+    document.documentElement.classList.add('vm-play');
+    clearTimeout(play.t); play.t = setTimeout(() => document.documentElement.classList.remove('vm-play'), 2600);
+  }
+  // نشغّل الحركة لما تتغير الصفحة (وأول دخول)، مو مع كل تحديث للبيانات
+  window.addEventListener('hashchange', arm, true); // قبل رسم الصفحة الجديدة
+  arm();
+  const start = () => {
+    const m = document.getElementById('main');
+    if (!m) return setTimeout(start, 200);
+    new MutationObserver(() => { if (Date.now() <= until) play(); })
+      .observe(m, { childList: true });
+    if (m.children.length) play();
+  };
+  start();
+})();

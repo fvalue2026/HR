@@ -121,3 +121,9 @@ a.pc-row:hover{background:var(--vc-brand-100)}
  .pc-card,.pc-kpi{box-shadow:none;break-inside:avoid}
  .pc-export{display:none!important}
 }
+/* الجوال: الدوائر مواقعها ثابتة بالبكسل لعرض الكمبيوتر، فعلى الشاشات الصغيرة تصير صف مرن داخل البطاقة (بدون تمرير عرضي) */
+@media screen and (max-width:700px){
+  .pc-bubbles{height:auto;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;overflow:hidden;padding:4px 0}
+  .pc-bub{position:relative!important;right:auto!important;left:auto!important;top:auto!important;max-width:132px;max-height:132px}
+}
+

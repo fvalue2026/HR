@@ -1,0 +1,38 @@
+/* حركة الصفحات (مع vc-motion.js). الشاشة فقط، وتنطفي مع «تقليل الحركة». */
+@media screen and (prefers-reduced-motion:no-preference){
+@keyframes vmIn{from{opacity:0;filter:blur(10px);transform:translateY(16px) scale(.985)}to{opacity:1;filter:blur(0);transform:none}}
+.vm-in{animation:vmIn .6s cubic-bezier(.2,.75,.2,1) both;animation-delay:var(--vm-d,0ms)}
+
+/* البطاقات الصغيرة ترتفع شوي لما يمر عليها الماوس */
+.kpi,.stat,.pc-kpi,.pf-kpi,.pc-t5,.pc-row,.pf-row,.pc-chip,.pc-bub,.pc-stage .s{transition:transform .25s cubic-bezier(.2,.75,.2,1),box-shadow .25s,background .2s}
+.kpi:hover,.stat:hover,.pc-kpi:hover,.pf-kpi:hover{transform:translateY(-5px);box-shadow:0 18px 30px -22px rgba(68,33,130,.45)!important}
+.pc-t5:hover,.pc-row:hover,.pf-row:hover{transform:translateY(-2px)}
+.pc-bub:hover,.pc-stage .s:hover{transform:scale(1.06)}
+
+/* الرسوم ترسم نفسها عند فتح الصفحة */
+@keyframes vmGrowR{from{transform:scale(.2);opacity:0}to{transform:none;opacity:1}}
+@keyframes vmDraw{from{stroke-dashoffset:var(--vm-len,2000)}to{stroke-dashoffset:0}}
+@keyframes vmUp{from{transform:scaleY(0)}to{transform:none}}
+@keyframes vmX{from{transform:scaleX(0)}to{transform:none}}
+@keyframes vmPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes vmSpin{from{transform:rotate(-90deg);opacity:0}to{transform:none;opacity:1}}
+.vm-play .pc-wheel .wd,.vm-play .pc-wheel .cap,.vm-play .pc-wheel .wd0{transform-origin:200px 200px;transform-box:view-box;animation:vmGrowR .7s cubic-bezier(.2,.75,.2,1) both;animation-delay:calc(280ms + var(--vm-i,0)*35ms)}
+.vm-play .pc-pulse .ln{stroke-dasharray:var(--vm-len,2000);animation:vmDraw 1.3s cubic-bezier(.4,0,.2,1) both;animation-delay:.35s}
+.vm-play .pc-pulse .dt{animation:vmPop .4s both;animation-delay:1.2s}
+.vm-play .mbars i{transform-origin:bottom;animation:vmUp .7s cubic-bezier(.2,.75,.2,1) both;animation-delay:calc(250ms + var(--vm-i,0)*45ms)}
+.vm-play :is(.bar,.hb,.pbar,.dc-bar) i,.vm-play .pf-meter i{transform-origin:right;animation:vmX .8s cubic-bezier(.2,.75,.2,1) both;animation-delay:.3s}
+.vm-play .pc-stage,.vm-play .pc-bub,.vm-play .pc-tl .pct-ev{animation:vmPop .5s cubic-bezier(.2,.75,.2,1) both;animation-delay:calc(300ms + var(--vm-i,0)*70ms)}
+.vm-play .pc-ring3d,.vm-play .pc-donut{animation:vmSpin .8s cubic-bezier(.2,.75,.2,1) both;animation-delay:.25s}
+.vm-play .spark polyline{stroke-dasharray:600;animation:vmDraw 1.2s ease both;--vm-len:600;animation-delay:.3s}
+}
+
+/* العداد يتعبأ، والمساحة تحت الخط تظهر بعد ما يرسم */
+@keyframes vmGauge{from{stroke-dasharray:0 100}}
+@keyframes vmFade{from{opacity:0}}
+.vm-play .pc-gauge .g-fill{animation:vmGauge 1.2s cubic-bezier(.2,.75,.2,1) both;animation-delay:.3s}
+.vm-play .pc-pulse .ar{animation:vmFade .9s ease both;animation-delay:1.1s}
+.vm-play .pc-pulse .dt{animation:vmFade .4s ease both;animation-delay:1.4s}
+@keyframes vmArc{from{stroke-dasharray:0 600}}
+.vm-play .ph-arc{animation:vmArc 1.4s cubic-bezier(.2,.75,.2,1) both;animation-delay:.35s}
+.vm-play .ph-sat{animation:vmPopC .5s cubic-bezier(.2,.75,.2,1.3) both;animation-delay:calc(.7s + var(--vm-i,0)*90ms)}
+@keyframes vmPopC{from{opacity:0;transform:translate(-50%,-50%) scale(.6)}}
