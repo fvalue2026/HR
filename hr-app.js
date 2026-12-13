@@ -243,7 +243,7 @@ function M() {
       const b = (t.icBudgetId && D.ic_budgets.find(x => x.id === t.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
       const ev = t.icEventId ? D.ic_events.find(e => e.id === t.icEventId) : null;
       entries.push({ src: 'cust', id: t.id, title: t.desc || 'مصروف عهدة', amount: num(t.amount), paid: true, date: d, year: b ? Number(b.year) : yOf(d),
-        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي' });
+        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي', empName: t.empName || '' });
     }
   }
   for (const e of entries) e.kind = e.paid ? 'actual' : 'committed';
@@ -256,7 +256,7 @@ function M() {
     if (l) { e.lineId = l.id; e.budgetId = l.budgetId; } else if (a.budgetId) { e.budgetId = a.budgetId; e.lineId = ''; }
     if (e.budgetId && bYear[e.budgetId]) e.year = bYear[e.budgetId];
     if (a.eventId) e.eventId = evOk(a.eventId);
-    e.subItem = a.subItem || ''; e.empId = a.empId || ''; e.dept = a.dept || ''; e.linked = true;
+    e.subItem = a.subItem || ''; e.empId = a.empId || ''; if (a.empName) e.empName = a.empName; e.dept = a.dept || ''; e.linked = true;
   }
   memo.links = lk;
   return memo;
@@ -1520,7 +1520,7 @@ function spendRows(y) {
       amount: e.amount, counted: true, st: e.paid ? 'paid' : 'approved', chip: p ? stChip(PR_ST, p.status) : e.src === 'po' ? (e.paid ? '<span class="chip good">مقفل · فعلي</span>' : '<span class="chip warn">ملتزم به</span>') : '<span class="chip good">فعلي</span>',
       sub: '', emp: '', empKey: '', need: false, inv: p ? p.invoiceNo || '' : '', vendor: p ? p.vendor || '' : '',
       link: `<span class="chip mut">${e.src === 'po' ? 'من مكتب المشتريات' : e.src === 'cust' ? 'من العهدة' : 'طلب شراء تواصل'}</span>` });
-    Object.assign(rows[rows.length - 1], { sub: e.subItem || '', emp: (empById(e.empId) || {}).name || '', empKey: e.empId || '',
+    Object.assign(rows[rows.length - 1], { sub: e.subItem || '', emp: (empById(e.empId) || {}).name || e.empName || '', empKey: e.empId || '',
       link: rows[rows.length - 1].link + (e.linked ? ` <span class="chip co" title="مربوط من التواصل الداخلي">${ico('link')} مربوط</span>` : '') });
   }
   /* طلبات شراء التواصل غير المحتسبة (مسودة أو بانتظار الاعتماد): تظهر للمتابعة وما تدخل في المجموع */
@@ -1631,7 +1631,7 @@ const LNK_SRC = { cust: 'العهدة', po: 'مكتب المشتريات', pr: '
 function linkForm(src, id) {
   const e = M().entries.find(x => x.src === src && x.id === id); if (!e) { toast('هذه الحركة غير محتسبة، ما يمكن ربطها.', 'bad'); return; }
   const lid = fbId(`lnk-${src}-${id}`), ex = D.ic_archive.find(a => a.id === lid);
-  const v = { id: lid, kind: 'link', src, srcId: id, budgetId: e.budgetId || '', lineId: e.lineId || '', subItem: e.subItem || '', empId: e.empId || '', dept: e.dept || '', eventId: e.eventId || '', note: (ex && ex.note) || '' };
+  const v = { id: lid, kind: 'link', src, srcId: id, budgetId: e.budgetId || '', lineId: e.lineId || '', subItem: e.subItem || '', empId: e.empId || '', empName: e.empName || (empById(e.empId) || {}).name || '', dept: e.dept || '', eventId: e.eventId || '', note: (ex && ex.note) || '' };
   openForm({
     title: 'ربط الصرف بالتواصل الداخلي', value: v, readonly: !can('ic'),
     note: `<span><b>${esc(e.title)}</b> · <span class="num">${fmt(e.amount)}</span> ريال${e.date ? ' · <span class="num">' + esc(e.date) + '</span>' : ''}<br>من ${LNK_SRC[src]}: المبلغ والفاتورة يتعدلون من هناك. هنا تحددين الموظف والبند والتفصيل، والمبلغ يُحتسب مرة واحدة.${ex ? ' زر «حذف» يلغي الربط فقط.' : ''}</span>`,
@@ -1639,14 +1639,18 @@ function linkForm(src, id) {
       { k: 'budgetId', l: 'الميزانية', t: 'select', o: () => [['', '— حسب تاريخ الحركة —'], ...yBudgetOpts(0, false)] },
       { k: 'lineId', l: 'البند', t: 'select', o: x => x.budgetId ? lineOpts(x.budgetId) : [['', '— اختاري الميزانية أولًا —']] },
       { k: 'subItem', l: 'تفصيل الصرف', t: 'list', o: x => lineSubs(x.lineId), show: x => !!x.lineId || !!x.subItem },
-      { k: 'empId', l: 'الموظف', t: 'select', o: () => empOpts(), hint: x => { const m = empById(x.empId); return m ? [m.dept, m.empNo ? 'الرقم ' + m.empNo : ''].filter(Boolean).join(' · ') : 'اختياري: يظهر الصرف عند الموظف وفي استحقاقاته.'; } },
+      src === 'cust'
+        ? { k: 'empName', l: 'اسم الموظف (اختياري)', t: 'text' }
+        : { k: 'empId', l: 'الموظف', t: 'select', o: () => empOpts(), hint: x => { const m = empById(x.empId); return m ? [m.dept, m.empNo ? 'الرقم ' + m.empNo : ''].filter(Boolean).join(' · ') : 'اختياري: يظهر الصرف عند الموظف وفي استحقاقاته.'; } },
       { k: 'dept', l: 'الإدارة', t: 'list', o: () => [...new Set(D.ic_employees.map(m => m.dept).filter(Boolean))].sort() },
       { k: 'eventId', l: 'الفعالية', t: 'select', o: () => eventOpts(0) },
       { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
     onChange: (x, k) => { if (k === 'empId' && x.empId) { const m = empById(x.empId); if (m && m.dept) return { dept: m.dept }; } },
     onSave: async x => {
       const lineId = x.budgetId ? x.lineId || '' : '';
-      await save('ic_archive', { ...x, kind: 'link', src, srcId: id, budgetId: x.budgetId || '', lineId, subItem: lineId ? x.subItem || '' : '', empId: x.empId || '', at: nowISO() }, 'ربط: ' + e.title);
+      const empName = src === 'cust' ? String(x.empName || '').trim() : '';
+      const empMatch = empName ? D.ic_employees.find(m => String(m.name || '').trim() === empName) : null;
+      await save('ic_archive', { ...x, kind: 'link', src, srcId: id, budgetId: x.budgetId || '', lineId, subItem: lineId ? x.subItem || '' : '', empId: src === 'cust' ? (empMatch ? empMatch.id : '') : x.empId || '', empName, at: nowISO() }, 'ربط: ' + e.title);
       if (lineId && x.subItem) await addSubToLine(lineId, x.subItem);
     },
     onDelete: ex ? x => remove('ic_archive', x, 'إلغاء ربط: ' + e.title).then(closeModal) : null
