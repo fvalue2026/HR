@@ -435,7 +435,7 @@ function table(cols, rows, { empty = 'لا توجد بيانات', click, total,
 }
 const pbar = (used, cap) => { const p = pct(used, cap); return `<div class="pbar"><div class="bar ${p > 100 ? 'over' : ''}"><i style="width:${Math.min(100, p).toFixed(1)}%"></i></div><b>${cap ? p.toFixed(0) + '%' : '—'}</b></div>`; };
 const stat = ({ icon, val, unit = '', lbl, delta = '', tone = '', href }) =>
-  `<div class="card stat"><div class="row1"><span class="ico">${ico(icon)}</span>${href ? `<a class="more" href="#${href}">عرض الكل ‹</a>` : ''}</div>
+  `<div class="card stat${['0', '—', '', 0].includes(typeof val === 'string' ? val.trim() : val) ? ' zero' : ''}"><div class="row1"><span class="ico">${ico(icon)}</span>${href ? `<a class="more" href="#${href}">عرض الكل ‹</a>` : ''}</div>
    <div class="val">${val}${unit ? `<small>${esc(unit)}</small>` : ''}</div><div class="lbl">${esc(lbl)}</div>${delta ? `<div class="delta ${tone}">${delta}</div>` : ''}</div>`;
 const hbars = (rows, max) => { max = max || Math.max(1, ...rows.map(r => r[1])); return rows.length ? `<div class="hb">${rows.map(([l, v]) => `<span>${esc(l)}</span><div class="bar"><i style="width:${(v / max * 100).toFixed(1)}%"></i></div><b class="num">${fmt(v)}</b>`).join('')}</div>` : '<div class="empty">لا توجد مبالغ</div>'; };
 
