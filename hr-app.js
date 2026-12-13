@@ -243,10 +243,10 @@ function M() {
     for (const o of X.D.pos) {
       if (o.cat !== 'التواصل الداخلي' || o.status === 'cancelled' || poLinked.has(o.id)) continue;
       const d = String(o.date || '').slice(0, 10); if (!d || (from && d < from)) continue;
-      const pr = prMap[o.prId] || {}, ev = pr.eventId ? D.ic_events.find(e => e.id === pr.eventId) : null;
-      const b = D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
+      const pr = prMap[o.prId] || {}, evId = o.eventId || pr.eventId || '', ev = evId ? D.ic_events.find(e => e.id === evId) : null;
+      const b = (o.icBudgetId && D.ic_budgets.find(x => x.id === o.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
       entries.push({ src: 'po', id: o.id, title: `${PROC.displayNo(o)} · ${o.vendorName || ''}`, amount: num(o.total), paid: o.status === 'closed', status: o.status || '', date: d, year: b ? Number(b.year) : yOf(d),
-        budgetId: b ? b.id : '', lineId: (ev && ev.lineId) || '', eventId: evOk(pr.eventId || ''), procId: '', invoice: (o.inv || []).map(x => x.no || x.invoiceNo || '').filter(Boolean).join(' '), category: 'التواصل الداخلي' });
+        budgetId: b ? b.id : '', lineId: o.icLineId || (ev && ev.lineId) || '', eventId: evOk(evId), procId: '', invoice: (o.inv || []).map(x => x.no || x.invoiceNo || '').filter(Boolean).join(' '), category: 'التواصل الداخلي' });
     }
     /* حركات العهدة بتصنيف «التواصل الداخلي» المربوطة (icLink): تنحسب مرة وحدة من العهدة */
     for (const t of (X.D.ctx || [])) {
@@ -299,6 +299,14 @@ function icSimilar(x) {
   });
 }
 const simLabel = e => `${{ ic: 'حركة صرف', po: 'أمر شراء', cust: 'حركة عهدة', pr: 'طلب شراء تواصل' }[e.src] || e.src} «${e.title || ''}» بتاريخ ${e.date || '—'} بمبلغ ${fmt(e.amount)} ريال`;
+/* طلب فعلي قائم للفعالية: الملغي والمرفوض والمسودة لا يُخفون تنبيه «فعالية قريبة بلا طلب» */
+const EV_REQ_DEAD = new Set(['draft', 'rejected', 'cancelled', 'withdrawn']);
+function eventHasRealRequest(eventId, officialPrs) {
+  if (!eventId) return false;
+  if ((officialPrs || []).some(p => p.eventId === eventId && !EV_REQ_DEAD.has(p.status))) return true;
+  if (D.pr_requests.some(p => p.eventId === eventId && !EV_REQ_DEAD.has(p.status))) return true;
+  return D.ic_requests.some(r => r.eventId === eventId && IC_COUNT.has(r.status));
+}
 function eventCost(evId) { return M().entries.filter(e => e.eventId === evId); }
 function icYear(y) {
   const budgets = D.ic_budgets.filter(b => Number(b.year) === y).sort((a, b) => String(a.start).localeCompare(String(b.start)));
@@ -747,9 +755,8 @@ function followItems() {
       detail: 'الانتهاء ' + (r.expiryDate || '—') + ' · ' + govDueText(r) + ' (أيام تقويمية)',
       meta: [GOV_CAT[r.category] || r.category, r.agency].filter(Boolean).join(' · '), href: '#hr-gov', due: r.expiryDate || '', sortAge: -(govDays(r) || 0) });
   });
-  const offPR = new Set(X ? (X.D.prs || []).map(p => p.eventId).filter(Boolean) : []);
   (D.ic_events || []).filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 &&
-    !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id))
+    !eventHasRealRequest(e.id, X ? X.D.prs : []))
     .forEach(e => {
       const d = daysBetween(t, e.date);
       out.push({ type: 'ic', typeLabel: 'فعاليات وتواصل', priority: d <= 3 ? 'urgent' : d <= 7 ? 'warn' : 'info',
@@ -878,9 +885,8 @@ function morningItems() {
     if (st.key === 'invoice') invoice.push(o);
   }));
   const gov = govSort((D.hr_gov_expiry || []).filter(r => govAlertLevel(r)));
-  const offPR = new Set(prs.map(p => p.eventId).filter(Boolean));
   const events = (D.ic_events || []).filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 &&
-    !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id))
+    !eventHasRealRequest(e.id, prs))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return [
     { key: 'fresh', icon: 'bell', label: 'جديدة اليوم', count: fresh.length, href: '#new-today',
@@ -1143,8 +1149,8 @@ PAGES.home = {
     if (noQ.length) alerts.push(['warn', `${noQ.length} طلبات شراء فوق ${fmt(st.lvl2)} ريال بعروض أسعار أقل من ${st.minQuotes}`, 'ic-spend']);
     const bdWeek = annivs(yOf(t)).filter(a => a.kind === 'birthday' && a.date >= t && daysBetween(t, a.date) <= 7);
     if (bdWeek.length) alerts.push(['info', `${bdWeek.length} أعياد ميلاد خلال 7 أيام: ${bdWeek.map(a => firstName(a.emp.name)).join('، ')}`, 'ic-employees~ent']);
-    const X = DASH(), offPR = new Set(X ? X.D.prs.map(p => p.eventId).filter(Boolean) : []);
-    const noReq = D.ic_events.filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 && !offPR.has(e.id) && !D.pr_requests.some(p => p.eventId === e.id) && !D.ic_requests.some(r => r.eventId === e.id));
+    const X = DASH();
+    const noReq = D.ic_events.filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 && !eventHasRealRequest(e.id, X ? X.D.prs : []));
     if (noReq.length) alerts.push(['warn', `${noReq.length} فعالية خلال أسبوعين بدون طلب شراء: ${noReq.slice(0, 3).map(e => e.name).join('، ')}`, 'follow-up']);
     alerts.unshift(...govHomeAlerts());
     if (X && X.ready()) alerts.unshift(...X.alerts());
@@ -1247,7 +1253,7 @@ function featureCard(i) {
   return `<div class="feature"><div class="dbox ${k}"><span>${MONTHS[Number(i.date.slice(5, 7)) - 1]}</span><b class="num">${Number(i.date.slice(8))}</b></div>
     <div style="flex:1"><div style="display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap"><h4>${esc(i.title)}</h4><span><span class="chip ${k}">${esc(kindLabel(i))}</span> <span class="chip warn">${d === 0 ? 'اليوم' : `خلال ${d} يوم`}</span></span></div>
     <div class="meta">${esc(DOW[new Date(i.date + 'T00:00:00').getDay()])}، ${esc(dateAr(i.date))}${ev && ev.hijri ? ' · ' + esc(ev.hijri) : ''}</div>
-    ${ev ? `<div class="qa">اطلب لهذا: <a class="btn sm" href="index.html?event=${encodeURIComponent(ev.id)}&title=${encodeURIComponent(ev.name || '')}#new">${ico('cart')}طلب شراء</a><button class="btn sm" data-act="qaIC" data-id="${esc(ev.id)}">${ico('wallet')}طلب صرف</button><button class="btn sm" data-act="qaEv" data-id="${esc(ev.id)}">${ico('gift')}الفعالية</button></div>` : ''}</div></div>`;
+    ${ev ? `<div class="qa">اطلب لهذا: <a class="btn sm" href="index.html?event=${encodeURIComponent(ev.id)}&title=${encodeURIComponent(ev.name || '')}&budget=${encodeURIComponent(ev.budgetId || '')}&line=${encodeURIComponent(ev.lineId || '')}#new">${ico('cart')}طلب شراء</a><button class="btn sm" data-act="qaIC" data-id="${esc(ev.id)}">${ico('wallet')}طلب صرف</button><button class="btn sm" data-act="qaEv" data-id="${esc(ev.id)}">${ico('gift')}الفعالية</button></div>` : ''}</div></div>`;
 }
 const kindLabel = i => i.kind === 'nat' ? 'وطنية ودينية' : i.kind === 'co' ? 'خاصة بالشركة' : i.kind === 'emp' ? 'مناسبة موظف' : 'مناسبة';
 function upList(items, withDays = true) {
@@ -1367,7 +1373,7 @@ function evDetail(id) {
       <dt>الفكرة</dt><dd>${esc(e.idea || '—')}</dd>${e.execution ? `<dt>المنفّذ</dt><dd>${esc(e.execution)}</dd>` : ''}<dt>التقديري</dt><dd class="num">${fmt(e.estCost)} ريال${e.planBudget ? ` · مقترح الخطة ${fmt(e.planBudget)}` : ''}</dd>
       <dt>المصروف الفعلي</dt><dd><b class="num">${fmt(sum)} ريال</b></dd><dt>الملتزم به</dt><dd><b class="num">${fmt(com)} ريال</b></dd>${e.note ? `<dt>ملاحظات</dt><dd>${esc(e.note)}</dd>` : ''}</dl>
       <h4 style="margin:16px 0 6px">الطلبات المرتبطة</h4>${table([{ h: 'النوع', v: x => x.src === 'ic' ? typeChip(spType(D.ic_requests.find(r => r.id === x.id))) : x.src === 'cust' ? '<span class="chip mut">عهدة</span>' : typeChip('po') }, { h: 'البيان', v: x => esc(x.title) }, { h: 'التاريخ', v: x => esc(x.date || '—'), nw: 1 }, { h: 'المبلغ', n: 1, v: x => fmt(x.amount) }], ent, { empty: 'لا توجد طلبات مرتبطة بعد' })}${hist}`,
-    `<span class="actions"><a class="btn pri" href="index.html?event=${encodeURIComponent(e.id)}&title=${encodeURIComponent(e.name)}#new">${ico('cart')}طلب شراء رسمي</a><button class="btn" id="dIC">${ico('wallet')}إضافة صرف لها</button></span><span class="actions"><button class="btn" data-close>إغلاق</button><button class="btn pri" id="dEd">تعديل</button></span>`,
+    `<span class="actions"><a class="btn pri" href="index.html?event=${encodeURIComponent(e.id)}&title=${encodeURIComponent(e.name)}&budget=${encodeURIComponent(e.budgetId || '')}&line=${encodeURIComponent(e.lineId || '')}#new">${ico('cart')}طلب شراء رسمي</a><button class="btn" id="dIC">${ico('wallet')}إضافة صرف لها</button></span><span class="actions"><button class="btn" data-close>إغلاق</button><button class="btn pri" id="dEd">تعديل</button></span>`,
     m => { $('#dEd', m).onclick = () => evForm(e);
       $('#dIC', m).onclick = () => icReqForm({ eventId: id, title: e.name, budgetId: e.budgetId || undefined, lineId: e.lineId || undefined }); });
 }

@@ -569,7 +569,7 @@ const NAVI = {dashboard:'chart',new:'plus',requests:'list',orders:'cart'};
 const XLINKS = [['home','الرئيسية','home'],['ic-dashboard','التواصل الداخلي','mega'],['ic-calendar','التقويم','cal'],['proc','لوحة المشتريات','chart'],['kpi','مؤشرات الأداء','target'],['cust','العهدة','wallet']];
 /* طلب شراء من فعالية، وفتح طلب أو أمر من البحث */
 const QS = (()=>{ try { return new URLSearchParams(location.search); } catch(e){ return new Map(); } })();
-let EVQ = QS.get && QS.get('event') ? {eventId:QS.get('event'), eventName:QS.get('title')||''} : null;
+let EVQ = QS.get && QS.get('event') ? {eventId:QS.get('event'), eventName:QS.get('title')||'', icBudgetId:QS.get('budget')||'', icLineId:QS.get('line')||''} : null;
 let OPENQ = QS.get && (QS.get('pr')||QS.get('po')) ? {pr:QS.get('pr'), po:QS.get('po')} : null;
 let NEWQ = !!(QS.get && QS.get('newToday'));   // من نقطة مدار في اللوحة: افتح قائمة الجديدة اليوم مفلترة
 let EVALQ = QS.get && QS.get('eval') ? String(QS.get('eval')) : '';   // رابط التقييم الخاص بالطلب المقفل
@@ -863,7 +863,7 @@ async function submitPR(){
   setMsg('⏳ جاري إرسال الطلب...','loading');
   if (d.remember) { try{ localStorage.setItem(PROFILE_KEY, JSON.stringify({name,dept})); }catch(e){} }
   const sendBtn = $('#pr-send'), sendBtnB = $('#pr-send-bottom'); if (sendBtn) sendBtn.disabled = true; if (sendBtnB) sendBtnB.disabled = true;
-  const doc = { requester:name, requesterId:S.uid||'', dept, date:d.date||today(), purpose, items, ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||''}:{}), status:'new', createdAt:Date.now(), log:[{t:Date.now(),by:name,a:'قدّم الطلب'}] };
+  const doc = { requester:name, requesterId:S.uid||'', dept, date:d.date||today(), purpose, items, ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||'', cat:'التواصل الداخلي', ...(d.icBudgetId?{icBudgetId:d.icBudgetId}:{}), ...(d.icLineId?{icLineId:d.icLineId}:{})}:{}), status:'new', createdAt:Date.now(), log:[{t:Date.now(),by:name,a:'قدّم الطلب'}] };
   try {
     const no = await PROC.createNumbered(S.db, 'pr', () => doc);
     if (EVQ) { EVQ=null; try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} }
@@ -1313,7 +1313,7 @@ function openReceipt(o){
 const blankPOItem = () => ({desc:'',qty:1,unit:'',price:''});
 function startPO(p){
   if (!S.admin) return;
-  S.poDraft = { prId:p?p.id:'', prNo:p?PROC.displayNo(p):'', no:'', date:today(), buyer:'', delivery:'', dept:p?p.dept:'', cat:'', terms:'', method:'',
+  S.poDraft = { prId:p?p.id:'', prNo:p?PROC.displayNo(p):'', no:'', date:today(), buyer:'', delivery:'', dept:p?p.dept:'', cat:p&&p.eventId?'التواصل الداخلي':(p&&p.cat)||'', eventId:(p&&p.eventId)||'', eventName:(p&&p.eventName)||'', icBudgetId:(p&&p.icBudgetId)||'', icLineId:(p&&p.icLineId)||'', terms:'', method:'',
     vendorName:'', vendorVAT:'', vendorContact:'', vendorPhone:'', vendorEmail:'', quote:'', address:'', notes:'', discountPct:0,
     items:p&&p.items&&p.items.length ? p.items.map(i=>({desc:i.name+(i.note?' — '+i.note:''),qty:i.qty||1,unit:i.unit||'',price:''})) : [blankPOItem()],
     sigs:[{name:'',date:'',img:''},{name:'',date:'',img:''}] };
@@ -1443,7 +1443,7 @@ async function submitPO(){
   const sigs = [{ name: String(procSig.name).trim(), date: procSig.date || today(), img: procSig.img, at: issuedAt }, (d.sigs || [])[1] || { name: '', date: '', img: '' }];
   setMsg('⏳ جاري إصدار أمر الشراء...','loading');
   const t = calcPO(items,d.discountPct);
-  const doc = { prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer||sigs[0].name, delivery:d.delivery, dept:d.dept, cat:d.cat||'', terms:d.terms, method:d.method,
+  const doc = { prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer||sigs[0].name, delivery:d.delivery, dept:d.dept, cat:d.eventId?'التواصل الداخلي':(d.cat||''), ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||'', ...(d.icBudgetId?{icBudgetId:d.icBudgetId}:{}), ...(d.icLineId?{icLineId:d.icLineId}:{})}:{}), terms:d.terms, method:d.method,
     vendorName:d.vendorName.trim(), vendorVAT:d.vendorVAT, vendorContact:d.vendorContact, vendorPhone:d.vendorPhone, vendorEmail:d.vendorEmail, quote:d.quote, address:d.address,
     items, discountPct:Number(d.discountPct)||0, sub:t.sub, discAmt:t.discAmt, afterDisc:t.afterDisc, vat:t.vat, total:t.total, notes:d.notes, sigs,
     procSignedAt:issuedAt, procSignedBy:sigs[0].name, procSignedAcct:S.email || '',
