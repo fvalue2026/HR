@@ -1003,7 +1003,8 @@ function managementData(mm) {
   const onbResponses = (D.onb_responses || []).filter(r => PROC.dateKey(r.at).slice(0, 7) === mm);
   const onbScores = onbResponses.map(r => num(r.overall)).filter(v => v >= 1 && v <= 5);
   const onbHires = (D.onb_hires || []).filter(h => String(h.startDate || '').slice(0, 7) === mm);
-  return { mm, y, label: repLabel(mm), ready, prMonth, poMonth, poMonthAll,
+  const impact = ready && X.impact ? X.impact(y) : null;
+  return { mm, y, label: repLabel(mm), ready, impact, prMonth, poMonth, poMonthAll,
     prStatus: countBy(prMonth, 'status'), poStatus: countBy(poMonthAll, 'status'),
     committed, invoiced, paid, remaining: Math.max(0, committed - paid), late,
     custodyTx, custodyTotal: custodyTx.reduce((a, t) => a + num(t.amount), 0), custodyByCat,
@@ -1035,7 +1036,12 @@ function managementSummaryRows(d) {
     ['الملتزم به للتواصل الداخلي في الشهر', Math.round(d.icCommitted * 100) / 100, `ريال، أوامر وطلبات غير مقفلة تنقص المتاح ولا تدخل المصروف الفعلي · داخل الميزانية ${Math.round((d.icCommitted - d.icCommittedOutside) * 100) / 100} · خارج الميزانية ${Math.round(d.icCommittedOutside * 100) / 100}`],
     ['فعاليات الشهر', d.events.length, `${d.events.filter(evIsDone).length} منفذة`],
     ['رضا الانضمام', d.onb.avg == null ? '—' : Math.round(d.onb.avg * 100) / 100, d.onb.scores ? `من 5 · ${d.onb.scores} رد في الشهر` : 'لا ردود رضا انضمام في الشهر'],
-    ['تقييم الموظف النهائي لعملية الشراء', d.procEval.avg == null ? '—' : Math.round(d.procEval.avg * 100) / 100, d.procEval.count ? `من 5 · ${d.procEval.count} تقييم · نسبة الاستجابة ${d.procEval.eligible ? Math.round(d.procEval.count / d.procEval.eligible * 100) : 0}% · سرعة التنفيذ ${d.procEval.speed == null ? '—' : Math.round(d.procEval.speed * 100) / 100} · جودة المستلم ${d.procEval.quality == null ? '—' : Math.round(d.procEval.quality * 100) / 100}` : 'لا تقييمات موظفين في الشهر']
+    ['تقييم الموظف النهائي لعملية الشراء', d.procEval.avg == null ? '—' : Math.round(d.procEval.avg * 100) / 100, d.procEval.count ? `من 5 · ${d.procEval.count} تقييم · نسبة الاستجابة ${d.procEval.eligible ? Math.round(d.procEval.count / d.procEval.eligible * 100) : 0}% · سرعة التنفيذ ${d.procEval.speed == null ? '—' : Math.round(d.procEval.speed * 100) / 100} · جودة المستلم ${d.procEval.quality == null ? '—' : Math.round(d.procEval.quality * 100) / 100}` : 'لا تقييمات موظفين في الشهر'],
+    ...(d.impact ? [
+      ['وفورات المشتريات الموثقة في السنة', d.impact.savings == null ? 'لا بيانات كافية بعد' : Math.round(d.impact.savings * 100) / 100, `ريال · مقارنة بسعر الشراء السابق لنفس الصنف والوحدة عند انخفاض السعر فقط · ${d.impact.compared} شراء مقارن`],
+      ['زمن دورة الشراء في السنة', d.impact.cycleAvg == null ? '—' : Math.round(d.impact.cycleAvg * 10) / 10, `يوم عمل من الطلب للاستلام · ${d.impact.cycleN} طلب مستلم`],
+      ['تركيز الإنفاق على أكبر مورد في السنة', d.impact.topShare == null ? '—' : Math.round(d.impact.topShare * 10) / 10 + '%', d.impact.topName ? `أكبر مورد: ${d.impact.topName} · أكبر 3 موردين ${Math.round((d.impact.top3Share || 0) * 10) / 10}%` : 'لا بيانات موردين']
+    ] : [])
   ];
 }
 function managementSheets(d) {

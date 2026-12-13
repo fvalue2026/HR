@@ -27,7 +27,7 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=9"></script>
-<script src="hr-app.js?v=62"></script>
+<script src="hr-app.js?v=63"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=4"></script>
 <script src="onboarding.js?v=3"></script>
@@ -509,7 +509,7 @@ function render(){ if (window.HR) HR.render(); }
 window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), vend:()=>vVend(), prices:()=>vPrices(), cust:()=>vCust(), bud:()=>vBud()}, bind:()=>bind(),
   ready:()=>['prs','pos','cus','ctx','budget'].every(k=>D.loaded[k]) || !!D.err,
   custody:()=>{ const c=openCus(); return c?{name:c.name,balance:cusCalc(c).closing}:null; },
-  logout:()=>D.auth.signOut(), poRows:y=>poRows(y), report:(kind,mm)=>kind==='cust'?custReport(mm):procReport(mm),
+  logout:()=>D.auth.signOut(), impact:y=>impactStats(y), poRows:y=>poRows(y), report:(kind,mm)=>kind==='cust'?custReport(mm):procReport(mm),
   kpi:m=>{ const k=kpiCalc(m); return {vals:[k.k1,k.k2,k.k3,k.k4], k}; }, get K_DEF(){ return K_DEF; }, kFmt:(i,v)=>kFmt(i,v), kState:(i,v)=>kState(i,v), kCell:(p,i,v)=>kCell(p,i,v), kCellState:(p,i,v)=>kCellState(p,i,v),
   cusCalc:c=>cusCalc(c), openCus:()=>openCus(), budgetTotals:()=>budgetTotals(), actuals:y=>actuals(y), BUD_CATS, PR_ST, PO_ST,
   alerts:()=>{ const out=[];
@@ -566,6 +566,75 @@ function vHome(){
   </div></div>`;
 }
 
+
+/* ===== أثر المشتريات: عرض تنفيذي من بيانات المنصة الحالية فقط، دون أرقام مخترعة ===== */
+function impactStats(y){
+  const Y=String(y);
+  const prs=D.prs.filter(p=>inYear(p.date||p.createdAt,y));
+  const pos=D.pos.filter(o=>o.status!=='cancelled' && inYear(o.date,y));
+  // وفورات موثقة: لكل صنف ووحدة، مقارنة سعر الشراء بسعر الشراء السابق له مباشرة، والفرق الموجب فقط × الكمية
+  const groups=new Map();
+  D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.items||[]).forEach(i=>{
+    const price=Number(i.price)||0, qty=Number(i.qty)||0, k=itemKey(i.desc)+'|'+String(i.unit||'').trim();
+    if(!price||!qty||itemKey(i.desc).length<2) return;
+    if(!groups.has(k)) groups.set(k,[]);
+    groups.get(k).push({price,qty,date:ymd(o.date),at:o.createdAt||0});
+  }));
+  let savings=0, compared=0, savedBuys=0;
+  groups.forEach(list=>{ list.sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at);
+    for(let i=1;i<list.length;i++){ if(!inYear(list[i].date,y)) continue; compared++;
+      const d=(list[i-1].price-list[i].price)*list[i].qty; if(d>0){ savings+=d; savedBuys++; } } });
+  // زمن الدورة بأيام العمل من إنشاء الطلب إلى الاستلام
+  const cycles=pos.map(o=>{ const p=o.prId&&D.prs.find(x=>x.id===o.prId);
+    return p&&p.createdAt&&o.receipt&&o.receipt.date ? PROC.businessDaysBetween(p.createdAt,o.receipt.date) : null; })
+    .filter(v=>v!=null&&v>=0);
+  const cycleAvg=cycles.length?cycles.reduce((a,b)=>a+b,0)/cycles.length:null;
+  // رضا الموظف من التقييم النهائي
+  const evals=(D.evals||[]).filter(e=>inYear(e.receiptDate||e.at,y));
+  const scores=evals.map(e=>Number(e.overall)).filter(v=>v>=1&&v<=5);
+  const sat=scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:null;
+  const eligible=D.prs.filter(p=>p.evalReady&&inYear(p.evalReady.receiptDate,y)).length;
+  // تركيز الإنفاق وأداء الموردين بعد التوقيع من أداء الموردين الحالي
+  const vend=vendStats(Y).sort((a,b)=>b.total-a.total);
+  const vendTotal=vend.reduce((a,v)=>a+v.total,0);
+  const top=vend[0]||null;
+  const recAll=vend.reduce((a,v)=>a+v.nOn,0), onAll=vend.reduce((a,v)=>a+(v.on==null?0:v.on*v.nOn/100),0);
+  const dAll=vend.reduce((a,v)=>a+v.nDef,0), defAll=vend.reduce((a,v)=>a+(v.def==null?0:v.def*v.nDef/100),0);
+  return { y, prCount:prs.length, poCount:pos.length,
+    savings:compared?savings:null, compared, savedBuys,
+    cycleAvg, cycleN:cycles.length, sat, satN:scores.length, eligible,
+    response:eligible?scores.length/eligible*100:null,
+    topName:top?top.name:'', topShare:top&&vendTotal?top.total/vendTotal*100:null,
+    top3Share:vendTotal?vend.slice(0,3).reduce((a,v)=>a+v.total,0)/vendTotal*100:null,
+    vendCount:vend.length, vendTotal,
+    topVendors:vend.slice(0,4).map(v=>({name:v.name,total:v.total,share:vendTotal?v.total/vendTotal*100:null,on:v.on,def:v.def,grade:v.grade})),
+    onTime:pctOf(onAll,recAll), onN:recAll, defect:pctOf(defAll,dAll), defN:dAll,
+    badVend:vend.filter(v=>v.grade==='bad').length,
+    soon:agSoon().slice(0,4).map(r=>({vendor:r.a.vendor,subject:r.a.subject||'',end:ymd(r.a.endDate),t:r.x.t,lv:r.x.lv})) };
+}
+function impactCard(y){
+  const s=impactStats(y);
+  const risk=s.topShare==null?'—':s.topShare>=50?'تركيز عالٍ':s.topShare>=30?'تركيز متوسط':'موزّع';
+  const strip=`<div class="bn-strip" style="box-shadow:none">
+    <div><b class="num">${s.savings==null?'<span style="font-size:18px">لا بيانات كافية بعد</span>':N(int(s.savings))}</b><span>وفورات موثقة، ريال</span><small>${s.compared?`${N(s.savedBuys)} شراء بسعر أقل من السابق، من ${N(s.compared)} شراء مقارن`:'لا شراء مكرر بسعر وحدة قابل للمقارنة'}</small></div>
+    <div><b class="num">${s.cycleAvg==null?'—':N(Math.round(s.cycleAvg*10)/10)}</b><span>زمن دورة الشراء، يوم عمل</span><small>${s.cycleN?`من الطلب للاستلام · ${N(s.cycleN)} طلب مستلم`:'لا طلبات مستلمة بمسار زمني'}</small></div>
+    <div><b class="num">${s.sat==null?'—':N(s.sat.toFixed(2)+'/5')}</b><span>رضا الموظف</span><small>${s.satN?`${N(s.satN)} تقييم${s.response!=null?` · الاستجابة ${N(Math.round(s.response)+'%')}`:''}`:'لا تقييمات بعد'}</small></div>
+    <div><b class="num">${s.topShare==null?'—':N(Math.round(s.topShare)+'%')}</b><span>تركيز أكبر مورد · ${risk}</span><small>${s.topName?`${esc(s.topName)} · أكبر 3 موردين ${N(Math.round(s.top3Share||0)+'%')}`:'لا بيانات موردين'}</small></div></div>`;
+  const vendRows=s.topVendors.length?`<div class="rows">${s.topVendors.map(v=>`<div class="hrow"><div class="t"><b>${esc(v.name)}</b>${v.grade?` <span class="chip ${GRADE[v.grade][1]}">${GRADE[v.grade][0]}</span>`:''}<div class="note">في الموعد ${N(pctTxt(v.on))} · العيوب ${N(pctTxt(v.def))}</div></div><div class="bar"><i style="width:${Math.max(2,Math.min(100,v.share||0))}%"></i></div><div class="a">${N(int(v.total))} ريال · ${N(Math.round(v.share||0)+'%')}</div></div>`).join('')}</div>`
+    :'<div class="empty">لا بيانات موردين في هالسنة</div>';
+  const soonRows=s.soon.length?`<div class="rows">${s.soon.map(a=>`<div class="hrow"><div class="t"><b>${esc(a.vendor)}</b>${a.subject?`<div class="note">${esc(a.subject)}</div>`:''}</div><div><span class="chip ${a.lv==='bad'?'bad':'warn'}">${esc(a.t)}</span></div><div class="a">${N(a.end)}</div></div>`).join('')}</div>`
+    :'<div class="empty">لا اتفاقيات توريد قريبة الانتهاء</div>';
+  return `<div class="card pad"><div class="tools"><div><h2 style="margin:0">أثر المشتريات · ${y}</h2>
+    <p class="note" style="margin:2px 0 0">${N(s.prCount)} طلب شراء · ${N(s.poCount)} أمر شراء · التسليم في الموعد ${N(pctTxt(s.onTime))} · العيوب ${N(pctTxt(s.defect))}${s.badVend?` · ${N(s.badVend)} مورد يحتاج متابعة`:''}</p></div>
+    <span class="right"><a class="btn" href="#management-report">تقرير الإدارة</a></span></div>
+    ${strip}
+    <p class="note" style="margin:10px 0 0">الوفورات = (سعر الشراء السابق − السعر الحالي) × الكمية، لنفس الصنف والوحدة عند انخفاض السعر فقط.</p>
+    <div class="grid k2" style="margin-top:14px">
+      <div><h2 style="font-size:15px;margin:0 0 10px">أكبر الموردين إنفاقًا</h2>${vendRows}</div>
+      <div><h2 style="font-size:15px;margin:0 0 10px">اتفاقيات قريبة الانتهاء</h2>${soonRows}</div>
+    </div></div><div class="gap"></div>`;
+}
+
 function vProc(){
   const y = D.year, cnt = (arr,k)=>arr.filter(x=>x.status===k).length;
   const pos = poRows(y), nFile = pos.filter(r=>r.src==='file').length;
@@ -578,7 +647,7 @@ function vProc(){
   const recent = D.pos.filter(inSelYear).slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,25);
   const uncat = (window.BUDGET_2027_APPROVED && y===2027) ? D.pos.filter(o=>!o.cat && o.status!=='cancelled' && inSelYear(o)).length : 0;
   const years = [...new Set([new Date().getFullYear(), 2026, ...(window.BUDGET_2027_APPROVED?[2027]:[]), ...D.pos.map(o=>+ymd(o.date).slice(0,4)).filter(Boolean)])].filter(y=>window.BUDGET_2027_APPROVED||y!==2027).sort();
-  return `<div class="grid k4">
+  return impactCard(y) + `<div class="grid k4">
     <div class="kpi"><span class="l">طلبات جديدة · ${y}</span><span class="v">${N(open.filter(p=>p.status==='new').length)}</span></div>
     <div class="kpi"><span class="l">معتمدة · ${y}</span><span class="v">${N(open.filter(p=>p.status==='approved').length)}</span></div>
     <div class="kpi"><span class="l">أوامر قيد الانتظار · ${y}</span><span class="v">${N(recent.filter(o=>o.status==='issued').length)}</span></div>
