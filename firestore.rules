@@ -85,15 +85,23 @@ service cloud.firestore {
     }
 
     // رابط التقييم الخاص بالطلب المقفل: رمز عشوائي طويل، يُقرأ بالرابط فقط دون سرد
+    // بعد أول إرسال ناجح يُختم الرابط بـ submittedAt ويتقفل: لا يُفتح ولا يُرسل مرة ثانية
     match /proc_eval_link/{token} {
       allow get: if signedIn() && token.size() >= 32;
       allow list: if isTeam();
       allow create, update: if canProc()
         && token.size() >= 32
-        && request.resource.data.keys().hasOnly(['prId','prNo','poId','poNo','vendor','dept','requesterId','receiptDate','at','updatedAt'])
+        && request.resource.data.keys().hasOnly(['prId','prNo','poId','poNo','vendor','dept','requesterId','receiptDate','at','updatedAt','submittedAt'])
         && request.resource.data.prId is string && request.resource.data.prNo is string
-        && request.resource.data.poId is string && request.resource.data.poNo is string;
-      allow delete: if canProc();
+        && request.resource.data.poId is string && request.resource.data.poNo is string
+        && (resource == null || !('submittedAt' in resource.data)
+            || ('submittedAt' in request.resource.data && request.resource.data.submittedAt == resource.data.submittedAt));
+      // حامل الرابط يختمه مرة واحدة عند إرسال التقييم، دون تغيير أي حقل آخر
+      allow update: if signedIn() && token.size() >= 32
+        && !('submittedAt' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['submittedAt','updatedAt'])
+        && request.resource.data.submittedAt is int && request.resource.data.updatedAt is int;
+      allow delete: if canProc() && !('submittedAt' in resource.data);
     }
 
     // التقييم النهائي من الموظف بعد الاستلام: صاحب الطلب أو رابط التقييم الخاص، والفريق يقرأ
@@ -106,7 +114,8 @@ service cloud.firestore {
           && 'token' in request.resource.data && request.resource.data.token is string && request.resource.data.token.size() >= 32
           && evalLink().prId == id
           && evalLink().poId == request.resource.data.poId
-          && evalLink().requesterId == request.resource.data.requesterId;
+          && evalLink().requesterId == request.resource.data.requesterId
+          && !('submittedAt' in evalLink());
       }
       function evalValid() {
         return request.resource.data.keys().hasOnly(['prId','prNo','poId','poNo','token','vendor','dept','requesterId','receiptDate','overall','speed','quality','note','at','updatedAt'])
@@ -119,8 +128,10 @@ service cloud.firestore {
       }
       allow get: if isTeam() || (signedIn() && (resource == null ? evalOwner() : resource.data.requesterId == request.auth.uid));
       allow list: if isTeam() || (signedIn() && resource.data.requesterId == request.auth.uid);
-      allow create, update: if evalReady() && evalValid()
+      // إرسال واحد فقط: يُنشأ التقييم مرة، وبعدها يتقفل ولا يُعدَّل من الرابط ولا من صاحب الطلب
+      allow create: if evalReady() && evalValid()
         && ((evalOwner() && request.resource.data.requesterId == request.auth.uid) || evalByLink());
+      allow update: if false;
       allow delete: if false;
     }
 
