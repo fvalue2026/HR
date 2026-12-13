@@ -369,9 +369,8 @@
     return stage.label + ' · ' + stage.age + ' يوم عمل' + target + (stage.late ? ' · متأخر' : stage.near ? ' · قريب من الهدف' : '');
   }
 
-  /* رابط تعبئة استبيان رضا الموظف عن خدمة طلب الشراء (Microsoft Forms).
-     هذا رابط التعبئة للموظفين، وليس رابط تصميم النموذج. */
-  const SURVEY_URL = 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DQSIkWdsW0yxEjajBLZtrQAAAAAAAAAAAAO__qlgxJVUNVU5TE9ORjg3VU9FMkpRR0k4V01TVjFMTi4u';
+  /* التقييم النهائي صار داخل المنصة برابط خاص بكل طلب مقفل،
+     ولا يُستخدم رابط Microsoft Forms الخارجي السابق في الإيميل. */
 
   const cleanText = value => String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
   const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanText(value).toLowerCase());
@@ -400,7 +399,9 @@
     const name = cleanText(opts.name);
     const prNo = cleanText(opts.prNo);
     const poNo = cleanText(opts.poNo);
-    const subject = 'استبيان رضاك عن خدمة طلب الشراء';
+    const evalUrl = cleanText(opts.evalUrl);
+    if (!/^https?:\/\//.test(evalUrl)) return null;
+    const subject = 'التقييم النهائي لطلب الشراء';
     const requestRef = prNo ? 'طلب الشراء رقم ' + prNo : 'طلب الشراء';
     const orderRef = poNo ? ' (أمر الشراء رقم ' + poNo + ')' : '';
     const body = [
@@ -408,8 +409,8 @@
       '',
       'أُقفل ' + requestRef + orderRef + ' بعد استلامه.',
       '',
-      'نرجو تعبئة استبيان الرضا عن خدمة المشتريات لتطويرها وتحسين تجربتك:',
-      SURVEY_URL,
+      'نرجو تعبئة التقييم النهائي لعملية الشراء من الرابط الخاص بهذا الطلب:',
+      evalUrl,
       '',
       'ملاحظاتك محل تقديرنا. شاكرين تعاونك.',
       '',
@@ -449,7 +450,6 @@
     MATCH_MARGIN,
     poMatch,
     matchFollowIssues,
-    SURVEY_URL,
     validEmail,
     companyEmail,
     employeeEmailByName,
