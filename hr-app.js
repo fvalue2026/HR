@@ -942,6 +942,10 @@ function managementData(mm) {
   const icEntries = M().entries.filter(e => String(e.date || '').slice(0, 7) === mm);
   const events = (D.ic_events || []).filter(e => String(e.date || '').slice(0, 7) === mm)
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const evalsAll = ready ? (X.D.evals || []) : [];
+  const evalMonth = evalsAll.filter(e => PROC.dateKey(e.receiptDate || e.at).slice(0, 7) === mm);
+  const evalEligible = prs.filter(p => p.evalReady && String(p.evalReady.receiptDate || '').slice(0, 7) === mm).length;
+  const evalAvg = k => { const v = evalMonth.map(e => num(e[k])).filter(x => x >= 1 && x <= 5); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const onbResponses = (D.onb_responses || []).filter(r => PROC.dateKey(r.at).slice(0, 7) === mm);
   const onbScores = onbResponses.map(r => num(r.overall)).filter(v => v >= 1 && v <= 5);
   const onbHires = (D.onb_hires || []).filter(h => String(h.startDate || '').slice(0, 7) === mm);
@@ -955,6 +959,7 @@ function managementData(mm) {
     icOutside: icEntries.filter(e => e.paid && !e.budgetId).reduce((a, e) => a + num(e.amount), 0),
     icCommittedOutside: icEntries.filter(e => !e.paid && !e.budgetId).reduce((a, e) => a + num(e.amount), 0),
     icCustody: custodyTx.filter(t => t.cat === 'التواصل الداخلي' && t.icLink && !t.icDupOf).reduce((a, t) => a + num(t.amount), 0),
+    procEval: { count: evalMonth.length, eligible: evalEligible, avg: evalAvg('overall'), speed: evalAvg('speed'), quality: evalAvg('quality') },
     onb: { hires: onbHires.length, responses: onbResponses.length, scores: onbScores.length,
       avg: onbScores.length ? onbScores.reduce((a, b) => a + b, 0) / onbScores.length : null } };
 }
@@ -976,7 +981,7 @@ function managementSummaryRows(d) {
     ['الملتزم به للتواصل الداخلي في الشهر', Math.round(d.icCommitted * 100) / 100, `ريال، أوامر وطلبات غير مقفلة تنقص المتاح ولا تدخل المصروف الفعلي · داخل الميزانية ${Math.round((d.icCommitted - d.icCommittedOutside) * 100) / 100} · خارج الميزانية ${Math.round(d.icCommittedOutside * 100) / 100}`],
     ['فعاليات الشهر', d.events.length, `${d.events.filter(e => e.status === 'done').length} منفذة`],
     ['رضا الانضمام', d.onb.avg == null ? '—' : Math.round(d.onb.avg * 100) / 100, d.onb.scores ? `من 5 · ${d.onb.scores} رد في الشهر` : 'لا ردود رضا انضمام في الشهر'],
-    ['رضا خدمة المشتريات', 'غير مضمّن', 'نتائجه في Microsoft Forms خارج المنصة']
+    ['تقييم الموظف النهائي لعملية الشراء', d.procEval.avg == null ? '—' : Math.round(d.procEval.avg * 100) / 100, d.procEval.count ? `من 5 · ${d.procEval.count} تقييم · نسبة الاستجابة ${d.procEval.eligible ? Math.round(d.procEval.count / d.procEval.eligible * 100) : 0}% · سرعة التنفيذ ${d.procEval.speed == null ? '—' : Math.round(d.procEval.speed * 100) / 100} · جودة المستلم ${d.procEval.quality == null ? '—' : Math.round(d.procEval.quality * 100) / 100}` : 'لا تقييمات موظفين في الشهر']
   ];
 }
 function managementSheets(d) {
@@ -995,6 +1000,7 @@ function managementSheets(d) {
     ['الانتهاءات الحكومية', d.gov.map(r => ({ 'البند': r.title || '', 'النوع': GOV_CAT[r.category] || r.category || '', 'الجهة': r.agency || '', 'الرقم المرجعي': r.referenceNo || '', 'تاريخ الانتهاء': r.expiryDate || '', 'الحالة': GOV_ST[r.status] || r.status || 'ساري', 'القيمة': r.value === '' || r.value == null ? '' : num(r.value) }))],
     ['مؤشرات الأداء', kpiRows],
     ['التواصل والفعاليات', d.events.map(e => ({ 'التاريخ': e.date || '', 'الفعالية': e.name || '', 'النوع': e.type || e.dept || '', 'الحالة': EV_ST[e.status] || e.status || '', 'المصروف الفعلي': Math.round(eventCost(e.id).filter(x => x.paid).reduce((a, x) => a + num(x.amount), 0) * 100) / 100, 'الملتزم به': Math.round(eventCost(e.id).filter(x => !x.paid).reduce((a, x) => a + num(x.amount), 0) * 100) / 100 }))],
+    ['تقييم عملية الشراء', [{ 'تقييمات الموظفين في الشهر': d.procEval.count, 'طلبات مستلمة بانتظار التقييم أو مقيّمة': d.procEval.eligible, 'نسبة الاستجابة %': d.procEval.eligible ? Math.round(d.procEval.count / d.procEval.eligible * 100) : '', 'الرضا العام من 5': d.procEval.avg == null ? '' : Math.round(d.procEval.avg * 100) / 100, 'سرعة التنفيذ من 5': d.procEval.speed == null ? '' : Math.round(d.procEval.speed * 100) / 100, 'جودة المستلم من 5': d.procEval.quality == null ? '' : Math.round(d.procEval.quality * 100) / 100, 'ملاحظة': 'ملخص دون أسماء موظفين' }]],
     ['رضا الانضمام', [{ 'موظفون جدد بدأوا في الشهر': d.onb.hires, 'ردود الاستبيان في الشهر': d.onb.responses, 'الرضا العام من 5': d.onb.avg == null ? '' : Math.round(d.onb.avg * 100) / 100, 'ملاحظة': 'ملخص دون أسماء؛ رضا المشتريات خارج المنصة' }]]
   ];
 }
@@ -1050,7 +1056,7 @@ ${box('المصروف الفعلي للتواصل', money(d.icTotal), `ريال 
 ${box('الملتزم به للتواصل', money(d.icCommitted), `ريال · داخل الميزانية ${money(d.icCommitted - d.icCommittedOutside)} · خارجها ${money(d.icCommittedOutside)}`)}
 ${box('فعاليات الشهر', d.events.length, `${d.events.filter(e => e.status === 'done').length} منفذة`)}
 ${box('رضا الانضمام', d.onb.avg == null ? '—' : d.onb.avg.toFixed(2), d.onb.scores ? `من 5 · ${d.onb.scores} رد` : 'لا ردود في الشهر')}</div>
-<p class="mut">رضا خدمة المشتريات غير مضمّن لأن نتائجه في Microsoft Forms خارج المنصة.</p>
+<p class="mut">تقييم الموظف النهائي لعملية الشراء: ${d.procEval.avg == null ? '—' : d.procEval.avg.toFixed(2)} من 5 · ${d.procEval.count} تقييم · نسبة الاستجابة ${d.procEval.eligible ? Math.round(d.procEval.count / d.procEval.eligible * 100) : 0}%.</p>
 <footer><span>تقرير الإدارة — قيمة المالية</span><span dir="ltr">Value Capital · Internal Use Only</span></footer>
 <div class="pb"><button onclick="print()">طباعة أو حفظ PDF</button></div></body></html>`;
 }

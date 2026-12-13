@@ -27,7 +27,7 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=5"></script>
-<script src="hr-app.js?v=50"></script>
+<script src="hr-app.js?v=51"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -149,7 +149,7 @@ const actor = () => (D.user && D.user.email) || '';
 const pctCls = p => p>=100?'bad':p>=80?'warn':'ok';
 
 /* ===== الحالة ===== */
-const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:Number(today().slice(0,4)), prs:[], pos:[], cus:[], ctx:[], budget:null,
+const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:Number(today().slice(0,4)), prs:[], pos:[], evals:[], cus:[], ctx:[], budget:null,
   loaded:{}, err:'', sel:null, edit:null, unsub:[], ags:[], agErr:'', agEdit:null, hist:null, km:today().slice(0,7), ky:Number(today().slice(0,4)) };
 
 (function init(){
@@ -193,6 +193,7 @@ function subscribe(){
   const sub = (name, ref, key, map) => D.unsub.push(ref.onSnapshot(s => { D[key]=s.docs.map(d=>map?map(d):({id:d.id,...d.data()})); D.loaded[key]=true; softRender(); }, onErr(name)));
   sub('طلبات الشراء', D.db.collection('pr'), 'prs', d=>normDept({id:d.id,...d.data()}));
   sub('أوامر الشراء', D.db.collection('po'), 'pos', d=>normDept({id:d.id,...d.data()}));
+  D.unsub.push(D.db.collection('proc_eval').onSnapshot(s=>{ D.evals=s.docs.map(d=>({id:d.id,...d.data()})); softRender(); }, ()=>{}));
   sub('العهد', D.db.collection('custody'), 'cus');
   sub('حركات العهدة', D.db.collection('custodyTx'), 'ctx');
   D.unsub.push(D.db.collection('docs').onSnapshot(s => { D.docs=s.docs.map(d=>({id:d.id,...d.data()})); softRender(); }, ()=>{}));
@@ -585,10 +586,10 @@ function vProc(){
    ${open.map(p=>{const st=PROC.prStage(p);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td>${esc(st?PROC.stageText(st):'—')}</td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
   </div><div class="gap"></div>
   <div class="card pad"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${(window.BUDGET_2027_APPROVED&&y===2027)?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختاري تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط'}</p>
-   ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الإدارة</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>المرحلة الحالية</th></tr>
+   ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الإدارة</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>المرحلة الحالية</th><th>تقييم الموظف</th></tr>
    ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.vendorName||'')}</td><td>${esc(o.dept||'')}</td>
      <td>${(window.BUDGET_2027_APPROVED&&y===2027)?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
-     <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}${(()=>{ const m=o.status!=='cancelled'?PROC.poMatch(o,D.pos):null; return m&&['review','incomplete'].includes(m.status)?` · <b>${esc(m.label)}</b>`:''; })()}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
+     <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}${(()=>{ const m=o.status!=='cancelled'?PROC.poMatch(o,D.pos):null; return m&&['review','incomplete'].includes(m.status)?` · <b>${esc(m.label)}</b>`:''; })()}</td><td>${(()=>{ const ev=(D.evals||[]).find(e=>e.id===o.prId); return ev?`${ev.overall}/5`:['received','closed'].includes(o.status)&&o.prId?'بانتظار التقييم':'—'; })()}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
   </div>`;
 }
 
