@@ -16,7 +16,6 @@
 .card,.panel,.kpi,.stat,.section,.totals-box,.dxbox{border-radius:var(--bn-r)!important;box-shadow:none!important;border-color:var(--bn-line)!important}
 .btn,.sbtn,.who,.inp,input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:12px!important}
 .btn,.sbtn{box-shadow:none!important}
-.hero,.welcome,.wl{border-radius:22px!important}
 .nav a[aria-current=page],nav button.on{background:var(--bn-tint)!important;color:var(--bn-tint-ink)!important;border-radius:12px!important}
 .nav a[aria-current=page]::before,nav button.on::before{display:none!important}
 .page-head h2{font-weight:800!important;letter-spacing:-.01em}
