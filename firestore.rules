@@ -84,6 +84,26 @@ service cloud.firestore {
       allow delete: if canProc() && !('signedAt' in resource.data);
     }
 
+    // التقييم النهائي من الموظف بعد الاستلام: صاحب الطلب فقط، والفريق يقرأ
+    match /proc_eval/{id} {
+      function evalOwner() { return signedIn() && get(/databases/$(database)/documents/pr/$(id)).data.requesterId == request.auth.uid; }
+      function evalReady() { return 'evalReady' in get(/databases/$(database)/documents/pr/$(id)).data; }
+      function evalValid() {
+        return request.resource.data.keys().hasOnly(['prId','poId','poNo','vendor','dept','requesterId','receiptDate','overall','speed','quality','note','at','updatedAt'])
+          && request.resource.data.prId == id
+          && request.resource.data.requesterId == request.auth.uid
+          && request.resource.data.poId == get(/databases/$(database)/documents/pr/$(id)).data.evalReady.poId
+          && request.resource.data.overall is int && request.resource.data.overall >= 1 && request.resource.data.overall <= 5
+          && request.resource.data.speed is int && request.resource.data.speed >= 1 && request.resource.data.speed <= 5
+          && request.resource.data.quality is int && request.resource.data.quality >= 1 && request.resource.data.quality <= 5
+          && request.resource.data.note is string && request.resource.data.note.size() <= 500;
+      }
+      allow get: if isTeam() || (signedIn() && (resource == null ? evalOwner() : resource.data.requesterId == request.auth.uid));
+      allow list: if isTeam() || (signedIn() && resource.data.requesterId == request.auth.uid);
+      allow create, update: if evalOwner() && evalReady() && evalValid();
+      allow delete: if false;
+    }
+
     // العهد: الفريق يضيف ويعدل، والإقفال والحذف لصاحبة النظام فقط
     match /custody/{id} {
       allow read: if isTeam();
