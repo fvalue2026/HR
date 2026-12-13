@@ -59,7 +59,10 @@ service cloud.firestore {
 
     // طلبات الشراء: أي موظف يقدّم طلبه، والفريق يعتمد ويدير
     match /pr/{id} {
-      allow read:   if isTeam() || (signedIn() && resource.data.requesterId == request.auth.uid);
+      // get منفصلة عن list: معاملة الترقيم تقرأ السجل الجديد قبل إنشائه للتأكد أنه غير موجود،
+      // فتُسمح قراءة السجل غير الموجود للمسجل، وتبقى قراءة الموجود لصاحبه أو الفريق فقط
+      allow get:    if isTeam() || (signedIn() && (resource == null || resource.data.requesterId == request.auth.uid));
+      allow list:   if isTeam() || (signedIn() && resource.data.requesterId == request.auth.uid);
       allow create: if canProc() || (signedIn()
                         && request.resource.data.requesterId == request.auth.uid
                         && request.resource.data.status == 'new');
