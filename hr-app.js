@@ -622,7 +622,7 @@ const NOYEAR = new Set(['new-today', 'follow-up', 'management-report', 'dept-cos
 function shell() {
   $('#app').innerHTML = `<div class="app">
     <aside class="side" id="side" aria-label="القائمة">
-      <div class="brandbox"><img src="logo.png" alt="قيمة المالية"><span><b>مدار قيمة</b><small>قيمة المالية · الموارد البشرية</small></span></div>
+      <div class="brandbox"><img src="logo.png" alt="قيمة المالية"><span><b>مدار قيمة</b><small>قيمة المالية · الموارد البشرية</small></span><div class="nv-me" id="nvMe"></div></div>
       <nav class="nav" id="nav"></nav>
       <div class="foot" id="sideFoot"></div>
     </aside>
@@ -661,6 +661,9 @@ function renderNav() {
   }).join('');
   $$('#nav .grp').forEach(b => b.onclick = () => { S.open[b.dataset.grp] = b.getAttribute('aria-expanded') !== 'true'; lsSet('vc-hr-nav2', JSON.stringify(S.open)); renderNav(); });
   $$('#nav a').forEach(x => x.addEventListener('click', () => { $('#side').classList.toggle('open', false); $('#menuB').setAttribute('aria-expanded', 'false'); }));
+  /* بطاقة المستخدم أعلى القائمة: أول حرف من الاسم، والاسم، والإيميل */
+  const me = $('#nvMe');
+  if (me && S.uid) { const nm = (ACC.nameOf && ACC.nameOf(S.uid)) || S.uid.split('@')[0]; me.innerHTML = `<div class="nv-av" aria-hidden="true">${esc([...nm][0] || '')}</div><b>${esc(nm)}</b><small>${esc(S.uid)}</small>`; }
   const ap = currentApproved(S.year), y = ap ? icYear(S.year) : null;
   const avail = ap ? num(ap.amount) - y.byB[ap.id].spent - y.byB[ap.id].committed : null;
   const X = DASH(), cu = X && X.custody();
