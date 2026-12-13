@@ -26,8 +26,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=8"></script>
-<script src="hr-app.js?v=59"></script>
+<script src="proc-common.js?v=9"></script>
+<script src="hr-app.js?v=62"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=4"></script>
 <script src="onboarding.js?v=3"></script>
@@ -939,7 +939,8 @@ function empFromDesc(desc){
   const full=emps.find(m=>m.name && nd.includes(empNorm(m.name))); if (full) return full.name;
   const matchName=name=>{ const n=empNorm(name), w=n.split(' ').filter(Boolean); if(w.length<2) return null;
     const exact=emps.find(m=>empNorm(m.name)===n); if(exact) return exact;
-    const c=emps.filter(m=>{ const mw=empNorm(m.name).split(' ').filter(Boolean); return mw.length>=2 && mw[0]===w[0] && (mw[mw.length-1]===w[w.length-1] || w.every((x,i)=>mw[i]===x)); });
+    const tok=v=>empNorm(v).split(' ').filter(Boolean).map(x=>x.length>3&&x.startsWith('ال')?x.slice(2):x), wt=tok(name);
+    const c=emps.filter(m=>{ const mw=tok(m.name); return mw.length>=2 && mw[0]===wt[0] && wt.every(x=>mw.includes(x)); });
     return c.length===1?c[0]:null; };
   const m=String(desc||'').match(/(?:عيد\s*ميلاد|ميلاد|إكمال\s*(?:سنة|عام)|اكمال\s*(?:سنة|عام)|تكريم|استقرار)\s+(.+)$/);
   if (m) { const name=m[1].split(/[-–—،,|/]/)[0].replace(/[0-9٠-٩].*$/,'').replace(/[.!؟?]+$/,'').trim();

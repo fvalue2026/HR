@@ -204,16 +204,24 @@ async function saveConfig(doc, data, label) {
 /* ---------- الحسابات المشتركة (احتساب كل تكلفة مرة واحدة) ---------- */
 
 /* اسم الموظف من وصف حركة العهدة، مثل: ذا شفز - عيد ميلاد هاني الصادق */
-const empNorm = v => String(v || '').replace(/[ً-ٰٟ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+const empNorm = v => String(v || '').replace(/[ً-ٰٟـ]/g, '').replace(/[إأآٱ]/g, 'ا').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+/* مقارنة أجزاء الاسم دون «ال» التعريف، فالمكتوب مختصرًا يقابل الكامل في السجل */
+const empTok = v => empNorm(v).split(' ').filter(Boolean).map(x => x.length > 3 && x.startsWith('ال') ? x.slice(2) : x);
+/* اختلاف حرف واحد في جزء من الاسم (مثل الصاداق/الصادق) لا يمنع الربط إذا كان المقابل وحيدًا */
+const empTokEq = (a, b) => { if (a === b) return true; if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, diff = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; } else { if (++diff > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } }
+  return diff + (a.length - i) + (b.length - j) <= 1; };
 function empMatchName(name) {
   const n = empNorm(name); if (!n) return null;
   const exact = D.ic_employees.find(m => empNorm(m.name) === n);
   if (exact) return exact;
-  /* اسم مختصر (الاسم الأول والأخير) يقابل الاسم الكامل في السجل إذا كان المقابل وحيدًا */
-  const w = n.split(' ').filter(Boolean);
+  const w = empTok(name);
   if (w.length < 2) return null;
-  const cands = D.ic_employees.filter(m => { const mw = empNorm(m.name).split(' ').filter(Boolean);
-    return mw.length >= 2 && mw[0] === w[0] && (mw[mw.length - 1] === w[w.length - 1] || w.every((x, i) => mw[i] === x)); });
+  const tokExact = D.ic_employees.filter(m => empTok(m.name).join(' ') === w.join(' '));
+  if (tokExact.length === 1) return tokExact[0];
+  /* الاسم المكتوب (الأول والثاني، أو الأول والأخير، أو أجزاء من الكامل) يقابل السجل إذا كان المقابل وحيدًا */
+  const cands = D.ic_employees.filter(m => { const mw = empTok(m.name);
+    return mw.length >= 2 && empTokEq(mw[0], w[0]) && w.every(x => mw.some(y => empTokEq(x, y))); });
   return cands.length === 1 ? cands[0] : null;
 }
 function empFromDesc(desc) {
@@ -279,7 +287,10 @@ function M() {
       const b = (t.icBudgetId && D.ic_budgets.find(x => x.id === t.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
       const ev = t.icEventId ? D.ic_events.find(e => e.id === t.icEventId) : null;
       entries.push({ src: 'cust', id: t.id, title: t.desc || 'مصروف عهدة', amount: num(t.amount), paid: true, date: d, year: b ? Number(b.year) : yOf(d),
-        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي', empName: t.empName || empFromDesc(t.desc), empId: (empMatchName(t.empName || empFromDesc(t.desc)) || {}).id || '' });
+        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي',
+        /* الاسم المحفوظ إن طابق السجل، وإلا المستخرج من الوصف؛ فلا يحجب اسم قديم غير مطابق ربطَ الحركة بموظفها */
+        empName: (() => { const en = empFromDesc(t.desc), keep = empMatchName(t.empName) ? t.empName : (en || t.empName || ''), mm = empMatchName(keep); return mm ? mm.name : keep; })(),
+        empId: (empMatchName(empMatchName(t.empName) ? t.empName : (empFromDesc(t.desc) || t.empName)) || {}).id || '' });
     }
   }
   for (const e of entries) e.kind = e.paid ? 'actual' : 'committed';
@@ -292,7 +303,11 @@ function M() {
     if (l) { e.lineId = l.id; e.budgetId = l.budgetId; } else if (a.budgetId) { e.budgetId = a.budgetId; e.lineId = ''; }
     if (e.budgetId && bYear[e.budgetId]) e.year = bYear[e.budgetId];
     if (a.eventId) e.eventId = evOk(a.eventId);
-    e.subItem = a.subItem || ''; e.empId = a.empId || (empMatchName(a.empName || e.empName) || {}).id || ''; if (a.empName) e.empName = a.empName; e.dept = a.dept || ''; e.linked = true;
+    e.subItem = a.subItem || '';
+    /* ربط يدوي سابق بلا موظف لا يحجب الاسم المستخرج من وصف العهدة */
+    e.empId = a.empId || (empMatchName(a.empName) || {}).id || (empMatchName(e.empName) || {}).id || e.empId || '';
+    if (a.empName && (empMatchName(a.empName) || !e.empName)) e.empName = (empMatchName(a.empName) || {}).name || a.empName;
+    e.dept = a.dept || ''; e.linked = true;
   }
   memo.links = lk;
   /* الإقفال المالي والتصنيف التاريخي (ic_archive بنوع spmeta): ما يغيّر المبالغ ولا التواريخ، يحدد حالة المتابعة فقط */
@@ -1571,10 +1586,11 @@ function spendRows(y) {
   const empByName = Object.fromEntries(D.ic_employees.map(e => [String(e.name || '').trim(), e.id]));
   for (const r of D.ic_requests) {
     if (!(bIds.has(r.budgetId) || (!r.budgetId && yOf(r.date) === y))) continue;
-    const emp = empById(r.empId);
+    const custTx = r.custId && DASH() ? (DASH().D.ctx || []).find(t => t.id === r.custId) : null;
+    const emp = empById(r.empId) || empMatchName(r.beneficiary) || (custTx ? empMatchName(custTx.empName) || empMatchName(empFromDesc(custTx.desc)) : null);
     rows.push({ key: 'ic:' + r.id, src: 'ic', date: r.date || '', title: r.title, who: r.beneficiary || r.vendor || '', type: spType(r), budgetId: r.budgetId || '', lineId: r.lineId || '',
       eventId: (() => { const ev = D.ic_events.find(e => e.id === (r.eventId || (r.procId ? prEv(r.procId) : ''))); return ev && ev.status !== 'cancelled' ? ev.id : ''; })(), amount: num(r.amount), counted: IC_COUNT.has(r.status), st: r.status, chip: stChip(IC_ST, r.status),
-      sub: r.subItem || '', emp: emp ? emp.name : (r.beneficiary || ''), empKey: emp ? emp.id : (empByName[String(r.beneficiary || '').trim()] || ''),
+      sub: r.subItem || '', emp: emp ? emp.name : (r.beneficiary || (custTx ? empFromDesc(custTx.desc) : '')), empKey: emp ? emp.id : (empByName[String(r.beneficiary || '').trim()] || ''),
       /* تحتاج ربط: حركة بدون تاريخ، أو على ميزانية بدون بند (خارج الميزانية اختيار مقصود فما تنحسب منها) */
       need: !r.date || (!!r.budgetId && !r.lineId),
       inv: r.invoiceNo || (r.paidDate ? 'سُدد ' + r.paidDate : ''), vendor: r.vendor || '', link: r.procId || r.poId || r.custId ? `<span class="chip co" title="محتسب مرة واحدة">${ico('link')} ${r.custId ? 'عهدة' : r.poId ? 'أمر شراء' : 'طلب شراء'}</span>` : '' });
@@ -1725,7 +1741,7 @@ function linkForm(src, id) {
     onSave: async x => {
       const lineId = x.budgetId ? x.lineId || '' : '';
       const empName = src === 'cust' ? String(x.empName || '').trim() : '';
-      const empMatch = empName ? D.ic_employees.find(m => empNorm(m.name) === empNorm(empName)) : null;
+      const empMatch = empName ? empMatchName(empName) : null;
       await save('ic_archive', { ...x, kind: 'link', src, srcId: id, budgetId: x.budgetId || '', lineId, subItem: lineId ? x.subItem || '' : '', empId: src === 'cust' ? (empMatch ? empMatch.id : '') : x.empId || '', empName, at: nowISO() }, 'ربط: ' + e.title);
       if (lineId && x.subItem) await addSubToLine(lineId, x.subItem);
     },
@@ -1827,7 +1843,7 @@ const ENT_LINE = { birthday: /ميلاد/, y1: /استقرار|سنة/, y5: /5 �
 function entReqs(a, y) {
   const n = String(a.emp.name || '').trim(), re = ENT_LINE[a.kind];
   if (!re) return [];
-  return [...D.ic_requests.filter(r => IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y && (r.empId ? r.empId === a.emp.id : String(r.beneficiary || '').trim() === n) && re.test(lineName(r.lineId) + ' ' + r.title)),
+  return [...D.ic_requests.filter(r => IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y && (r.empId ? r.empId === a.emp.id : String(r.beneficiary || '').trim() === n || (empMatchName(r.beneficiary) || {}).id === a.emp.id) && re.test(lineName(r.lineId) + ' ' + r.title)),
     /* حركات العهدة والمشتريات المربوطة بالموظف من التواصل الداخلي */
     ...M().entries.filter(e => e.src !== 'ic' && (e.empId === a.emp.id || (e.empName && (empMatchName(e.empName) || {}).id === a.emp.id)) && (e.date ? yOf(e.date) : e.year) === y && re.test(lineName(e.lineId) + ' ' + (e.subItem || '') + ' ' + e.title))];
 }
@@ -1841,8 +1857,8 @@ const entAmtHtml = (a, y) => entPaid(a, y) ? fmt(entActual(a, y)) : '<span class
 function empEntNote(e) {
   const y = S.year, list = annivs(y).filter(a => ENT_K[a.kind] && a.emp.id === e.id);
   /* كل ما صُرف للموظف هذه السنة (الحركات المرتبطة به بالاختيار) */
-  const sp = [...D.ic_requests.filter(r => r.empId === e.id && IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y),
-    ...M().entries.filter(x => x.src !== 'ic' && x.empId === e.id && (x.date ? yOf(x.date) : x.year) === y)].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const sp = [...D.ic_requests.filter(r => (r.empId === e.id || (!r.empId && (empMatchName(r.beneficiary) || {}).id === e.id)) && IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y),
+    ...M().entries.filter(x => x.src !== 'ic' && (x.empId === e.id || (x.empName && (empMatchName(x.empName) || {}).id === e.id)) && (x.date ? yOf(x.date) : x.year) === y)].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const spHtml = sp.length ? `<div style="margin-top:8px"><b>المصروف للموظف ${y}</b> · <span class="num">${fmt(sp.reduce((a, r) => a + num(r.amount), 0))}</span> ريال<ul style="margin:6px 0 0;padding-inline-start:18px">${sp.map(r => `<li>${esc(lineName(r.lineId) || r.title)}${r.subItem ? ' · ' + esc(r.subItem) : ''} · <span class="num">${esc(r.date || '—')}</span> · <span class="num">${fmt(r.amount)}</span> ريال</li>`).join('')}</ul></div>` : '';
   if (!list.length) return `استحقاقات ${y}: لا توجد استحقاقات لهذا الموظف هذه السنة.${spHtml}`;
   return `<b>استحقاقات ${y}</b><ul style="margin:6px 0 0;padding-inline-start:18px">${list.map(a => `<li>${esc(ENT_K[a.kind])} · <span class="num">${esc(a.date)}</span> · ${entPaid(a, y) ? `<span class="num">${fmt(entActual(a, y))}</span> ريال` : '—'} · ${entStChip(a, y)}</li>`).join('')}</ul>${spHtml}`;
