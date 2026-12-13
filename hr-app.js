@@ -80,7 +80,9 @@ const typeChip = t => `<span class="chip ${SP_TC[t] || 'mut'}">${esc(SP_TYPES[t]
 const PR_ST = { draft: 'مسودة', submitted: 'بانتظار الاعتماد', approved: 'معتمد', ordered: 'صدر أمر الشراء', received: 'تم الاستلام', paid: 'مسدد', rejected: 'مرفوض', cancelled: 'ملغى' };
 const PR_COUNT = new Set(['approved', 'ordered', 'received', 'paid']);
 const B_ST = { approved: 'معتمدة', proposed: 'مقترحة', unknown: 'بدون اعتماد', closed: 'مغلقة' };
-const EV_ST = { planned: 'مخطط', done: 'منفذ', cancelled: 'ملغى' };
+const EV_ST = { planned: 'مخطط لها', prep: 'تحت التجهيز', pending: 'بانتظار الاعتماد', ready: 'جاهزة للتنفيذ', done: 'منفذة', postponed: 'مؤجلة', cancelled: 'ملغاة', closed: 'مكتملة ومقفلة' };
+/* المنفذة تشمل «مكتملة ومقفلة» */
+const evIsDone = e => !!e && (e.status === 'done' || e.status === 'closed');
 const EV_TYPES = ['مناسبة وطنية', 'مناسبة إسلامية', 'يوم عالمي', 'مناسبة مؤسسية', 'مناسبة موظفين'];
 const PRIOS = ['عالية', 'متوسطة', 'منخفضة'];
 const ROLES = { admin: 'مالك النظام', all: 'الفريق' };
@@ -992,7 +994,7 @@ function managementSummaryRows(d) {
     ['انتهاءات حكومية ضمن مهلة التنبيه', d.gov.length, 'منتهية أو خلال 90 يومًا أو مهلة أبكر مسجلة'],
     ['المصروف الفعلي للتواصل الداخلي في الشهر', Math.round(d.icTotal * 100) / 100, `ريال، كل تكلفة مرة واحدة · داخل الميزانية ${Math.round((d.icTotal - d.icOutside) * 100) / 100} · خارج الميزانية ${Math.round(d.icOutside * 100) / 100}`],
     ['الملتزم به للتواصل الداخلي في الشهر', Math.round(d.icCommitted * 100) / 100, `ريال، أوامر وطلبات غير مقفلة تنقص المتاح ولا تدخل المصروف الفعلي · داخل الميزانية ${Math.round((d.icCommitted - d.icCommittedOutside) * 100) / 100} · خارج الميزانية ${Math.round(d.icCommittedOutside * 100) / 100}`],
-    ['فعاليات الشهر', d.events.length, `${d.events.filter(e => e.status === 'done').length} منفذة`],
+    ['فعاليات الشهر', d.events.length, `${d.events.filter(evIsDone).length} منفذة`],
     ['رضا الانضمام', d.onb.avg == null ? '—' : Math.round(d.onb.avg * 100) / 100, d.onb.scores ? `من 5 · ${d.onb.scores} رد في الشهر` : 'لا ردود رضا انضمام في الشهر'],
     ['تقييم الموظف النهائي لعملية الشراء', d.procEval.avg == null ? '—' : Math.round(d.procEval.avg * 100) / 100, d.procEval.count ? `من 5 · ${d.procEval.count} تقييم · نسبة الاستجابة ${d.procEval.eligible ? Math.round(d.procEval.count / d.procEval.eligible * 100) : 0}% · سرعة التنفيذ ${d.procEval.speed == null ? '—' : Math.round(d.procEval.speed * 100) / 100} · جودة المستلم ${d.procEval.quality == null ? '—' : Math.round(d.procEval.quality * 100) / 100}` : 'لا تقييمات موظفين في الشهر']
   ];
@@ -1067,7 +1069,7 @@ ${T(['البند', 'الجهة', 'الانتهاء', 'الحالة'], d.gov.map(
 <h2>التواصل الداخلي ورضا الانضمام</h2><div class="boxes">
 ${box('المصروف الفعلي للتواصل', money(d.icTotal), `ريال · داخل الميزانية ${money(d.icTotal - d.icOutside)} · خارجها ${money(d.icOutside)}`)}
 ${box('الملتزم به للتواصل', money(d.icCommitted), `ريال · داخل الميزانية ${money(d.icCommitted - d.icCommittedOutside)} · خارجها ${money(d.icCommittedOutside)}`)}
-${box('فعاليات الشهر', d.events.length, `${d.events.filter(e => e.status === 'done').length} منفذة`)}
+${box('فعاليات الشهر', d.events.length, `${d.events.filter(evIsDone).length} منفذة`)}
 ${box('رضا الانضمام', d.onb.avg == null ? '—' : d.onb.avg.toFixed(2), d.onb.scores ? `من 5 · ${d.onb.scores} رد` : 'لا ردود في الشهر')}</div>
 <p class="mut">تقييم الموظف النهائي لعملية الشراء: ${d.procEval.avg == null ? '—' : d.procEval.avg.toFixed(2)} من 5 · ${d.procEval.count} تقييم · نسبة الاستجابة ${d.procEval.eligible ? Math.round(d.procEval.count / d.procEval.eligible * 100) : 0}%.</p>
 <footer><span>تقرير الإدارة — قيمة المالية</span><span dir="ltr">Value Capital · Internal Use Only</span></footer>
@@ -1349,6 +1351,7 @@ function icReqForm(rec) {
   });
 }
 function evForm(rec) {
+  if (window.ICE && ICE.form) return ICE.form(rec);   // نموذج الفعالية الموسّع (ic-events.js)
   const isNew = !rec.id;
   const v = isNew ? { id: newId('e'), name: '', date: '', type: 'يوم عالمي', priority: 'متوسطة', status: 'planned', estCost: '', planBudget: '', idea: '', execution: '', vendor: '', note: '', hijri: '', nameEn: '', budgetId: '', lineId: '', ...rec } : rec;
   openForm({
@@ -1364,10 +1367,11 @@ function evForm(rec) {
   });
 }
 function evDetail(id) {
+  if (window.ICE && ICE.profile) return ICE.profile(id);   // ملف الفعالية (ic-events.js)
   const e = D.ic_events.find(x => x.id === id); if (!e) return;
   const ent = eventCost(id), sum = ent.filter(x => x.paid).reduce((a, x) => a + x.amount, 0), com = ent.filter(x => !x.paid).reduce((a, x) => a + x.amount, 0);
   const hist = (e.costItems || []).length ? `<h4 style="margin:16px 0 6px">تفصيل التكاليف المسجّلة من الإكسل</h4>${table([{ h: 'البند', v: c => esc(c.item) }, { h: 'المبلغ', n: 1, v: c => fmt(c.amount) }], e.costItems, { total: ['الإجمالي', fmt(e.costItems.reduce((a, c) => a + num(c.amount), 0))] })}` : '';
-  openModal(e.name, `<dl class="kv"><dt>التاريخ</dt><dd>${esc(dateAr(e.date))}${e.hijri ? ' · ' + esc(e.hijri) : ''}</dd><dt>النوع</dt><dd><span class="chip ${evKind(e)}">${esc(e.type || e.dept || '—')}</span> ${stChip(EV_ST, e.status, ['done'])}</dd>
+  openModal(e.name, `<dl class="kv"><dt>التاريخ</dt><dd>${esc(dateAr(e.date))}${e.hijri ? ' · ' + esc(e.hijri) : ''}</dd><dt>النوع</dt><dd><span class="chip ${evKind(e)}">${esc(e.type || e.dept || '—')}</span> ${stChip(EV_ST, e.status, ['done', 'closed'])}</dd>
       <dt>الفكرة</dt><dd>${esc(e.idea || '—')}</dd>${e.execution ? `<dt>المنفّذ</dt><dd>${esc(e.execution)}</dd>` : ''}<dt>التقديري</dt><dd class="num">${fmt(e.estCost)} ريال${e.planBudget ? ` · مقترح الخطة ${fmt(e.planBudget)}` : ''}</dd>
       <dt>المصروف الفعلي</dt><dd><b class="num">${fmt(sum)} ريال</b></dd><dt>الملتزم به</dt><dd><b class="num">${fmt(com)} ريال</b></dd>${e.note ? `<dt>ملاحظات</dt><dd>${esc(e.note)}</dd>` : ''}</dl>
       <h4 style="margin:16px 0 6px">الطلبات المرتبطة</h4>${table([{ h: 'النوع', v: x => x.src === 'ic' ? typeChip(spType(D.ic_requests.find(r => r.id === x.id))) : x.src === 'cust' ? '<span class="chip mut">عهدة</span>' : typeChip('po') }, { h: 'البيان', v: x => esc(x.title) }, { h: 'التاريخ', v: x => esc(x.date || '—'), nw: 1 }, { h: 'المبلغ', n: 1, v: x => fmt(x.amount) }], ent, { empty: 'لا توجد طلبات مرتبطة بعد' })}${hist}`,
@@ -1468,7 +1472,7 @@ PAGES['ic-dashboard'] = {
     const unkSum = unk.reduce((a, b) => a + ic.byB[b.id].spent + ic.byB[b.id].committed, 0), nobSum = nob.reduce((a, e) => a + e.amount, 0), histSum = ic.histAppr.reduce((a, e) => a + e.amount, 0), outside = unkSum + nobSum + histSum;
     const iss = D.ic_issues.filter(i => !i.year || Number(i.year) === y).sort((a, b) => (a.status === 'resolved') - (b.status === 'resolved'));
     const sevC = { high: 'bad', medium: 'warn', low: 'mut' }, sevL = { high: 'عالية', medium: 'متوسطة', low: 'منخفضة' };
-    const evs = D.ic_events.filter(e => yOf(e.date) === y), done = evs.filter(e => e.status === 'done');
+    const evs = D.ic_events.filter(e => yOf(e.date) === y), done = evs.filter(evIsDone);
     const used = sp + cm, avail = A - used;
     const usedL = l => ic.byL[l.id].spent + ic.byL[l.id].committed;
     const rank = { over: 0, near: 1, ok: 2, '': 3 };
@@ -1720,10 +1724,10 @@ function evListHtml() {
     const rows = D.ic_events.filter(e => yOf(e.date) === y && (!st || e.status === st) && (!ty || (e.type || e.dept) === ty) && match(q, e.name, e.idea, e.nameEn)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const types = [...new Set(D.ic_events.map(e => e.type || e.dept).filter(Boolean))];
     const costs = rows.map(e => eventCost(e.id).filter(x => x.paid).reduce((a, x) => a + x.amount, 0) || num(e.costSpent));
-    return `<p class="hint" style="margin:0 0 10px">${rows.length} فعالية · ${rows.filter(e => e.status === 'done').length} منفذة · التكلفة الفعلية ${fmt(costs.reduce((a, b) => a + b, 0))} ريال</p>
+    return `<p class="hint" style="margin:0 0 10px">${rows.length} فعالية · ${rows.filter(evIsDone).length} منفذة · التكلفة الفعلية ${fmt(costs.reduce((a, b) => a + b, 0))} ريال</p>
       <div class="filters">${search(pg, 'بحث بالاسم أو الفكرة')}${sel(pg, 'st', Object.entries(EV_ST), 'كل الحالات')}${sel(pg, 'ty', types.map(t => [t, t]), 'كل الأنواع')}</div>
       <section class="card">${table([{ h: 'التاريخ', v: e => `${esc(e.date)}<div class="hint">${esc(e.hijri || '')}</div>`, nw: 1 }, { h: 'الفعالية', v: e => `<b>${esc(e.name)}</b><div class="hint">${esc(e.idea || '')}</div>` },
-        { h: 'النوع', v: e => `<span class="chip ${evKind(e)}">${esc(e.type || e.dept || '—')}</span>` }, { h: 'الأولوية', v: e => esc(e.priority || '—') }, { h: 'الحالة', v: e => stChip(EV_ST, e.status, ['done']) },
+        { h: 'النوع', v: e => `<span class="chip ${evKind(e)}">${esc(e.type || e.dept || '—')}</span>` }, { h: 'الأولوية', v: e => esc(e.priority || '—') }, { h: 'الحالة', v: e => stChip(EV_ST, e.status, ['done', 'closed']) },
         { h: 'التقديري', n: 1, v: e => fmt(e.estCost || e.planBudget) }, { h: 'الفعلي', n: 1, v: e => { const c = eventCost(e.id); const s = c.filter(x => x.paid).reduce((a, x) => a + x.amount, 0); return s ? `<b>${fmt(s)}</b>` : e.costSpent ? `${fmt(e.costSpent)}<div class="hint">مسجّل</div>` : '—'; } }, { h: 'الملتزم به', n: 1, v: e => fmt(eventCost(e.id).filter(x => !x.paid).reduce((a, x) => a + x.amount, 0)) }],
         rows, { empty: 'لا توجد فعاليات لهذه السنة', click: e => e.id })}</section>`;
 }
@@ -2579,5 +2583,5 @@ window.HRX = { S, D, PAGES, $, $$, esc, num, fmt, pct, today, nowISO, newId, dat
 window.HRX.ic = { M, icYear, spendRows, icReqForm, linkForm, prView, poView, custView, spMeta, spMetaMap, spClosed, IC_ST, PR_ST, IC_COUNT, PR_COUNT, SP_TYPES, PAY_M, B_ST, EV_ST, MONTHS,
   lineName, budName, evName, empById, isEmpLine, exportXlsx, writeMany, save, remove, audit, set, setTab, tabOf, stChip, daysBetween, invKey, fbId, saveFile, LOGO, addBtn, spType,
   eventOpts, lineOpts, yBudgetOpts, openForm, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH(),
-  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep };
+  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES };
 })();
