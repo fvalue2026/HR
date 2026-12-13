@@ -246,6 +246,8 @@ function M() {
         budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي' });
     }
   }
+  for (const e of entries) e.kind = e.paid ? 'actual' : 'committed';
+  memo.entries = entries; memo.refBy = refBy; memo.prById = prById;
   /* روابط التواصل الداخلي على حركات العهدة والمشتريات (ic_archive بنوع link): الموظف والبند والتفصيل والفعالية، والمبلغ من المصدر */
   const lk = {}; for (const a of D.ic_archive) if (a.kind === 'link' && a.src && a.srcId) lk[a.src + ':' + a.srcId] = a;
   for (const e of entries) {
@@ -256,8 +258,7 @@ function M() {
     if (a.eventId) e.eventId = evOk(a.eventId);
     e.subItem = a.subItem || ''; e.empId = a.empId || ''; e.dept = a.dept || ''; e.linked = true;
   }
-  for (const e of entries) e.kind = e.paid ? 'actual' : 'committed';
-  memo.entries = entries; memo.refBy = refBy; memo.prById = prById; memo.links = lk;
+  memo.links = lk;
   return memo;
 }
 const prCost = p => num(p.actualAmount) || num(p.amount);
@@ -1517,8 +1518,10 @@ function spendRows(y) {
     const p = e.src === 'pr' ? E.prById[e.id] : null;
     rows.push({ key: e.src + ':' + e.id, src: e.src, date: e.date, title: e.title, who: p ? p.vendor || '' : (String(e.title).split(' · ')[1] || ''), type: 'po', budgetId: e.budgetId, lineId: e.lineId, eventId: e.eventId,
       amount: e.amount, counted: true, st: e.paid ? 'paid' : 'approved', chip: p ? stChip(PR_ST, p.status) : e.src === 'po' ? (e.paid ? '<span class="chip good">مقفل · فعلي</span>' : '<span class="chip warn">ملتزم به</span>') : '<span class="chip good">فعلي</span>',
-      sub: e.subItem || '', emp: (empById(e.empId) || {}).name || '', empKey: e.empId || '', need: false, inv: p ? p.invoiceNo || '' : '', vendor: p ? p.vendor || '' : '',
-      link: `<span class="chip mut">${e.src === 'po' ? 'من مكتب المشتريات' : e.src === 'cust' ? 'من العهدة' : 'طلب شراء تواصل'}</span>${e.linked ? ` <span class="chip co" title="مربوط من التواصل الداخلي">${ico('link')} مربوط</span>` : ''}` });
+      sub: '', emp: '', empKey: '', need: false, inv: p ? p.invoiceNo || '' : '', vendor: p ? p.vendor || '' : '',
+      link: `<span class="chip mut">${e.src === 'po' ? 'من مكتب المشتريات' : e.src === 'cust' ? 'من العهدة' : 'طلب شراء تواصل'}</span>` });
+    Object.assign(rows[rows.length - 1], { sub: e.subItem || '', emp: (empById(e.empId) || {}).name || '', empKey: e.empId || '',
+      link: rows[rows.length - 1].link + (e.linked ? ` <span class="chip co" title="مربوط من التواصل الداخلي">${ico('link')} مربوط</span>` : '') });
   }
   /* طلبات شراء التواصل غير المحتسبة (مسودة أو بانتظار الاعتماد): تظهر للمتابعة وما تدخل في المجموع */
   for (const p of D.pr_requests) {
