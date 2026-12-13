@@ -125,7 +125,8 @@ tr:hover td,tr.click:hover td{background:var(--vc-hover)!important}
 .login img{width:240px!important;max-width:82%!important;height:auto!important;object-fit:contain;background:transparent!important;border:0!important;box-shadow:none!important}
 
 /* ---------- عرض فقط: القسم اللي ما يعدّل فيه المستخدم (الحماية الفعلية في قواعد Firebase) ---------- */
-.vc-ro-bar{margin-bottom:14px}
+/* شروحات الصلاحيات مخفية عن العرض (الصلاحيات نفسها كما هي) — للإرجاع احذف السطر التالي */
+.vc-ro-bar{display:none!important}
 /* مدار قيمة */
 body.vc-ro #main .page-head .actions > :not(.keep),
 body.vc-ro #main .btn.pri:not(.keep), body.vc-ro #main .btn.bad, body.vc-ro #main .btn.danger,
@@ -138,7 +139,7 @@ body.vc-ro #o-cn, body.vc-ro #o-rc, body.vc-ro #o-cl, body.vc-ro #o-sg, body.vc-
 body.vc-ro [data-dx="up"], body.vc-ro [data-dx="del"], body.vc-ro [data-dx="inv-add"], body.vc-ro [data-dx="inv-del"], body.vc-ro [data-dx="inv-paid"],
 body.vc-ro [data-p2="hold"], body.vc-ro [data-p2="resume"], body.vc-ro [data-p2="vsave"]{display:none!important}
 body.vc-ro #main select.f-cat{pointer-events:none;opacity:.7}
-body.vc-ro > #main::before{content:"عرض فقط: التعديل في المشتريات لفريق المشتريات";display:block;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--vc-brand-50);color:var(--vc-brand);font-weight:600;font-size:14px}
+body.vc-ro > #main::before{content:"";display:none;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--vc-brand-50);color:var(--vc-brand);font-weight:600;font-size:14px}
 
 /* ---------- الجوال: الشريط العلوي والجداول العريضة ---------- */
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
