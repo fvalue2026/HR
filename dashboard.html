@@ -27,7 +27,7 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=5"></script>
-<script src="hr-app.js?v=49"></script>
+<script src="hr-app.js?v=50"></script>
 <script src="ben-common.js?v=2"></script>
 <script src="benefits.js?v=3"></script>
 <script src="onboarding.js?v=3"></script>
@@ -627,7 +627,6 @@ function vCust(){
       <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="t-icline" style="flex:1;min-width:200px"><option value="">البند: حسب تاريخ الحركة</option>${icLineOpts(fv.icLineId, fv.date)}</select>
       <select id="t-icev" style="flex:1;min-width:200px"><option value="">بدون فعالية</option>${icEventOpts(fv.icEventId, fv.date)}</select></div></div>
      <div class="df span3"><label>الوصف</label><input id="t-desc" value="${esc(fv.desc)}" placeholder="مثال: العثيم، نعناع وزنجبيل"></div>
-     <div class="df"><label>اسم الموظف (اختياري)</label><input id="t-emp" value="${esc(fv.empName||'')}" placeholder="اكتبي الاسم مباشرة"></div>
      <div class="df"><label>المبلغ</label><input id="t-amt" type="number" step="0.01" min="0" value="${esc(fv.amount)}"></div>
      <div class="df"><label>رقم الفاتورة (اختياري)</label><input id="t-inv" value="${esc(fv.invoice||'')}"></div>
      <div class="df span2" style="flex-direction:row;gap:8px"><button class="btn pri" id="t-save">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn" id="t-cancel">إلغاء</button>':''}</div>
@@ -915,13 +914,27 @@ async function linkOldIC(){
   toLink.forEach(t=>b.update(D.db.doc('custodyTx/'+t.id),{icLink:true, icLineId:'', icBudgetId:'', icEventId:'', editedAt:now, editedBy:actor()}));
   try { await b.commit(); toast(`انربطت ${toLink.length} حركة${dup.length && toLink===clean ? ` وبقيت ${dup.length} محتمل تكرارها دون ربط` : ''}`); } catch(err){ toast('ما قدرت أربطها: '+(err.message||err)); }
 }
+
+/* اسم الموظف يُستخرج من الوصف نفسه، مثل: ذا شفز - عيد ميلاد هاني الصادق */
+const empNorm = v => String(v||'').replace(/[ً-ٰٟ]/g,'').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+function empFromDesc(desc){
+  const X=icData(), nd=empNorm(desc);
+  if (X && X.ic_employees) { const m=X.ic_employees.find(m=>m.name && nd.includes(empNorm(m.name))); if (m) return m.name; }
+  const m=String(desc||'').match(/(?:عيد\s*ميلاد|ميلاد|إكمال\s*(?:سنة|عام)|اكمال\s*(?:سنة|عام)|تكريم|استقرار)\s+(.+)$/);
+  if (!m) return '';
+  let name=m[1].split(/[-–—،,|/]/)[0].replace(/[0-9٠-٩].*$/,'').replace(/[.!؟?]+$/,'').trim();
+  const words=name.split(/\s+/).filter(Boolean);
+  if (words.length<2 || words.length>4) return '';
+  return name;
+}
 async function saveTx(){
   const amt = Number($('#t-amt').value), desc = $('#t-desc').value.trim(), type=$('#t-type').value;
   if (!desc) { toast('اكتبي الوصف'); return; }
   if (!(amt>0)) { toast('اكتبي المبلغ'); return; }
-  const doc = { custodyId:D.sel, date:$('#t-date').value||today(), type, cat:(type==='exp'||type==='fin')?$('#t-cat').value:'', desc, amount:Math.round(amt*100)/100, invoice:$('#t-inv').value.trim(), empName:$('#t-emp')?$('#t-emp').value.trim():'' };
+  const doc = { custodyId:D.sel, date:$('#t-date').value||today(), type, cat:(type==='exp'||type==='fin')?$('#t-cat').value:'', desc, amount:Math.round(amt*100)/100, invoice:$('#t-inv').value.trim(), empName:'' };
   /* ربط بالتواصل الداخلي: الحركة تطلع في مصروفاتهم وتنحسب في ميزانيتهم (مرة وحدة، من هنا بس) */
   const prevTx = D.edit && D.edit.id ? (D.ctx.find(t=>t.id===D.edit.id)||{}) : {};
+  doc.empName = doc.cat===IC_CAT ? (empFromDesc(desc) || (prevTx.desc===desc ? prevTx.empName||'' : '')) : (prevTx.empName||'');
   if (doc.cat===IC_CAT) { const ln=$('#t-icline')?$('#t-icline').value:'', L=icData()?icData().ic_lines.find(x=>x.id===ln):null;
     Object.assign(doc, {icLink:true, icLineId:ln, icBudgetId:L?L.budgetId||'':'', icEventId:$('#t-icev')?$('#t-icev').value:'', icDupOf:prevTx.icDupOf||''});
     /* تاريخ خارج نطاق أي ميزانية ودون بند: تنبيه واضح قبل الحفظ */

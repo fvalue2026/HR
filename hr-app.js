@@ -199,6 +199,19 @@ async function saveConfig(doc, data, label) {
 }
 
 /* ---------- الحسابات المشتركة (احتساب كل تكلفة مرة واحدة) ---------- */
+
+/* اسم الموظف من وصف حركة العهدة، مثل: ذا شفز - عيد ميلاد هاني الصادق */
+const empNorm = v => String(v || '').replace(/[ً-ٰٟ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+function empFromDesc(desc) {
+  const nd = empNorm(desc);
+  const hit = D.ic_employees.find(m => m.name && nd.includes(empNorm(m.name)));
+  if (hit) return hit.name;
+  const m = String(desc || '').match(/(?:عيد\s*ميلاد|ميلاد|إكمال\s*(?:سنة|عام)|اكمال\s*(?:سنة|عام)|تكريم|استقرار)\s+(.+)$/);
+  if (!m) return '';
+  const name = m[1].split(/[-–—،,|/]/)[0].replace(/[0-9٠-٩].*$/, '').replace(/[.!؟?]+$/, '').trim();
+  const words = name.split(/\s+/).filter(Boolean);
+  return words.length >= 2 && words.length <= 4 ? name : '';
+}
 let memoV = -1, memo = {};
 function M() {
   if (memoV === S.ver) return memo;
@@ -243,7 +256,7 @@ function M() {
       const b = (t.icBudgetId && D.ic_budgets.find(x => x.id === t.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
       const ev = t.icEventId ? D.ic_events.find(e => e.id === t.icEventId) : null;
       entries.push({ src: 'cust', id: t.id, title: t.desc || 'مصروف عهدة', amount: num(t.amount), paid: true, date: d, year: b ? Number(b.year) : yOf(d),
-        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي', empName: t.empName || '' });
+        budgetId: b ? b.id : '', lineId: t.icLineId || (ev && ev.lineId) || '', eventId: evOk(t.icEventId || ''), procId: '', invoice: t.invoice || '', category: 'التواصل الداخلي', empName: t.empName || empFromDesc(t.desc) });
     }
   }
   for (const e of entries) e.kind = e.paid ? 'actual' : 'committed';
@@ -1649,7 +1662,7 @@ function linkForm(src, id) {
     onSave: async x => {
       const lineId = x.budgetId ? x.lineId || '' : '';
       const empName = src === 'cust' ? String(x.empName || '').trim() : '';
-      const empMatch = empName ? D.ic_employees.find(m => String(m.name || '').trim() === empName) : null;
+      const empMatch = empName ? D.ic_employees.find(m => empNorm(m.name) === empNorm(empName)) : null;
       await save('ic_archive', { ...x, kind: 'link', src, srcId: id, budgetId: x.budgetId || '', lineId, subItem: lineId ? x.subItem || '' : '', empId: src === 'cust' ? (empMatch ? empMatch.id : '') : x.empId || '', empName, at: nowISO() }, 'ربط: ' + e.title);
       if (lineId && x.subItem) await addSubToLine(lineId, x.subItem);
     },
