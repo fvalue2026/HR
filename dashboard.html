@@ -120,6 +120,7 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 <link rel="stylesheet" href="vc-bento.css?v=2">
 <link rel="stylesheet" href="vc-nav.css?v=1">
 <link rel="stylesheet" href="ic-pro.css?v=11">
+<link rel="stylesheet" href="vc-circles.css?v=1">
 <script defer src="vc-splash.js?v=2" data-mode="full"></script>
 </head>
 <body>
@@ -613,27 +614,125 @@ function impactStats(y){
     badVend:vend.filter(v=>v.grade==='bad').length,
     soon:agSoon().slice(0,4).map(r=>({vendor:r.a.vendor,subject:r.a.subject||'',end:ymd(r.a.endDate),t:r.x.t,lv:r.x.lv})) };
 }
+/* داشبورد الدوائر 3D المعتمد: بلا خطوط، والبيانات من المنصة الحالية فقط */
 function impactCard(y){
   const s=impactStats(y);
-  const risk=s.topShare==null?'—':s.topShare>=50?'تركيز عالٍ':s.topShare>=30?'تركيز متوسط':'موزّع';
-  const strip=`<div class="bn-strip" style="box-shadow:none">
-    <div><b class="num">${s.savings==null?'<span style="font-size:18px">لا بيانات كافية بعد</span>':N(int(s.savings))}</b><span>وفورات موثقة، ريال</span><small>${s.compared?`${N(s.savedBuys)} شراء بسعر أقل من السابق، من ${N(s.compared)} شراء مقارن`:'لا شراء مكرر بسعر وحدة قابل للمقارنة'}</small></div>
-    <div><b class="num">${s.cycleAvg==null?'—':N(Math.round(s.cycleAvg*10)/10)}</b><span>زمن دورة الشراء، يوم عمل</span><small>${s.cycleN?`من الطلب للاستلام · ${N(s.cycleN)} طلب مستلم`:'لا طلبات مستلمة بمسار زمني'}</small></div>
-    <div><b class="num">${s.sat==null?'—':N(s.sat.toFixed(2)+'/5')}</b><span>رضا الموظف</span><small>${s.satN?`${N(s.satN)} تقييم${s.response!=null?` · الاستجابة ${N(Math.round(s.response)+'%')}`:''}`:'لا تقييمات بعد'}</small></div>
-    <div><b class="num">${s.topShare==null?'—':N(Math.round(s.topShare)+'%')}</b><span>تركيز أكبر مورد · ${risk}</span><small>${s.topName?`${esc(s.topName)} · أكبر 3 موردين ${N(Math.round(s.top3Share||0)+'%')}`:'لا بيانات موردين'}</small></div></div>`;
-  const vendRows=s.topVendors.length?`<div class="rows">${s.topVendors.map(v=>`<div class="hrow"><div class="t"><b>${esc(v.name)}</b>${v.grade?` <span class="chip ${GRADE[v.grade][1]}">${GRADE[v.grade][0]}</span>`:''}<div class="note">في الموعد ${N(pctTxt(v.on))} · العيوب ${N(pctTxt(v.def))}</div></div><div class="bar"><i style="width:${Math.max(2,Math.min(100,v.share||0))}%"></i></div><div class="a">${N(int(v.total))} ريال · ${N(Math.round(v.share||0)+'%')}</div></div>`).join('')}</div>`
-    :'<div class="empty">لا بيانات موردين في هالسنة</div>';
-  const soonRows=s.soon.length?`<div class="rows">${s.soon.map(a=>`<div class="hrow"><div class="t"><b>${esc(a.vendor)}</b>${a.subject?`<div class="note">${esc(a.subject)}</div>`:''}</div><div><span class="chip ${a.lv==='bad'?'bad':'warn'}">${esc(a.t)}</span></div><div class="a">${N(a.end)}</div></div>`).join('')}</div>`
-    :'<div class="empty">لا اتفاقيات توريد قريبة الانتهاء</div>';
-  return `<div class="card pad"><div class="tools"><div><h2 style="margin:0">أثر المشتريات · ${y}</h2>
-    <p class="note" style="margin:2px 0 0">${N(s.prCount)} طلب شراء · ${N(s.poCount)} أمر شراء · التسليم في الموعد ${N(pctTxt(s.onTime))} · العيوب ${N(pctTxt(s.defect))}${s.badVend?` · ${N(s.badVend)} مورد يحتاج متابعة`:''}</p></div>
-    <span class="right"><a class="btn" href="#management-report">تقرير الإدارة</a></span></div>
-    ${strip}
-    <p class="note" style="margin:10px 0 0">الوفورات = (سعر الشراء السابق − السعر الحالي) × الكمية، لنفس الصنف والوحدة عند انخفاض السعر فقط.</p>
-    <div class="grid k2" style="margin-top:14px">
-      <div><h2 style="font-size:15px;margin:0 0 10px">أكبر الموردين إنفاقًا</h2>${vendRows}</div>
-      <div><h2 style="font-size:15px;margin:0 0 10px">اتفاقيات قريبة الانتهاء</h2>${soonRows}</div>
-    </div></div><div class="gap"></div>`;
+  const clamp=v=>Math.max(0,Math.min(100,v||0));
+  const ring=(pct,color,track,val,unit,label,note)=>`<div class="pc-card pc-kpi">
+    <div class="pc-ring3d" style="background:conic-gradient(from -90deg,${color} 0 ${clamp(pct)}%,${track} ${clamp(pct)}% 100%)">
+    <div><div class="val num">${val}</div><div class="unit">${unit}</div></div></div>
+    <b>${label}</b><p>${note}</p></div>`;
+  const prsY=D.prs.filter(p=>inYear(p.date||p.createdAt,y));
+  const posY=D.pos.filter(o=>o.status!=='cancelled' && inYear(o.date,y));
+  const cntPr=st=>prsY.filter(p=>p.status===st).length;
+  const cntPo=st=>posY.filter(o=>o.status===st).length;
+  const evalN=(D.evals||[]).filter(e=>inYear(e.receiptDate||e.at,y)).length;
+  const stages=[
+    [cntPr('new'),'جديد','#9A5B00','#FFE3AE','50%','7%'],
+    [cntPr('approved'),'اعتماد','#C8327A','#F6C6D9','88%','30%'],
+    [cntPo('issued'),'أمر شراء','#5A35A8','#C5B6F5','88%','74%'],
+    [cntPo('received'),'استلام','#18794E','#A7E8C5','50%','95%'],
+    [cntPo('closed'),'إقفال','#7A5CC0','#E6DBFF','12%','74%'],
+    [evalN,'تقييم','#442182','#ECE6F7','12%','30%']];
+  // توزيع الإنفاق حسب تصنيف أمر الشراء، أكبر 4 والباقي «أخرى»
+  const byCat={}; posY.forEach(o=>{const k=o.cat||'غير مصنف'; byCat[k]=(byCat[k]||0)+(Number(o.total)||0);});
+  const catAll=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const catTop=catAll.slice(0,4), catOther=catAll.slice(4).reduce((a,x)=>a+x[1],0);
+  const cats=catOther>0?[...catTop,['أخرى',catOther]]:catTop;
+  const spendTotal=cats.reduce((a,x)=>a+x[1],0);
+  const catColors=['#442182','#C8327A','#18794E','#9A5B00','#7A5CC0'];
+  let acc=0; const donutBg=spendTotal?cats.map((c,i)=>{const a=acc/spendTotal*100; acc+=c[1]; const b=acc/spendTotal*100;
+    return `${catColors[i%catColors.length]} ${a.toFixed(1)}% ${b.toFixed(1)}%`;}).join(','):'#ECE6F7 0 100%';
+  // فقاعات الموردين: الحجم بقدر الإنفاق
+  const vends=vendStats(String(y)).sort((a,b)=>b.total-a.total).slice(0,6);
+  const vmax=vends.length?vends[0].total:1;
+  const bubPos=[[8,6],[158,34],[44,158],[196,158],[150,228],[18,246]];
+  const bubBg=['radial-gradient(circle at 30% 24%,#E6DBFF,#5A35A8 60%,#33186A)',
+    'radial-gradient(circle at 30% 24%,#F6C6D9,#C8327A 65%,#7C1D4E)',
+    'radial-gradient(circle at 30% 24%,#A7E8C5,#18794E 65%,#0E4D30)',
+    'radial-gradient(circle at 30% 24%,#FFE3AE,#9A5B00 65%,#5F3B00)',
+    'radial-gradient(circle at 30% 24%,#C5B6F5,#7A5CC0 65%,#442182)',
+    'radial-gradient(circle at 30% 24%,#ECE6F7,#A893EE 65%,#5A35A8)'];
+  const bubbles=vends.length?vends.map((v,i)=>{
+    const size=Math.round(52+86*Math.sqrt(v.total/vmax));
+    const pos=bubPos[i]||[20,20];
+    return `<div class="pc-bub" title="${esc(v.name)} · ${N(int(v.total))} ريال${v.grade?' · '+GRADE[v.grade][0]:''}"
+      style="width:${size}px;height:${size}px;right:${pos[0]}px;top:${pos[1]}px;background:${bubBg[i%bubBg.length]};font-size:${size>100?14:size>75?12.5:11}px">
+      <div>${esc(v.name.length>16?v.name.slice(0,15)+'…':v.name)}<small>${N(int(v.total))} ريال${v.on!=null?' · '+N(pctTxt(v.on)):''}</small></div></div>`;
+  }).join(''):'<div class="pc-empty">لا بيانات موردين في هالسنة</div>';
+  const follow=[
+    [cntPr('new'),'طلبات بانتظار الاعتماد','#C8327A','#F6C6D9','p-pink','اعتماد'],
+    [cntPr('approved'),'معتمدة بانتظار أمر شراء','#9A5B00','#FFE3AE','p-warn','إصدار'],
+    [cntPo('issued'),'أوامر قيد التنفيذ','#5A35A8','#C5B6F5','p-purp','متابعة'],
+    [s.soon.length,'اتفاقيات قريبة الانتهاء','#18794E','#A7E8C5','p-ok','تجديد']]
+    .filter(f=>f[0]>0);
+  const recent=posY.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,3);
+  const risk=s.topShare==null?'':s.topShare>=50?'تركيز عالٍ':s.topShare>=30?'تركيز متوسط':'موزّع';
+  return `<section class="pc" aria-label="داشبورد المشتريات">
+  <div class="pc-hero"><div class="pc-glow"></div>
+    <div><h2>مدار المشتريات · ${y}</h2>
+    <p>${N(s.prCount)} طلب شراء · ${N(s.poCount)} أمر شراء · التسليم في الموعد ${N(pctTxt(s.onTime))} · العيوب ${N(pctTxt(s.defect))}${s.badVend?` · ${N(s.badVend)} مورد يحتاج متابعة`:''}</p>
+    <div class="pc-chips">
+      <a class="pc-chip" href="#follow-up"><span class="pc-dot" style="background:#FFE3AE"></span>جديدة بانتظار الاعتماد ${N(cntPr('new'))}</a>
+      <a class="pc-chip" href="#follow-up"><span class="pc-dot" style="background:#F6C6D9"></span>معتمدة بانتظار أمر ${N(cntPr('approved'))}</a>
+      <a class="pc-chip" href="#follow-up"><span class="pc-dot" style="background:#A7E8C5"></span>أوامر قيد التنفيذ ${N(cntPo('issued'))}</a>
+      <span class="pc-chip"><span class="pc-dot" style="background:#C5B6F5"></span>تقييمات وصلت ${N(evalN)}</span>
+    </div>
+    <a class="btn pc-export" href="#management-report">تصدير تقرير الإدارة</a></div>
+    <div class="pc-orbitwrap" aria-hidden="true"><div class="pc-ring pc-r1"></div><div class="pc-ring pc-r2"></div>
+      <div class="pc-planet">V</div><div class="pc-moon pc-m1"></div><div class="pc-moon pc-m2"></div>
+      <div class="pc-moon pc-m3"></div><div class="pc-moon pc-m4"></div></div>
+  </div>
+  <div class="pc-kpis">
+    ${ring(s.savings!=null&&s.vendTotal?s.savings/s.vendTotal*100:0,'#5A35A8','#ECE6F7',
+      s.savings==null?'—':N(int(s.savings)),s.savings==null?'لا بيانات كافية بعد':'ريال','وفورات موثقة',
+      s.compared?`${N(s.savedBuys)} شراء بسعر أقل من السابق، من ${N(s.compared)} شراء مقارن`:'لا شراء مكرر بسعر وحدة قابل للمقارنة')}
+    ${ring(s.cycleAvg==null?0:100-Math.min(100,s.cycleAvg/14*100),'#18794E','#E8F5EE',
+      s.cycleAvg==null?'—':N(Math.round(s.cycleAvg*10)/10),'يوم عمل','زمن دورة الشراء',
+      s.cycleN?`من الطلب للاستلام · ${N(s.cycleN)} طلب مستلم`:'لا طلبات مستلمة بمسار زمني')}
+    ${ring(s.sat==null?0:s.sat/5*100,'#C8327A','#FBE4EF',
+      s.sat==null?'—':N(s.sat.toFixed(2)),'من 5','رضا الموظف',
+      s.satN?`${N(s.satN)} تقييم${s.response!=null?` · الاستجابة ${N(Math.round(s.response)+'%')}`:''}`:'لا تقييمات بعد')}
+    ${ring(s.topShare,'#9A5B00','#FFF4DF',
+      s.topShare==null?'—':N(Math.round(s.topShare)+'%'),'من الإنفاق','تركيز أكبر مورد'+(risk?' · '+risk:''),
+      s.topName?`${esc(s.topName)} · أكبر 3 موردين ${N(Math.round(s.top3Share||0)+'%')}`:'لا بيانات موردين')}
+  </div>
+  <div class="pc-mid">
+    <div class="pc-card"><h2>مدار الطلبات</h2><div class="pc-sub">أين تقف طلبات السنة الآن</div>
+      <div class="pc-orbitbox"><div class="pc-oring"></div>
+        <div class="pc-center"><div><b>${N(s.prCount)}</b><span>طلب هالسنة</span></div></div>
+        ${stages.map(st=>`<div class="pc-stage" style="left:${st[4]};top:${st[5]}">
+          <div class="s" style="background:radial-gradient(circle at 32% 26%,${st[3]},${st[2]})">${N(st[0])}</div>
+          <span>${st[1]}</span></div>`).join('')}
+      </div></div>
+    <div class="pc-card"><h2>توزيع الإنفاق</h2><div class="pc-sub">حسب تصنيف أمر الشراء</div>
+      <div class="pc-donut" style="background:conic-gradient(from -90deg,${donutBg})">
+        <div class="val"><b class="num">${spendTotal?N(int(spendTotal)):'—'}</b><span>ريال هالسنة</span></div></div>
+      <div class="pc-legend">${cats.length?cats.map((c,i)=>`<span><span class="pc-dot" style="background:${catColors[i%catColors.length]}"></span>${esc(c[0])} ${N(Math.round(c[1]/spendTotal*100)+'%')}</span>`).join('')
+        :'<span>لا أوامر شراء هالسنة</span>'}</div></div>
+    <div class="pc-card"><h2>فقاعات الموردين</h2><div class="pc-sub">الحجم بقدر الإنفاق</div>
+      <div class="pc-bubbles">${bubbles}</div></div>
+  </div>
+  <div class="pc-bot">
+    <div class="pc-card"><h2>يحتاج متابعة</h2><div class="pc-sub">الأقرب لهدف مرحلته أولًا</div>
+      <div class="pc-rows">${follow.length?follow.map(f=>`<a class="pc-row" href="#follow-up">
+        <span class="ic" style="background:radial-gradient(circle at 32% 26%,${f[3]},${f[2]})">${N(f[0])}</span>
+        <span><b>${f[1]}</b><span>افتحي صفحة المتابعة كاملة</span></span>
+        <span class="pc-pill ${f[4]}">${f[5]}</span></a>`).join('')
+        :'<div class="pc-empty">ما فيه شي ينتظر</div>'}
+      ${s.soon.map(a=>`<div class="pc-row"><span class="ic" style="background:radial-gradient(circle at 32% 26%,#FFE3AE,#9A5B00)">◐</span>
+        <span><b>${esc(a.vendor)}</b><span>${esc(a.subject||'اتفاقية توريد')} · تنتهي ${N(a.end)}</span></span>
+        <span class="pc-pill ${a.lv==='bad'?'p-pink':'p-warn'}">${esc(a.t)}</span></div>`).join('')}
+      </div></div>
+    <div class="pc-card"><h2>أحدث أوامر الشراء</h2><div class="pc-sub">آخر ما صدر من مكتب المشتريات</div>
+      <div class="pc-rows">${recent.length?recent.map(o=>`<a class="pc-row" href="${PROC.poLink(o.id)}">
+        <span class="ic" style="background:radial-gradient(circle at 32% 26%,#C5B6F5,#442182)">V</span>
+        <span><b>${esc(o.vendorName||'أمر شراء')}</b><span>${esc(PROC.displayNo(o))} · ${N(ymd(o.date))}${o.cat?' · '+esc(o.cat):''}</span></span>
+        <span class="amt num">${N(money(o.total))} ريال</span>
+        <span class="pc-pill ${o.status==='closed'?'p-ok':o.status==='received'?'p-purp':'p-warn'}">${esc(PO_ST[o.status]||o.status)}</span></a>`).join('')
+        :'<div class="pc-empty">ما فيه أوامر شراء هالسنة</div>'}
+      </div></div>
+  </div></section>`;
 }
 
 function vProc(){
