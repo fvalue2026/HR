@@ -34,20 +34,13 @@
   const OSAT = ['غير راضي تماما', 'غير راضي', 'محايد', 'راضي', 'راضي تماما'];   // 1 ← 5
   const OCOMMENT = 'ما أكثر شيء أعجبك في تجربة انضمامك للشركة؟ أو اقتراح يساعدنا نحسّن تجربة الانضمام';
 
-  const REQ_TYPES = ['استئذان أثناء الدوام', 'تصحيح بصمة حضور', 'تصحيح بصمة انصراف'];
-  const RQ_ST = { manager: 'بانتظار المدير المباشر', hr: 'بانتظار الموارد البشرية', ceo: 'بانتظار الرئيس التنفيذي', done: 'معتمد', rejected: 'مرفوض' };
-  const isLeave = t => t === REQ_TYPES[0];
 
   /* معرّف عشوائي يصعب تخمينه (للروابط) */
   const rid = (n = 20) => { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
   const base = () => location.href.split('#')[0].replace(/[^/]*$/, '');
   const links = {
     evalForm: token => base() + 'training-eval.html#t=' + token,
-    onbForm: token => base() + 'onboarding-eval.html#t=' + token,
-    reqForm: () => base() + 'hr-request.html',
-    req: id => base() + 'hr-request.html#r=' + id,
-    mgr: id => base() + 'hr-request.html#r=' + id + '&s=m',
-    ceo: id => base() + 'hr-request.html#r=' + id + '&s=c'
+    onbForm: token => base() + 'onboarding-eval.html#t=' + token
   };
   /* إيميل جاهز: يفتح برنامج البريد، ولو طال الرابط عن حد المتصفحات ينسخ الإيميلات */
   function mail({ to = '', bcc = [], subject = '', body = '' }) {
@@ -131,5 +124,5 @@
     return [hs, ms].filter(Boolean).join(' و');
   }
 
-  window.BC = { OQ, OA, OSAT, OCOMMENT, QS, LEVELS, TRIVIAL, REQ_TYPES, RQ_ST, isLeave, rid, links, mail, copy, sigPad, boot, esc, dateAr, timeAr, stampAr, localDate, duration };
+  window.BC = { OQ, OA, OSAT, OCOMMENT, QS, LEVELS, TRIVIAL, rid, links, mail, copy, sigPad, boot, esc, dateAr, timeAr, stampAr, localDate, duration };
 })();

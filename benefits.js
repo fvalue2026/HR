@@ -1,17 +1,17 @@
 /* =====================================================================
    لوحة القسم — مزايا الموظفين
    ‹التدريب›: البرامج ولوحة نتائج لكل برنامج، ورابط تقييم يعبّيه الموظف (training-eval.html)
-   ‹طلبات الموظفين›: الاستئذان وتصحيح البصمة (hr-request.html) واعتماد الموارد البشرية
-   المجموعات: tr_programs · tr_public (اللي يقراه رابط التقييم) · tr_responses · hr_requests
+   المجموعات: tr_programs · tr_public (اللي يقراه رابط التقييم) · tr_responses
+   (طلبات الموظفين — الاستئذان وتصحيح البصمة — انحذفت في ديسمبر 2026، وكودها في سجل GitHub)
    ===================================================================== */
 (function () {
 'use strict';
 const X = window.HRX, C = window.BC;
 if (!X || !C) return;
 const { S, D, PAGES, $, $$, esc, fmt, num, today, nowISO, yOf, head, stat, table, ico, openModal, closeModal, confirmBox, toast, onAct, bindFilters, F, setF, search, sel, match, schedule } = X;
-const { QS, LEVELS, TRIVIAL, RQ_ST, REQ_TYPES } = C;
+const { QS, LEVELS, TRIVIAL } = C;
 
-const COLS = ['tr_programs', 'tr_responses', 'hr_requests'];
+const COLS = ['tr_programs', 'tr_responses'];
 COLS.forEach(c => { D[c] = []; });
 const B = { db: null, unsub: [], err: {} };
 
@@ -23,11 +23,7 @@ window.BEN = {
       e => { B.err[c] = (e && e.code) || 'error'; schedule(); })));
   },
   stop() { B.unsub.forEach(f => { try { f(); } catch (e) {} }); B.unsub = []; COLS.forEach(c => { D[c] = []; }); },
-  alerts() {
-    const out = [], n = D.hr_requests.filter(r => r.stage === 'hr').length;
-    if (n) out.push(['warn', `${n === 1 ? 'طلب' : n === 2 ? 'طلبان' : n + ' طلبات'} استئذان أو تصحيح بصمة بانتظار اعتماد الموارد البشرية`, 'ben-requests']);
-    return out;
-  }
+  alerts() { return []; }
 };
 const rulesBanner = () => COLS.some(c => B.err[c] === 'permission-denied')
   ? `<div class="banner warn">${ico('alert')}<span>قسم مزايا الموظفين يحتاج قواعد Firebase الجديدة. انشري ملف firestore.rules من المستودع في Firebase ثم حدّثي الصفحة.</span></div>` : '';
@@ -298,99 +294,6 @@ function importDlg() {
           `انتقلت ${data.programs.length} برامج و${data.responses.length} تقييم`);
         if (okAll) closeModal(); else $('#imGo', m).disabled = false;
       };
-    });
-}
-
-/* =====================================================================
-   طلبات الموظفين: الاستئذان وتصحيح البصمة
-   ===================================================================== */
-const stChip = st => `<span class="chip ${st === 'done' ? 'good' : st === 'rejected' ? 'bad' : st === 'hr' ? 'warn' : 'mut'}">${esc(RQ_ST[st] || st || '—')}</span>`;
-const reqWhen = r => C.isLeave(r.reqType) ? `${C.dateAr(r.leave && r.leave.date)} · ${C.timeAr(r.leave && r.leave.from)} – ${C.timeAr(r.leave && r.leave.to)}` : `${C.dateAr(r.fp && r.fp.date)} · ${C.timeAr(r.fp && r.fp.time)}`;
-const reqDate = r => (C.isLeave(r.reqType) ? r.leave && r.leave.date : r.fp && r.fp.date) || r.date || '';
-
-PAGES['ben-requests'] = {
-  html() {
-    const pg = 'ben-requests', q = F(pg, 'q'), st = F(pg, 'st'), ty = F(pg, 'ty');
-    const yr = D.hr_requests.filter(r => yOf(reqDate(r)) === S.year);
-    const rows = yr.filter(r => (!st || r.stage === st) && (!ty || r.reqType === ty) && match(q, r.emp && r.emp.name, r.emp && r.emp.dept, r.mgr && r.mgr.name))
-      .sort((a, b) => (a.stage === 'hr' ? 0 : 1) - (b.stage === 'hr' ? 0 : 1) || (b.createdAt || 0) - (a.createdAt || 0));
-    const leave = yr.filter(r => C.isLeave(r.reqType)), fpN = yr.length - leave.length;
-    return head('طلبات الموظفين · ' + S.year, 'الاستئذان وتصحيح البصمة: الموظف يعبّي من الرابط، والمدير يوقّع، وبعدها تعتمدونه هنا',
-      `<button class="btn" data-act="copyF">${ico('link')}نسخ رابط النموذج</button><a class="btn" href="hr-request.html" target="_blank" rel="noopener">${ico('doc')}فتح النموذج</a>`) + rulesBanner() +
-      `<div class="grid g4">
-        ${stat({ icon: 'doc', val: yr.length, lbl: 'الطلبات', delta: `${yr.filter(r => r.stage === 'done').length} معتمد · ${yr.filter(r => r.stage === 'rejected').length} مرفوض` })}
-        ${stat({ icon: 'bell', val: yr.filter(r => r.stage === 'hr').length, lbl: 'بانتظار اعتمادكم', delta: `${yr.filter(r => r.stage === 'manager').length} بانتظار المدير المباشر`, tone: yr.some(r => r.stage === 'hr') ? 'warn' : '' })}
-        ${stat({ icon: 'clock', val: leave.length, lbl: 'استئذان', delta: `${leave.filter(r => r.leave && r.leave.kind === 'شخصي').length} شخصي · ${leave.filter(r => r.leave && r.leave.kind === 'عمل').length} عمل` })}
-        ${stat({ icon: 'check', val: fpN, lbl: 'تصحيح بصمة', delta: `${yr.filter(r => r.reqType === REQ_TYPES[1]).length} حضور · ${yr.filter(r => r.reqType === REQ_TYPES[2]).length} انصراف` })}
-      </div>
-      <div class="filters mt">${search(pg, 'بحث بالموظف أو الإدارة أو المدير')}${sel(pg, 'st', Object.entries(RQ_ST), 'كل المراحل')}${sel(pg, 'ty', REQ_TYPES.map(t => [t, t]), 'كل الأنواع')}</div>
-      <section class="card">${table([
-        { h: 'الموظف', v: r => `<b>${esc(r.emp && r.emp.name)}</b><div class="hint">${esc((r.emp && r.emp.dept) || '')}</div>` },
-        { h: 'النوع', v: r => esc(r.reqType) + (r.leave && r.leave.kind ? `<div class="hint">${esc(r.leave.kind)}</div>` : '') },
-        { h: 'الموعد', v: r => esc(reqWhen(r)), nw: 1 },
-        { h: 'المدير المباشر', v: r => esc((r.mgr && r.mgr.name) || '—') },
-        { h: 'المرحلة', v: r => stChip(r.stage), nw: 1 }], rows, { empty: 'ما فيه طلبات', click: r => r.id })}</section>`;
-  },
-  mount(root) {
-    bindFilters(root, 'ben-requests');
-    onAct(root, {
-      copyF: async () => { if (await C.copy(C.links.reqForm())) toast('انسخ رابط النموذج'); },
-      open: id => reqDlg(D.hr_requests.find(r => r.id === id))
-    });
-  }
-};
-
-function reqDlg(r) {
-  if (!r) return;
-  const kv = (l, v) => `<div><small>${l}</small><b>${esc(v || '—')}</b></div>`;
-  const sg = (t, s) => s ? `<div class="bn-sgn ${s.decision === 'reject' ? 'bad' : ''}"><small>${t}</small><b>${esc(s.name || '')}</b>${s.sig ? `<img src="${esc(s.sig)}" alt="توقيع ${esc(s.name || '')}">` : ''}
-      <span class="hint">${s.decision === 'reject' ? 'رفض' : 'اعتمد'} · ${esc(C.stampAr(s.at))}</span>${s.note ? `<span class="hint">${esc(s.note)}</span>` : ''}</div>` : '';
-  const L = C.isLeave(r.reqType);
-  const body = `<div class="bn-kv">${kv('الموظف', r.emp.name)}${kv('الرقم الوظيفي', r.emp.empNo)}${kv('المسمى', r.emp.title)}${kv('الإدارة', r.emp.dept)}${kv('بريد الموظف', r.emp.email)}${kv('المدير المباشر', r.mgr.name)}</div>
-    <h4 class="bn-h4">${esc(r.reqType)} ${stChip(r.stage)}</h4>
-    <div class="bn-kv">${L ? kv('نوع الاستئذان', r.leave.kind) + kv('التاريخ', C.dateAr(r.leave.date)) + kv('من', C.timeAr(r.leave.from)) + kv('إلى', C.timeAr(r.leave.to)) + kv('المدة', r.leave.duration) + kv('السبب', r.leave.reason)
-      : kv('نوع التصحيح', r.fp.type) + kv('التاريخ', C.dateAr(r.fp.date)) + kv('الوقت الصحيح', C.timeAr(r.fp.time)) + kv('السبب', r.fp.reason)}</div>
-    <h4 class="bn-h4">التواقيع</h4><div class="bn-sgns">${sg('الموظف', { name: r.emp.name, sig: r.empSig, at: r.createdAt })}${sg('المدير المباشر', r.mgrSign)}${sg('الموارد البشرية', r.hrSign)}${sg('الرئيس التنفيذي', r.ceoSign)}</div>
-    ${r.stage === 'manager' ? `<div class="banner info" style="margin-top:12px"><span>ينتظر توقيع ${esc(r.mgr.name)}. إذا ما وصله الرابط أرسليه له من هنا.</span></div>` : ''}
-    ${r.stage === 'ceo' ? `<div class="banner info" style="margin-top:12px"><span>ينتظر توقيع الرئيس التنفيذي. أرسلي له رابط التوقيع.</span></div>` : ''}
-    ${r.stage === 'hr' ? `<h4 class="bn-h4">اعتماد الموارد البشرية</h4>
-      <label class="bn-f full"><span>الاسم</span><input class="inp" id="hr_n" value="${esc(X.lsGet('vc-ben-hrname', ''))}"></label>
-      <div class="bn-pad"><canvas id="hr_sig" aria-label="مساحة التوقيع"></canvas><button type="button" class="btn sm" id="hr_clr">مسح التوقيع</button></div>
-      <label class="bn-f full"><span>ملاحظة (اختياري)</span><input class="inp" id="hr_note"></label>
-      <label class="bn-chk"><input type="checkbox" id="hr_ceo"> استثناء يحتاج توقيع الرئيس التنفيذي</label>` : ''}
-    <h4 class="bn-h4">السجل</h4><ul class="bn-log">${(r.log || []).map(l => `<li><span class="hint">${esc(C.stampAr(l.t))}</span> ${esc(l.a)}${l.by ? ' · ' + esc(l.by) : ''}</li>`).join('')}</ul>`;
-  const foot = `${S.isOwner ? '<button class="btn danger" id="rq_rm">حذف</button>' : ''}<a class="btn" href="${esc(C.links.req(r.id))}" target="_blank" rel="noopener">${ico('file')}عرض وطباعة</a>
-    ${r.stage === 'manager' ? '<button class="btn" id="rq_m">إرسال رابط المدير</button>' : ''}${r.stage === 'ceo' ? '<button class="btn" id="rq_c">إرسال رابط الرئيس التنفيذي</button>' : ''}
-    ${r.stage === 'hr' ? '<button class="btn danger" id="hr_no">رفض</button><button class="btn pri" id="hr_ok">اعتماد</button>' : '<button class="btn" data-close>إغلاق</button>'}`;
-  openModal('طلب ' + r.reqType, body, foot, m => {
-    const pad = $('#hr_sig', m) ? C.sigPad($('#hr_sig', m)) : null;
-    if (pad) $('#hr_clr', m).onclick = () => pad.clear();
-    const decide = async ok => {
-      const name = $('#hr_n', m).value.trim();
-      if (!name) { toast('اكتبي اسمك', 'bad'); return; }
-      if (ok && pad.isEmpty()) { toast('وقّعي في المساحة المخصصة', 'bad'); return; }
-      const ceo = ok && $('#hr_ceo', m).checked, now = Date.now();
-      X.lsSet('vc-ben-hrname', name);
-      const patch = { hrSign: { name, sig: pad.data(), at: now, decision: ok ? 'approve' : 'reject', note: $('#hr_note', m).value.trim(), by: S.uid }, needCeo: ceo,
-        stage: ok ? (ceo ? 'ceo' : 'done') : 'rejected', updatedAt: now,
-        log: [...(r.log || []), { t: now, a: ok ? (ceo ? 'اعتمدت الموارد البشرية، وأُحيل للرئيس التنفيذي' : 'اعتمدت الموارد البشرية الطلب') : 'رفضت الموارد البشرية الطلب', by: name }] };
-      if (await write(() => B.db.collection('hr_requests').doc(r.id).update(patch), ok ? 'انعتمد الطلب' : 'انرفض الطلب')) { pad.stop(); closeModal(); if (ceo) setTimeout(() => sendCeo({ ...r, ...patch }), 200); }
-    };
-    if ($('#hr_ok', m)) { $('#hr_ok', m).onclick = () => decide(true); $('#hr_no', m).onclick = () => decide(false); }
-    if ($('#rq_m', m)) $('#rq_m', m).onclick = () => C.mail({ to: r.mgr.email, subject: `اعتماد طلب ${r.reqType} — ${r.emp.name}`,
-      body: `السلام عليكم ${r.mgr.name}،\n\nفيه طلب ${r.reqType} من ${r.emp.name} بانتظار توقيعكم. افتح الرابط وراجع الطلب ثم اعتمده أو ارفضه:\n\n${C.links.mgr(r.id)}\n\nالموارد البشرية` });
-    if ($('#rq_c', m)) $('#rq_c', m).onclick = () => sendCeo(r);
-    if ($('#rq_rm', m)) $('#rq_rm', m).onclick = async () => { if (await confirmBox('حذف هذا الطلب نهائيًا؟', 'حذف') && await write(() => B.db.collection('hr_requests').doc(r.id).delete(), 'انحذف الطلب')) closeModal(); };
-  });
-}
-function sendCeo(r) {
-  openModal('إرسال للرئيس التنفيذي', `<p style="margin-top:0">الطلب يحتاج توقيع الرئيس التنفيذي. أرسلي له الرابط بالإيميل أو انسخيه.</p>
-    <label class="bn-f full"><span>بريد الرئيس التنفيذي</span><input class="inp" id="ce_m" dir="ltr" value="${esc(X.lsGet('vc-ben-ceo', ''))}" placeholder="name@valuecapital.sa"></label>
-    <input class="inp" dir="ltr" readonly value="${esc(C.links.ceo(r.id))}" onfocus="this.select()">`,
-    '<button class="btn" id="ce_cp">نسخ الرابط</button><button class="btn pri" id="ce_go">فتح الإيميل</button>', m => {
-      $('#ce_cp', m).onclick = async () => { if (await C.copy(C.links.ceo(r.id))) toast('انسخ الرابط'); };
-      $('#ce_go', m).onclick = () => { const to = $('#ce_m', m).value.trim(); X.lsSet('vc-ben-ceo', to);
-        C.mail({ to, subject: `اعتماد استثناء: طلب ${r.reqType} — ${r.emp.name}`, body: `السلام عليكم،\n\nطلب ${r.reqType} من ${r.emp.name} يحتاج اعتمادكم كاستثناء، بعد اعتماد المدير المباشر والموارد البشرية:\n\n${C.links.ceo(r.id)}\n\nالموارد البشرية` }); };
     });
 }
 
