@@ -210,7 +210,8 @@ function empMatchName(name) {
   /* اسم مختصر (الاسم الأول والأخير) يقابل الاسم الكامل في السجل إذا كان المقابل وحيدًا */
   const w = n.split(' ').filter(Boolean);
   if (w.length < 2) return null;
-  const cands = D.ic_employees.filter(m => { const mw = empNorm(m.name).split(' ').filter(Boolean); return mw.length >= 2 && mw[0] === w[0] && mw[mw.length - 1] === w[w.length - 1]; });
+  const cands = D.ic_employees.filter(m => { const mw = empNorm(m.name).split(' ').filter(Boolean);
+    return mw.length >= 2 && mw[0] === w[0] && (mw[mw.length - 1] === w[w.length - 1] || w.every((x, i) => mw[i] === x)); });
   return cands.length === 1 ? cands[0] : null;
 }
 function empFromDesc(desc) {
@@ -228,7 +229,7 @@ function empFromDesc(desc) {
   if (parts.length >= 2) {
     const tail = parts[parts.length - 1].replace(/[0-9٠-٩].*$/, '').replace(/[.!؟?]+$/, '').trim();
     const words = tail.split(/\s+/).filter(Boolean);
-    if (words.length >= 2 && words.length <= 4) { const mm = empMatchName(tail); if (mm) return mm.name; }
+    if (words.length >= 2 && words.length <= 4) { const mm = empMatchName(tail); return mm ? mm.name : tail; }
   }
   return '';
 }
