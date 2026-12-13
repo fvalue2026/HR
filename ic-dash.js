@@ -244,6 +244,8 @@ function allDlg(Kc) {
     '', m => { $$('[data-k]', m).forEach(b => b.onclick = () => K.detail(b.dataset.k, Kc)); });
 }
 
+K.allDlg = allDlg;
+
 /* ملخص تنفيذي PDF للوحة */
 function pdf() {
   const y = S.year, per = P.getPer(), d = data(y, per), Kc = K.compute(y, per), o = Kc.overall;
