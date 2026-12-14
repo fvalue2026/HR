@@ -69,6 +69,13 @@
       </div></div></section>`;
   }
 
+  /* لوحة بسيطة بنفس الشكل بدون قلب (للوحة المشتريات الناعمة) */
+  function panel({ id, title, sub = '', body = '' }) {
+    return `<section class="hc hc-pn" data-hc="${esc(id)}" aria-label="${esc(title)}"><div class="hc-face hc-f">
+      <header><div><h3 class="hc-t">${esc(title)}</h3>${sub ? `<p class="hc-s">${esc(sub)}</p>` : ''}</div></header>
+      <div class="hc-body">${body}</div></div></section>`;
+  }
+
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function countUp(el) {
@@ -103,5 +110,5 @@
     }
   }
 
-  window.HELIO = { card, num, vbars, ring, hbars, meter, mount };
+  window.HELIO = { card, panel, num, vbars, ring, hbars, meter, mount };
 })();

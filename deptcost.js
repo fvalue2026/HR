@@ -266,6 +266,37 @@ function calc(y, view) {
   return { rows, total, catTot, itemTot };
 }
 
+
+/* ===== أوامر الشراء على الإدارات: كل أمر (ملف المتابعة + أوامر الموقع، بدون الملغاة) ينحسب على الإدارة اللي طلبته،
+   أول ما يصدر وبنفس مبلغه. عمود مستقل جنب أرقام الملف عشان ما يتكرر الحساب لو الملف فيه المشتريات.
+   ربط الأسماء في PROC.deptKey (proc-common.js)، واللي ما له مقابل يطلع «غير مربوطة» باسمه. ===== */
+function poBy(year) {
+  const DA = window.DASH; if (!DA || !DA.ready || !DA.ready() || !DA.poRows) return null;
+  const P = window.PROC, by = {}, un = {}; let total = 0, n = 0;
+  DA.poRows(Number(year)).forEach(r => {
+    const v = n0(r.total), key = P && P.deptKey ? P.deptKey(r.dept) : '';
+    const o = key ? (by[key] = by[key] || { total: 0, n: 0 }) : (un[r.dept || '—'] = un[r.dept || '—'] || { total: 0, n: 0 });
+    o.total += v; o.n++; total += v; n++;
+  });
+  return { by, un, total, n };
+}
+const keyOf = d => (window.PROC && PROC.deptKey ? PROC.deptKey(d) : '') || d;
+function poTable(c, po, year) {
+  if (!po) return `<section class="card mt pad"><div class="empty">جاري تحميل أوامر الشراء…</div></section>`;
+  const fileBy = {}; (c ? c.rows : []).forEach(r => { const k = keyOf(r.d); fileBy[k] = (fileBy[k] || 0) + r.total; });
+  const keys = [...new Set([...Object.keys(fileBy), ...Object.keys(po.by)])];
+  const rows = keys.map(k => ({ k, name: window.PROC ? PROC.deptAr(k) : ar(k), f: fileBy[k] || 0, p: (po.by[k] || {}).total || 0, n: (po.by[k] || {}).n || 0 }))
+    .sort((a, b) => (b.f + b.p) - (a.f + a.p));
+  const un = Object.entries(po.un).sort((a, b) => b[1].total - a[1].total);
+  const fTot = rows.reduce((a, r) => a + r.f, 0);
+  return `<section class="card mt"><div class="card-h"><h3>أوامر الشراء على الإدارات · ${esc(year)}</h3><small>كل أمر شراء ينحسب على الإدارة اللي طلبته أول ما يصدر، وبدون الملغاة</small></div>
+    <div class="tw"><table><tr><th>الإدارة</th>${c ? '<th class="n">من ملف التكاليف</th>' : ''}<th class="n">أوامر الشراء</th><th class="n">عدد الأوامر</th>${c ? '<th class="n">الإجمالي مع الأوامر</th>' : ''}</tr>
+    ${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td>${c ? `<td class="n">${fm(r.f)}</td>` : ''}<td class="n"><b>${r.p ? fm(r.p) : '–'}</b></td><td class="n">${r.n || '–'}</td>${c ? `<td class="n">${fm(r.f + r.p)}</td>` : ''}</tr>`).join('')}
+    ${un.map(([d, o]) => `<tr><td>${esc(d)}<div class="hint">غير مربوطة بإدارة من التسع، تحتاج تعديل إدارة الطلب</div></td>${c ? '<td class="n">–</td>' : ''}<td class="n"><b>${fm(o.total)}</b></td><td class="n">${o.n}</td>${c ? `<td class="n">${fm(o.total)}</td>` : ''}</tr>`).join('')}
+    <tr class="dc-tot"><td>الإجمالي</td>${c ? `<td class="n">${fm(fTot)}</td>` : ''}<td class="n">${fm(po.total)}</td><td class="n">${po.n}</td>${c ? `<td class="n">${fm(fTot + po.total)}</td>` : ''}</tr></table></div>
+    <p class="hint" style="padding:0 18px 14px;margin:0">أوامر الشراء عمود مستقل عن أرقام الملف، عشان لو ملف التكاليف فيه المشتريات أصلًا ما تنحسب مرتين.</p></section>`;
+}
+
 const VIEWS = [['C', 'الإجمالي (أ + ب)'], ['A', 'تكاليف الموظفين (أ)'], ['B', 'المصروفات العامة (ب)'], ['G', 'دليل التصنيفات']];
 const bar = (cat, max) => { const pos = cat.map(v => Math.max(0, v)), sum = pos.reduce((a, b) => a + b, 0);
   return `<div class="dc-bar" style="width:${max ? Math.max(1, sum / max * 100).toFixed(2) : 0}%">${pos.map((v, k) => v ? `<i style="width:${(v / sum * 100).toFixed(3)}%;background:${CC[k % CC.length]}"></i>` : '').join('')}</div>`; };
@@ -273,34 +304,39 @@ const bar = (cat, max) => { const pos = cat.map(v => Math.max(0, v)), sum = pos.
 PAGES['dept-cost'] = {
   html() {
     if (!st.loaded) { load(); return head('تكاليف الإدارات', '') + '<div class="empty">جاري التحميل…</div>'; }
-    const years = st.data && st.data.years ? Object.keys(st.data.years).sort().reverse() : [];
-    if (!st.year || !years.includes(st.year)) st.year = years[0] || '';
+    const fileYears = st.data && st.data.years ? Object.keys(st.data.years) : [];
+    const years = [...new Set([...fileYears, String(new Date().getFullYear())])].sort().reverse();
+    if (!st.year || !years.includes(st.year)) st.year = fileYears.slice().sort().reverse()[0] || years[0] || '';
     const imp = S.isOwner ? `<button class="btn" data-act="imp">${ico('upload')}${years.length ? 'تحديث الملف' : 'رفع الملف'}</button>` : '';
     const ysel = years.length > 1 ? `<select class="inp" id="dcY" aria-label="السنة">${years.map(y => `<option ${y === st.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : '';
     if (st.err) return head('تكاليف الإدارات', '') + `<div class="banner warn">${ico('alert')}<span>تعذّر قراءة التقرير (${esc(st.err)}).</span></div>`;
-    if (!years.length) return head('تكاليف الإدارات', 'تكلفة كل إدارة حسب التصنيف، من تقرير Department Cost Report.', imp) +
-      `<section class="card pad"><div class="empty">${S.isOwner ? 'يُرفع ملف Excel «Department Cost Report» من زر «رفع الملف»، والتقرير يطلع هنا بنفس تفاصيله.' : 'ما انرفع التقرير بعد.'}</div></section>`;
+    if (!fileYears.includes(st.year)) { const po0 = poBy(st.year);
+      return head('تكاليف الإدارات · ' + esc(st.year), 'تكلفة كل إدارة حسب التصنيف، من تقرير Department Cost Report، وأوامر الشراء على الإدارة الطالبة.', `${ysel}${imp}`) +
+      `<section class="card pad"><div class="empty">${S.isOwner ? 'ما انرفع ملف التكاليف لهالسنة. يُرفع ملف Excel «Department Cost Report» من زر «رفع الملف»، والتقرير يطلع هنا بنفس تفاصيله.' : 'ما انرفع ملف التكاليف لهالسنة بعد.'}</div></section>` +
+      (po0 ? `<div class="bn-strip mt"><div><b class="num">${fm(po0.total)}</b><span>أوامر الشراء ${esc(st.year)}</span><small>${po0.n} أمر على الإدارات الطالبة</small></div></div>` : '') + poTable(null, po0, st.year); }
     const y = st.data.years[st.year], v = st.view;
     const tabs = `<div class="seg" role="tablist" style="margin-bottom:14px">${VIEWS.map(([k, l]) => `<button role="tab" type="button" aria-selected="${k === v}" class="${k === v ? 'on' : ''}" data-act="view" data-id="${k}">${l}</button>`).join('')}</div>`;
     const sub = `من ملف ${esc(y.file || 'Department Cost Report')}${y.importedAt ? ' · رُفع ' + esc(String(y.importedAt).slice(0, 10)) : ''} · المبالغ بالريال`;
     const top = head('تكاليف الإدارات · ' + esc(st.year), sub, `${ysel}${imp}<button class="btn keep" data-act="print">${ico('file')}طباعة</button>`) + tabs;
     if (v === 'G') return top + guideHtml(y);
     const c = calc(y, v), cA = calc(y, 'A'), cB = calc(y, 'B'), max = Math.max(...c.rows.map(r => r.cat.reduce((a, b) => a + Math.max(0, b), 0)), 1);
-    const lead = c.rows[0];
+    const lead = c.rows[0], po = poBy(st.year), poOf = d => po ? (po.by[keyOf(d)] || { total: 0, n: 0 }) : { total: 0, n: 0 };
     const strip = `<div class="bn-strip">
       <div><b class="num">${fm(c.total)}</b><span>${v === 'A' ? 'تكاليف الموظفين' : v === 'B' ? 'المصروفات العامة' : 'إجمالي تكلفة الإدارات'}</span><small>${c.rows.length} إدارات · ${y.items.length} بند</small></div>
       ${v === 'C' ? `<div><b class="num">${fm(cA.total)}</b><span>مرتبطة بالموظفين (أ)</span><small>${pc(cA.total, c.total)} من الإجمالي</small></div>
       <div><b class="num">${fm(cB.total)}</b><span>مصروفات عامة (ب)</span><small>${pc(cB.total, c.total)} من الإجمالي</small></div>` : ''}
-      <div><b class="num">${lead ? pc(lead.total, c.total) : '—'}</b><span>أعلى إدارة تكلفة</span><small>${lead ? esc(ar(lead.d)) + ' · ' + fm(lead.total) : ''}</small></div></div>`;
+      <div><b class="num">${lead ? pc(lead.total, c.total) : '—'}</b><span>أعلى إدارة تكلفة</span><small>${lead ? esc(ar(lead.d)) + ' · ' + fm(lead.total) : ''}</small></div>
+      ${po ? `<div><b class="num">${fm(po.total)}</b><span>أوامر الشراء ${esc(st.year)}</span><small>${po.n} أمر · على الإدارة الطالبة</small></div>` : ''}</div>`;
     const legend = `<div class="dc-leg">${y.cats.map((k, i) => `<span><i style="background:${CC[i % CC.length]}"></i>${esc(ar(k.name))}</span>`).join('')}</div>`;
     const detail = r => `<div class="dc-det"><table><tr><th>التصنيف</th><th>البند</th><th class="n">المبلغ</th><th class="n">من الإدارة</th></tr>
       ${y.cats.map((k, i) => { const its = k.items.filter(j => r.v[j]); if (!its.length && !r.cat[i]) return '';
         return its.map((j, x) => `<tr>${x === 0 ? `<td rowspan="${its.length}"><i class="dc-dot" style="background:${CC[i % CC.length]}"></i><b>${esc(ar(k.name))}</b><div class="hint">${fm(r.cat[i])} · ${pc(r.cat[i], r.total)}</div></td>` : ''}
           <td>${esc(ar(y.items[j]))}<div class="hint" dir="ltr">${esc(y.items[j])}</div></td><td class="n">${fm(r.v[j])}</td><td class="n">${pc(r.v[j], r.total)}</td></tr>`).join(''); }).join('')}
-      <tr class="dc-tot"><td colspan="2">إجمالي ${esc(ar(r.d))}</td><td class="n">${fm(r.total)}</td><td class="n">100%</td></tr></table></div>`;
+      <tr class="dc-tot"><td colspan="2">إجمالي ${esc(ar(r.d))}</td><td class="n">${fm(r.total)}</td><td class="n">100%</td></tr>
+      ${poOf(r.d).total ? `<tr><td colspan="2"><b>أوامر الشراء (من المنصة)</b><div class="hint">${poOf(r.d).n} أمر · منفصلة عن أرقام الملف</div></td><td class="n">${fm(poOf(r.d).total)}</td><td class="n">—</td></tr>` : ''}</table></div>`;
     const depts = `<section class="card mt"><div class="card-h"><h3>الإدارات من الأعلى تكلفة</h3><small>الضغط على الإدارة يعرض تفاصيل بنودها</small></div><div class="pad">${legend}
       ${c.rows.map(r => `<div class="dc-row ${st.open === r.d ? 'on' : ''}" data-act="dept" data-id="${esc(r.d)}" role="button" tabindex="0" aria-expanded="${st.open === r.d}">
-        <span class="dc-n"><b>${esc(ar(r.d))}</b><small dir="ltr">${esc(r.d)}</small></span>${bar(r.cat, max).replace('class="dc-bar"', 'class="dc-bar" aria-hidden="true"')}<span class="dc-v"><b class="num">${fm(r.total)}</b><small>${pc(r.total, c.total)}</small></span></div>
+        <span class="dc-n"><b>${esc(ar(r.d))}</b><small dir="ltr">${esc(r.d)}</small></span>${bar(r.cat, max).replace('class="dc-bar"', 'class="dc-bar" aria-hidden="true"')}<span class="dc-v"><b class="num">${fm(r.total)}</b><small>${pc(r.total, c.total)}${poOf(r.d).total ? ' · + ' + fm(poOf(r.d).total) + ' أوامر' : ''}</small></span></div>
         ${st.open === r.d ? detail(r) : ''}`).join('')}</div></section>`;
     const cmax = Math.max(...c.catTot.map(x => Math.abs(x)), 1);
     const cats = `<section class="card mt"><div class="card-h"><h3>حسب التصنيف</h3><small>لكل الإدارات</small></div><div class="pad">
@@ -313,7 +349,7 @@ PAGES['dept-cost'] = {
       ${c.rows.map(r => `<tr><td class="dc-sticky"><b>${esc(ar(r.d))}</b></td>${y.cats.map(k => k.items.map(j => `<td class="n ${r.v[j] ? '' : 'dc-z'}">${r.v[j] ? fm(r.v[j]) : '–'}</td>`).join('')).join('')}<td class="n"><b>${fm(r.total)}</b></td><td class="n">${pc(r.total, c.total)}</td></tr>`).join('')}
       <tr class="dc-tot"><td class="dc-sticky">الإجمالي</td>${y.cats.map(k => k.items.map(j => `<td class="n">${fm(c.itemTot[j])}</td>`).join('')).join('')}<td class="n">${fm(c.total)}</td><td class="n">100%</td></tr></tbody></table></div></details></section>`;
     const notes = y.notes && y.notes.length ? `<section class="card mt pad"><h3 style="margin-top:0">ملاحظات التقرير</h3><ul class="dc-notes" dir="ltr">${y.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : '';
-    return top + strip + depts + cats + full + notes;
+    return top + strip + poTable(c, po, st.year) + depts + cats + full + notes;
   },
   mount(root) {
     onAct(root, {
