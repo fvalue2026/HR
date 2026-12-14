@@ -1,0 +1,21 @@
+/* =====================================================================
+   خطوط ضوء الشمس على خلفية مدار قيمة (ديكور فقط، خلف المحتوى مثل العلامة المائية)
+   - تظهر في الوضع الفاتح كأن الشمس داخلة من شيش، وتخف وترق وتختفي لما يتحول للوضع الغامق.
+   - العنصر #vcSun ينضاف من themeSwitch() في hr-app.js، والحالة في html[data-sun].
+   - لإطفائها احذف سطر ربط هذا الملف من dashboard.html (المفتاح يبقى يشتغل عادي).
+   ===================================================================== */
+@property --sun-w{syntax:'<length>';inherits:false;initial-value:0px}
+.vc-sun{
+  position:fixed; inset:0; z-index:-1; pointer-events:none;
+  --sun-w:0px; opacity:0;
+  background:repeating-linear-gradient(118deg,
+    transparent 0 calc(44px - var(--sun-w)),
+    rgba(255,255,255,.95) calc(44px - var(--sun-w)) 44px);
+  -webkit-mask-image:radial-gradient(ellipse 60% 75% at 58% 0%,#000 0%,rgba(0,0,0,.55) 45%,transparent 78%);
+  mask-image:radial-gradient(ellipse 60% 75% at 58% 0%,#000 0%,rgba(0,0,0,.55) 45%,transparent 78%);
+  transition:--sun-w .7s cubic-bezier(.4,0,.2,1),opacity .8s ease;
+}
+:root[data-sun=on]:not([data-theme=dark]) .vc-sun{--sun-w:20px;opacity:.85}
+@media (max-width:600px){.vc-sun{-webkit-mask-image:radial-gradient(ellipse 95% 45% at 90% 0%,#000,transparent 80%);mask-image:radial-gradient(ellipse 95% 45% at 90% 0%,#000,transparent 80%)}}
+@media (prefers-reduced-motion:reduce){.vc-sun{transition:none}}
+@media print{.vc-sun{display:none!important}}

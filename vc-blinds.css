@@ -1,0 +1,67 @@
+/* =====================================================================
+   مفتاح الوضع الغامق «الشيش» في الشريط العلوي لمدار قيمة (الزر #thB)
+   - المسار نافذة فيها شيش: مفتوح في الوضع الفاتح، وينسكر شريحة شريحة لما يتحول للغامق.
+   - المقبض عليه شمس، ويتحول لقمر وينزلق للطرف الثاني.
+   - البناء والتشغيل في themeSwitch() داخل hr-app.js. للرجوع للزر السابق احذف سطر ربط هذا الملف.
+   ===================================================================== */
+.top #thB.vc-blinds{
+  --vb-w:60px; --vb-h:32px; --vb-k:24px; --vb-pad:4px;
+  position:relative; flex:none; width:var(--vb-w)!important; min-width:var(--vb-w)!important; height:var(--vb-h)!important; min-height:var(--vb-h)!important;
+  padding:0!important; border-radius:999px!important; cursor:pointer; overflow:visible;
+  border:1px solid light-dark(#D9CEFA,#3E2F6E)!important;
+  background:linear-gradient(180deg,light-dark(#F4EFFC,#2A2148),light-dark(#E4DAF7,#211A3A))!important;
+  box-shadow:inset 0 1px 2px rgba(52,24,110,.14),0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.04))!important;
+  transition:background-color .3s ease,border-color .3s ease;
+}
+.top #thB.vc-blinds:hover{border-color:var(--vc-brand-500,#7A5BC4)!important}
+.top #thB.vc-blinds[aria-checked=true]{
+  border-color:#2E1660!important;
+  background:linear-gradient(180deg,#2E1660,#1C0C44)!important;
+}
+
+/* النافذة: زجاج فاتح خلف الشيش، ويغمق لما ينسكر */
+.vc-blinds .vb-win{
+  position:absolute; inset:var(--vb-pad); border-radius:999px; overflow:hidden;
+  display:flex; flex-direction:column; justify-content:space-evenly; padding:2px 7px;
+  background:radial-gradient(60% 90% at 30% 20%,#FFFFFF,transparent 70%),linear-gradient(180deg,#FFFFFF,#EDE6FA);
+  transition:background .45s ease;
+}
+/* إطار النافذة في المنتصف */
+.vc-blinds .vb-win::after{content:"";position:absolute;inset-block:0;left:50%;width:1.5px;margin-left:-.75px;background:rgba(68,33,130,.18)}
+.vc-blinds[aria-checked=true] .vb-win{background:linear-gradient(180deg,#24124A,#1C0C44)}
+
+/* شرائح الشيش: رفيعة ومائلة وهي مفتوحة، وتنفرد وتغطي النافذة وهي مسكرة */
+.vc-blinds .vb-win i{
+  display:block; height:3.2px; border-radius:2px;
+  background:linear-gradient(180deg,#E9E2F8,#C9B8EC);
+  transform:scaleY(.38) skewX(-12deg); transform-origin:50% 50%;
+  transition:transform .32s cubic-bezier(.3,.7,.2,1),background .32s ease;
+}
+.vc-blinds[aria-checked=true] .vb-win i{transform:scaleY(1.35) skewX(0deg);background:linear-gradient(180deg,#5A35A8,#3B1D74)}
+.vc-blinds .vb-win i:nth-child(2){transition-delay:.04s}
+.vc-blinds .vb-win i:nth-child(3){transition-delay:.08s}
+.vc-blinds .vb-win i:nth-child(4){transition-delay:.12s}
+.vc-blinds .vb-win i:nth-child(5){transition-delay:.16s}
+
+/* المقبض: يبدأ على اليمين (بداية السطر بالعربي) وينزلق لليسار في الوضع الغامق */
+.vc-blinds .vb-knob{
+  position:absolute; top:50%; left:calc(100% - var(--vb-k) - 3px); width:var(--vb-k); height:var(--vb-k); margin-top:calc(var(--vb-k) / -2);
+  border-radius:50%; display:grid; place-items:center; z-index:1;
+  background:radial-gradient(circle at 35% 30%,#FFFFFF,#F1ECFB 70%);
+  box-shadow:0 2px 6px rgba(28,12,68,.28),inset 0 -1px 0 rgba(68,33,130,.12);
+  transition:left .42s cubic-bezier(.5,0,.2,1),background .35s ease;
+}
+.vc-blinds[aria-checked=true] .vb-knob{left:3px;background:radial-gradient(circle at 35% 30%,#EDE6FA,#C9B8EC 75%)}
+.top #thB.vc-blinds .vb-knob svg{position:absolute;width:14px!important;height:14px!important;color:#442182;transition:opacity .3s ease,transform .42s cubic-bezier(.5,0,.2,1)}
+.vc-blinds .vb-moon{opacity:0;transform:rotate(-90deg) scale(.6)}
+.vc-blinds[aria-checked=true] .vb-sun{opacity:0;transform:rotate(90deg) scale(.6)}
+.vc-blinds[aria-checked=true] .vb-moon{opacity:1;transform:none;color:#2E1660}
+
+/* التحول بين الوضعين: تلاشي ناعم للصفحة كاملة (المتصفحات اللي تدعمه، والباقي يتبدل مباشرة) */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.45s;animation-timing-function:ease}
+
+@media (prefers-reduced-motion:reduce){
+  .vc-blinds,.vc-blinds *{transition:none!important}
+  ::view-transition-old(root),::view-transition-new(root){animation:none!important}
+}
+@media print{.top #thB.vc-blinds{display:none!important}}
