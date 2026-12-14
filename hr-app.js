@@ -273,7 +273,7 @@ function M() {
     for (const o of X.D.pos) {
       if (o.cat !== 'التواصل الداخلي' || o.status === 'cancelled' || poLinked.has(o.id)) continue;
       const d = String(o.date || '').slice(0, 10); if (!d || (from && d < from)) continue;
-      const pr = prMap[o.prId] || {}, evId = o.eventId || pr.eventId || '', ev = evId ? D.ic_events.find(e => e.id === evId) : null;
+      const pr = prMap[o.prId] || {}, evId = o.eventId || prEventOf(pr) || '', ev = evId ? D.ic_events.find(e => e.id === evId) : null;
       const b = (o.icBudgetId && D.ic_budgets.find(x => x.id === o.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
       entries.push({ src: 'po', id: o.id, title: `${PROC.displayNo(o)} · ${o.vendorName || ''}`, amount: num(o.total), paid: o.status === 'closed', status: o.status || '', date: d, year: b ? Number(b.year) : yOf(d),
         budgetId: b ? b.id : '', lineId: o.icLineId || (ev && ev.lineId) || '', eventId: evOk(evId), procId: '', invoice: (o.inv || []).map(x => x.no || x.invoiceNo || '').filter(Boolean).join(' '), category: 'التواصل الداخلي' });
@@ -340,9 +340,20 @@ function icSimilar(x) {
 const simLabel = e => `${{ ic: 'حركة صرف', po: 'أمر شراء', cust: 'حركة عهدة', pr: 'طلب شراء تواصل' }[e.src] || e.src} «${e.title || ''}» بتاريخ ${e.date || '—'} بمبلغ ${fmt(e.amount)} ريال`;
 /* طلب فعلي قائم للفعالية: الملغي والمرفوض والمسودة لا يُخفون تنبيه «فعالية قريبة بلا طلب» */
 const EV_REQ_DEAD = new Set(['draft', 'rejected', 'cancelled', 'withdrawn']);
+/* ربط طلبات مكتب المشتريات وحركات العهدة بالفعالية من ملف الفعالية: يُحفظ في ic_archive (نوع link) بنفس مستند «ربط بالموظف والبند»،
+   فلكل طلب أو حركة رابط واحد بس (ما يرتبط بفعاليتين)، والمبلغ ما يتغير ولا يتكرر: ينحسب من مصدره مرة وحدة */
+const linkDoc = (src, id) => D.ic_archive.find(a => a.kind === 'link' && a.src === src && a.srcId === id) || null;
+const prEventOf = p => (p && (p.eventId || (linkDoc('ppr', p.id) || {}).eventId)) || '';
+/* الطلب اللي صدر له أمر شراء (غير ملغى): ربطه بالفعالية مقفل، فما ينربط ولا ينفك ولا ينتقل لفعالية ثانية. الأمر هو المرجع */
+const prHasPO = id => { const X = DASH(); return !!(X && X.D && (X.D.pos || []).some(o => o.prId === id && o.status !== 'cancelled')); };
+async function evLink(src, srcId, eventId) {
+  if (src === 'ppr' && prHasPO(srcId)) { toast('صدر أمر شراء لهذا الطلب، فربطه بالفعالية مقفل.', 'bad'); throw new Error('locked'); }
+  const ex = linkDoc(src, srcId), id = ex ? ex.id : fbId(`lnk-${src}-${srcId}`);
+  await save('ic_archive', { ...(ex || { kind: 'link', src, srcId }), id, eventId: eventId || '' }, eventId ? 'ربط بفعالية' : 'فك ربط الفعالية');
+}
 function eventHasRealRequest(eventId, officialPrs) {
   if (!eventId) return false;
-  if ((officialPrs || []).some(p => p.eventId === eventId && !EV_REQ_DEAD.has(p.status))) return true;
+  if ((officialPrs || []).some(p => prEventOf(p) === eventId && !EV_REQ_DEAD.has(p.status))) return true;
   if (D.pr_requests.some(p => p.eventId === eventId && !EV_REQ_DEAD.has(p.status))) return true;
   return D.ic_requests.some(r => r.eventId === eventId && IC_COUNT.has(r.status));
 }
@@ -783,6 +794,23 @@ for (const [k, [t, sub, yr]] of Object.entries(DPAGE)) PAGES[k] = {
    بأيام تقويمية كما هي لأن تاريخ الانتهاء القانوني لا يتأجل بالويكند.
    ===================================================================== */
 const FOLLOW_PRI = { urgent: ['عاجل', 'bad'], warn: ['قريب من الهدف', 'warn'], normal: ['متابعة', 'mut'], info: ['معلومة', 'mut'] };
+/* كرت تنبيهات الرئيسية: أهم 5 بس، الأحمر ثم الأصفر ثم المعلومات (الترتيب داخل كل لون يبقى زي ما هو)، والباقي في «يحتاج متابعة» */
+const HOME_AL_MAX = 5, AL_RANK = { bad: 0, warn: 1, info: 2 };
+const topAlerts = (list, n = HOME_AL_MAX) => list.map((a, i) => [a, i]).sort((p, q) => ((AL_RANK[p[0][0]] ?? 1) - (AL_RANK[q[0][0]] ?? 1)) || p[1] - q[1]).slice(0, n).map(x => x[0]);
+/* «يحتاج متابعة»: كل طلب أو أمر أو بند يطلع مرة وحدة. لو له أكثر من سبب (مثلًا تأخر توقيع ومشكلة مطابقة) تنجمع في سطر واحد بأعلى أولوية */
+function mergeFollow(items) {
+  const rank = { urgent: 0, warn: 1, normal: 2, info: 3 }, by = new Map(), out = [];
+  for (const x of items) {
+    const k = x.href || (x.act ? x.act + ':' + x.id : '') || (x.type + ':' + x.title);
+    const ex = by.get(k);
+    if (!ex) { const c = { ...x, _d: [x.detail] }; by.set(k, c); out.push(c); continue; }
+    if (!ex._d.includes(x.detail)) ex._d.push(x.detail);
+    if ((rank[x.priority] ?? 2) < (rank[ex.priority] ?? 2)) ex.priority = x.priority;
+    ex.sortAge = Math.max(ex.sortAge || 0, x.sortAge || 0); if (x.age != null) ex.age = Math.max(ex.age || 0, x.age);
+    if (x.due && (!ex.due || x.due < ex.due)) ex.due = x.due;
+  }
+  return out.map(x => { const { _d, ...r } = x; return { ...r, detail: _d.filter(Boolean).join(' · ') }; });
+}
 function followItems() {
   const out = [], X = DASH(), t = today();
   const rank = { urgent: 0, warn: 1, normal: 2, info: 3 };
@@ -816,7 +844,7 @@ function followItems() {
       detail: 'الانتهاء ' + (r.expiryDate || '—') + ' · ' + govDueText(r) + ' (أيام تقويمية)',
       meta: [GOV_CAT[r.category] || r.category, r.agency].filter(Boolean).join(' · '), href: '#hr-gov', due: r.expiryDate || '', sortAge: -(govDays(r) || 0) });
   });
-  (D.ic_events || []).filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 &&
+  (D.ic_events || []).filter(e => e.needsProc === 'yes' && e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 &&
     !eventHasRealRequest(e.id, X ? X.D.prs : []))
     .forEach(e => {
       const d = daysBetween(t, e.date);
@@ -830,7 +858,7 @@ function followItems() {
       title: p.title || 'طلب شراء تواصل', detail: 'طلب تواصل بانتظار الاعتماد' + (age == null ? '' : ' · ' + age + ' يوم عمل من هدف 3'),
       meta: [p.dept, p.vendor].filter(Boolean).join(' · '), act: 'icpr', id: p.id, age, due: p.date || '', sortAge: age || 0 });
   });
-  return out.sort((a, b) => (rank[a.priority] - rank[b.priority]) || (b.sortAge - a.sortAge) ||
+  return mergeFollow(out).sort((a, b) => (rank[a.priority] - rank[b.priority]) || (b.sortAge - a.sortAge) ||
     String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.title).localeCompare(String(b.title), 'ar'));
 }
 PAGES['follow-up'] = {
@@ -946,7 +974,7 @@ function morningItems() {
     if (st.key === 'invoice') invoice.push(o);
   }));
   const gov = govSort((D.hr_gov_expiry || []).filter(r => govAlertLevel(r)));
-  const events = (D.ic_events || []).filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 &&
+  const events = (D.ic_events || []).filter(e => e.needsProc === 'yes' && e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 &&
     !eventHasRealRequest(e.id, prs))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return [
@@ -1215,10 +1243,9 @@ PAGES.home = {
     if (prPend) alerts.push(['warn', `${prPend} طلبات شراء تواصل بانتظار الاعتماد`, 'follow-up']);
     const noQ = prs.filter(p => !['draft', 'rejected', 'cancelled'].includes(p.status) && prCost(p) > num(st.lvl2) && (p.quotes || []).length < num(st.minQuotes));
     if (noQ.length) alerts.push(['warn', `${noQ.length} طلبات شراء فوق ${fmt(st.lvl2)} ريال بعروض أسعار أقل من ${st.minQuotes}`, 'ic-spend']);
-    const bdWeek = annivs(yOf(t)).filter(a => a.kind === 'birthday' && a.date >= t && daysBetween(t, a.date) <= 7);
-    if (bdWeek.length) alerts.push(['info', `${bdWeek.length} أعياد ميلاد خلال 7 أيام: ${bdWeek.map(a => firstName(a.emp.name)).join('، ')}`, 'ic-employees~ent']);
+    /* أعياد الميلاد والاستحقاقات تطلع في مركز تنبيهات التواصل بس (ما تتكرر هنا) */
     const X = DASH();
-    const noReq = D.ic_events.filter(e => e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 && !eventHasRealRequest(e.id, X ? X.D.prs : []));
+    const noReq = D.ic_events.filter(e => e.needsProc === 'yes' && e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 && !eventHasRealRequest(e.id, X ? X.D.prs : []));
     if (noReq.length) alerts.push(['warn', `${noReq.length} فعالية خلال أسبوعين بدون طلب شراء: ${noReq.slice(0, 3).map(e => e.name).join('، ')}`, 'follow-up']);
     alerts.unshift(...govHomeAlerts());
     if (X && X.ready()) alerts.unshift(...X.alerts());
@@ -1227,7 +1254,8 @@ PAGES.home = {
       `<button class="btn" data-act="rep">${ico('download')}تصدير تقرير الإدارة</button><a class="btn" href="index.html#new">${ico('cart')}طلب شراء رسمي</a><button class="btn pri" data-act="newIC">${ico('plus')}حركة صرف</button>`) +
       morningSummaryHtml() +
       (empty ? `<div class="banner info">${ico('upload')}<span>بيانات التواصل الداخلي لم تُنقل بعد. انقليها من <a href="#sys-backup">النسخ الاحتياطي</a> بملف النسخة من النظام السابق.</span></div>` : '') +
-      (alerts.length ? `<section class="card" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('bell')}</span>تنبيهات<small>${alerts.length} تحتاج متابعة</small></h3></div><div class="pad" style="padding-bottom:4px">${alerts.map(([t2, x, h]) => `<a class="banner ${t2}" href="#${h}" style="text-decoration:none">${ico(t2 === 'info' ? 'gift' : 'alert')}<span>${esc(x)}</span></a>`).join('')}</div></section>` : '') +
+      (alerts.length ? (() => { const sorted = topAlerts(alerts, Infinity), ban = ([t2, x, h]) => `<a class="banner ${t2}" href="#${h}" style="text-decoration:none">${ico(t2 === 'info' ? 'gift' : 'alert')}<span>${esc(x)}</span></a>`;
+        return `<section class="card" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('bell')}</span>تنبيهات<small>${alerts.length} تحتاج متابعة</small></h3></div><div class="pad" style="padding-bottom:4px">${sorted.slice(0, HOME_AL_MAX).map(ban).join('')}${sorted.length > HOME_AL_MAX ? `<details class="al-more"><summary class="btn sm" style="margin:2px 0 10px">عرض الكل (${sorted.length})</summary>${sorted.slice(HOME_AL_MAX).map(ban).join('')}</details>` : ''}</div></section>`; })() : '') +
       `<div class="grid g4">
         ${stat({ icon: 'wallet', val: avail == null ? '—' : fmt(avail), unit: avail == null ? '' : 'ريال', lbl: 'المتاح في ميزانية التواصل', delta: ap ? `من ${fmt(ap.amount)} · ${esc(ap.label || '')}` : 'لا توجد ميزانية معتمدة لهذه السنة', tone: avail != null && avail < 0 ? 'bad' : '', href: 'ic-dashboard' })}
         ${stat({ icon: 'mega', val: fmt(icSpent), unit: 'ريال', lbl: `المصروف الفعلي للتواصل ${y}`, delta: `الملتزم به ${fmt(icCommitted)} ريال` + (icSpent + icCommitted - inAppr > 0.5 ? ` · منها قبل الاعتماد ${fmt(icSpent + icCommitted - inAppr)}` : ''), href: 'ic-spend' })}
@@ -1648,10 +1676,10 @@ function spendRows(y) {
   if (X0 && X0.D.prs) {
     const from = set().poFrom || '', hasPO = new Set((X0.D.pos || []).filter(o => o.status !== 'cancelled' && o.prId).map(o => o.prId));
     for (const p of X0.D.prs) {
-      if (p.status !== 'approved' || hasPO.has(p.id) || !(p.eventId || p.cat === 'التواصل الداخلي')) continue;
+      if (p.status !== 'approved' || hasPO.has(p.id) || !(prEventOf(p) || p.cat === 'التواصل الداخلي')) continue;
       const d = String(p.date || '').slice(0, 10) || (p.createdAt ? new Date(p.createdAt).toISOString().slice(0, 10) : '');
       if (from && d && d < from) continue;
-      const ev = p.eventId ? D.ic_events.find(e => e.id === p.eventId) : null;
+      const pev = prEventOf(p), ev = pev ? D.ic_events.find(e => e.id === pev) : null;
       const b = (p.icBudgetId && D.ic_budgets.find(x => x.id === p.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
       if ((b && bIds.has(b.id) ? y : yOf(d)) !== y) continue;
       rows.push({ key: 'ppr:' + p.id, src: 'ppr', date: d, title: `${PROC.displayNo(p)} · ${p.purpose || 'طلب شراء'}`, who: p.requester || '', type: 'po', budgetId: b ? b.id : '', lineId: p.icLineId || (ev && ev.lineId) || '',
@@ -2732,7 +2760,8 @@ window.HRX = { S, D, PAGES, $, $$, esc, num, fmt, pct, today, nowISO, newId, dat
 /* أدوات التواصل الداخلي للوحدة الإضافية ic-pro.js (نفس الحسابات، بدون تكرار) */
 window.HRX.ic = { M, icYear, spendRows, icReqForm, linkForm, prView, poView, custView, spMeta, spMetaMap, spClosed, IC_ST, PR_ST, IC_COUNT, PR_COUNT, SP_TYPES, PAY_M, B_ST, EV_ST, MONTHS,
   lineName, budName, evName, empById, isEmpLine, exportXlsx, writeMany, save, remove, audit, set, setTab, tabOf, stChip, daysBetween, invKey, fbId, saveFile, LOGO, addBtn, spType,
-  eventOpts, lineOpts, yBudgetOpts, openForm, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH(),
-  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES, entStChip, firstName, followItems, FOLLOW_PRI, cfg: () => set(),
-  entPending, entPaidReqs, entIsPaid, entStText, ENT_LINE, empMatchName, empFromDesc, empListHtml: () => empListHtml() };
+  eventOpts, lineOpts, yBudgetOpts, openForm, linkDoc, prEventOf, evLink, prHasPO, eventHasRealRequest, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH(),
+  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES, entStChip, firstName, followItems, FOLLOW_PRI, cfg: () => set() };
+/* إضافات الاستحقاقات على أدوات التواصل (سطر مستقل حتى يندمج نظيفًا مع main) */
+Object.assign(window.HRX.ic, { entPending, entPaidReqs, entIsPaid, entStText, ENT_LINE, empMatchName, empFromDesc, empListHtml: () => empListHtml(), navSync: window.__icNavSync, budgetForm: r => budgetForm(r), lineForm: r => lineForm(r), syncBudget: id => syncBudget(id), unsignBudget: b => unsignBudget(b), letterData: b => letterData(b), letterPdf: (b, btn) => letterPdf(b, btn), letterPrint: b => letterPrint(b), apDiff: b => apDiff(b) });
 })();
