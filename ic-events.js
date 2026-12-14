@@ -41,7 +41,7 @@ function form(rec) {
       { k: 'status', l: 'الحالة', t: 'select', o: Object.entries(EV_ST).filter(([k]) => k !== 'closed' || v.status === 'closed') }, { k: 'owner', l: 'المسؤول عن التنفيذ' },
       { k: 'audience', l: 'الفئة المستهدفة', t: 'list', o: () => ['جميع الموظفين', 'الموظفون الجدد', 'الإدارة التنفيذية', ...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))] },
       { k: 'targetCount', l: 'عدد المستهدفين', t: 'number' }, { k: 'attendees', l: 'عدد الحضور', t: 'number', hint: 'يُسجّل بعد التنفيذ' }, { k: 'apologies', l: 'عدد الاعتذارات', t: 'number' },
-      { k: 'planBudget', l: 'الميزانية المخططة', t: 'number', hint: 'المرجع لاحتساب التوفير' }, { k: 'estCost', l: 'التكلفة التقديرية', t: 'number' },
+      { k: 'planBudget', l: 'الميزانية المخططة', t: 'number', hint: 'المرجع لاحتساب الالتزام بالتكلفة' }, { k: 'estCost', l: 'التكلفة التقديرية', t: 'number' },
       { k: 'budgetId', l: 'ميزانية التواصل', t: 'select', o: () => I.yBudgetOpts(0) }, { k: 'lineId', l: 'البند', t: 'select', o: x => I.lineOpts(x.budgetId) },
       { k: 'vendor', l: 'المورد', t: 'list', o: () => D.vendors.map(x => x.name) },
       { k: 'idea', l: 'الفكرة', t: 'textarea', full: 1 }, { k: 'goal', l: 'الهدف', t: 'textarea', full: 1, rows: 2 },
@@ -66,7 +66,7 @@ function profile(id) {
       ${!ro ? `<label class="ev-stl">الحالة <select class="inp" id="evSt">${Object.entries(EV_ST).filter(([k]) => k !== 'closed').map(([k, l]) => `<option value="${k}" ${k === e.status ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}</div>
     <div class="ev-kpis">${kv('تاريخ التنفيذ', esc(dateAr(e.date) || '—'))}${kv('المسؤول', esc(e.owner || '—'))}${kv('الفئة المستهدفة', esc(e.audience || '—'))}
       ${kv('الميزانية المخططة', n.plan ? fmt(n.plan) + ' ريال' : '—')}${kv('التكلفة الفعلية', fmt(n.act) + ' ريال')}${kv('الملتزم به', fmt(n.com) + ' ريال')}
-      ${kv('التوفير', n.save === null ? '—' : `<span dir="ltr" style="color:${n.save < 0 ? 'var(--bad)' : 'var(--good)'}">${fmt(n.save)}</span> ريال (${pct(n.saveP)})`)}${kv('المشاركة', n.part === null ? '—' : `${pct(n.part)} <small>(${fmt(n.at)} من ${fmt(n.tg)}${e.apologies ? ` · اعتذار ${fmt(e.apologies)}` : ''})</small>`)}</div>
+      ${kv('الفرق عن المخطط', n.save === null ? '—' : `<span dir="ltr" style="color:${n.save < 0 ? 'var(--bad)' : 'var(--good)'}">${fmt(n.save)}</span> ريال (${pct(n.saveP)})`)}${kv('المشاركة', n.part === null ? '—' : `${pct(n.part)} <small>(${fmt(n.at)} من ${fmt(n.tg)}${e.apologies ? ` · اعتذار ${fmt(e.apologies)}` : ''})</small>`)}</div>
     ${sec('الفكرة والهدف', `<p>${esc(e.idea || '—')}</p>${e.goal ? `<p><b>الهدف:</b> ${esc(e.goal)}</p>` : ''}${e.execution ? `<p><b>ما تم تنفيذه:</b> ${esc(e.execution)}</p>` : ''}`)}
     ${sec(`المهام والتجهيزات <small class="hint">${tasks.filter(t => t.done).length} من ${tasks.length}</small>`, `<ul class="ev-tasks">${tasks.map((t, i) => `<li><label><input type="checkbox" data-ti="${i}" ${t.done ? 'checked' : ''} ${ro ? 'disabled' : ''}> <span>${esc(t.t)}</span></label>${!ro ? `<button type="button" class="btn sm" data-tdel="${i}" aria-label="حذف المهمة">×</button>` : ''}</li>`).join('') || '<li class="hint">لا توجد مهام.</li>'}</ul>
       ${!ro ? `<div class="ev-add"><input class="inp" id="evTk" placeholder="مهمة أو تجهيز جديد" aria-label="مهمة جديدة"><button type="button" class="btn sm" id="evTkA">${ico('plus')}إضافة</button></div>` : ''}`)}

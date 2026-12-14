@@ -767,8 +767,12 @@ const dashBody = k => { const X = DASH(); if (!X) return ''; X.D.year = X.D.ky =
   return (X.D.err ? `<div class="warnbox" style="margin-bottom:14px">${esc(X.D.err)}</div>` : '') + (X.ready() ? X.views[k]() : '<div class="empty">جارٍ تحميل البيانات…</div>'); };
 for (const [k, [t, sub, yr]] of Object.entries(DPAGE)) PAGES[k] = {
   html() { const rb = (k === 'proc' || k === 'cust') ? `<button class="btn keep" id="mrep">${ico('file')}${k === 'cust' ? 'تقرير العهدة الشهري' : 'التقرير الشهري'}</button>` : '';
-    return head(t + (yr ? ' · ' + S.year : ''), sub, rb + (k === 'proc' ? `<a class="btn" href="index.html#requests">${ico('cart')}فتح مكتب المشتريات</a>` : '')) + dashBody(k); },
-  mount(root) { const X = DASH(); if (X && X.ready()) { X.bind(); kicons(root, k); } const r = $('#mrep', root); if (r) r.onclick = () => monthRepDlg(k === 'cust' ? 'cust' : 'proc'); }
+    /* لوحة المشتريات تاخذ نفس فلتر الفترة المستخدم في صفحات التواصل (السنة، النصف، الربع، الشهر)، وينحفظ وأنتِ تتنقلين */
+    const P = window.ICP, per = k === 'proc' && P ? P.getPer() : '';
+    const psel = k === 'proc' && P ? P.perSel(per, 'f_proc_per') : '';
+    return head(t + (yr ? ' · ' + (per && P ? P.perLabel(S.year, per) : S.year) : ''), sub, psel + rb + (k === 'proc' ? `<a class="btn" href="index.html#requests">${ico('cart')}فتح مكتب المشتريات</a>` : '')) + dashBody(k); },
+  mount(root) { const X = DASH(); if (X && X.ready()) { X.bind(); kicons(root, k); } const r = $('#mrep', root); if (r) r.onclick = () => monthRepDlg(k === 'cust' ? 'cust' : 'proc');
+    const ps = $('[data-per]', root); if (ps && window.ICP) ps.addEventListener('change', () => { window.ICP.setPer(ps.value); render(); }); }
 };
 
 /* =====================================================================
@@ -1186,7 +1190,8 @@ PAGES.home = {
   html() {
     const y = S.year, t = today(), st = set();
     const ic = icYear(y), ap = currentApproved(y);
-    const icSpent = ic.ent.filter(e => e.paid).reduce((a, e) => a + e.amount, 0), icCommitted = ic.ent.filter(e => !e.paid).reduce((a, e) => a + e.amount, 0);
+    /* نفس حساب لوحة قيادة التواصل والمصروفات: كل الحركات المحتسبة في السنة، ومنها اللي قبل الاعتماد أو بدون ميزانية (منفصلة عن المعتمد) */
+    const spR = spendRows(y).filter(r => r.counted), icSpent = spR.filter(r => r.st === 'paid').reduce((a, r) => a + r.amount, 0), icCommitted = spR.filter(r => r.st !== 'paid').reduce((a, r) => a + r.amount, 0);
     const apprB = ic.budgets.filter(b => b.status === 'approved'), icApproved = apprB.reduce((a, b) => a + num(b.amount), 0);
     const inAppr = apprB.reduce((a, b) => a + ic.byB[b.id].spent + ic.byB[b.id].committed, 0);
     const avail = ap ? num(ap.amount) - ic.byB[ap.id].spent - ic.byB[ap.id].committed : null;
@@ -1223,7 +1228,7 @@ PAGES.home = {
       (alerts.length ? `<section class="card" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('bell')}</span>تنبيهات<small>${alerts.length} تحتاج متابعة</small></h3></div><div class="pad" style="padding-bottom:4px">${alerts.map(([t2, x, h]) => `<a class="banner ${t2}" href="#${h}" style="text-decoration:none">${ico(t2 === 'info' ? 'gift' : 'alert')}<span>${esc(x)}</span></a>`).join('')}</div></section>` : '') +
       `<div class="grid g4">
         ${stat({ icon: 'wallet', val: avail == null ? '—' : fmt(avail), unit: avail == null ? '' : 'ريال', lbl: 'المتاح في ميزانية التواصل', delta: ap ? `من ${fmt(ap.amount)} · ${esc(ap.label || '')}` : 'لا توجد ميزانية معتمدة لهذه السنة', tone: avail != null && avail < 0 ? 'bad' : '', href: 'ic-dashboard' })}
-        ${stat({ icon: 'mega', val: fmt(icSpent), unit: 'ريال', lbl: `المصروف الفعلي للتواصل ${y}`, delta: `الملتزم به ${fmt(icCommitted)} ريال`, href: 'ic-spend' })}
+        ${stat({ icon: 'mega', val: fmt(icSpent), unit: 'ريال', lbl: `المصروف الفعلي للتواصل ${y}`, delta: `الملتزم به ${fmt(icCommitted)} ريال` + (icSpent + icCommitted - inAppr > 0.5 ? ` · منها قبل الاعتماد ${fmt(icSpent + icCommitted - inAppr)}` : ''), href: 'ic-spend' })}
         ${stat({ icon: 'cart', val: fmt(prs.length, 0), lbl: 'طلبات شراء التواصل', delta: prPend ? `${prPend} بانتظار الاعتماد` : 'لا توجد طلبات معلقة', tone: prPend ? 'bad' : '', href: 'ic-spend' })}
         ${stat({ icon: 'users', val: fmt(emps.length, 0), lbl: 'الموظفون النشطون', delta: `${soon} مناسبات خلال 30 يومًا`, href: 'ic-employees' })}
       </div>

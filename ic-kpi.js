@@ -15,11 +15,15 @@ const DEF = [
   ['budget', 'الالتزام بالميزانية', 100, 15],
   ['ent', 'تنفيذ الاستحقاقات في موعدها', 100, 10],
   ['resp', 'الاستجابة للاستبيانات', 80, 5],
-  ['save', 'التوفير في تكاليف الفعاليات', 10, 10]
+  ['save', 'الالتزام بتكلفة الفعاليات', 10, 10]
 ];
 const NAME = Object.fromEntries(DEF.map(d => [d[0], d[1]]));
 /* مهلة اعتبار الاستحقاق «في موعده»: يُصرف خلال 7 أيام من تاريخه */
 const ENT_GRACE = 7;
+/* الفعالية اللي تكلفتها الفعلية أكثر من ضعف مرجعها: غالبًا مرجع ناقص أو مصروف مربوط غلط، فتطلع «تحتاج مراجعة» وما تنحسب لين تتصحح */
+const SAVE_MAX = 2;
+/* حالة موثوقية التقييم العام حسب اكتمال البيانات (نسبة الأوزان المتوفرة) */
+const covLevel = c => c >= 100 ? { k: 'full', l: 'تقييم مكتمل', c: 'good' } : c >= 80 ? { k: 'part', l: 'تقييم جزئي', c: 'co' } : c >= 60 ? { k: 'pre', l: 'تقييم مبدئي', c: 'warn' } : { k: 'low', l: 'بيانات غير كافية', c: 'bad' };
 
 /* حالات الفعاليات: المنفذة والملغاة (تشمل الحالات الموسعة لاحقًا) */
 const EV_DONE = new Set(['done', 'closed']), EV_OFF = new Set(['cancelled']);
@@ -78,16 +82,20 @@ function compute(y, per) {
   const onT = en.filter(x => I.entReqs(x, y).some(r => !r.date || r.date <= addDays(x.date, ENT_GRACE)));
   out.ent = en.length ? { v: onT.length / en.length * 100, rows: en, num: onT.length, den: en.length, onT: new Set(onT) } : { v: null, why: 'لا توجد استحقاقات مستحقة حتى تاريخ القياس.' };
 
-  /* 7) التوفير = (التكلفة المرجعية − الفعلية) ÷ المرجعية، للفعاليات المنفذة اللي لها مرجع وتكلفة فعلية مسجلة */
-  const sr = evs.filter(evDone).map(e => ({ e, ref: num(e.planBudget) || num(e.estCost), act: evActual(e) })).filter(x => x.ref > 0 && x.act > 0);
+  /* 7) الالتزام بتكلفة الفعاليات (المتبقي من المخطط) = (المرجعية − الفعلية) ÷ المرجعية، للفعاليات المنفذة اللي لها مرجع قابل للمقارنة وتكلفة فعلية.
+     مستقل عن «وفورات التفاوض» في المشتريات. الفعالية بتكلفة أكثر من ضعف مرجعها تطلع للمراجعة وما تنحسب، والتجاوز الحقيقي الأقل من ذلك يبقى ظاهر */
+  const cand = evs.filter(evDone).map(e => ({ e, ref: num(e.planBudget) || num(e.estCost), refK: num(e.planBudget) ? 'الميزانية المخططة' : 'التكلفة التقديرية', act: evActual(e) })).filter(x => x.ref > 0 && x.act > 0);
+  const sr = cand.filter(x => x.act <= x.ref * SAVE_MAX), rev = cand.filter(x => x.act > x.ref * SAVE_MAX);
   const R = sr.reduce((s, x) => s + x.ref, 0), Ac = sr.reduce((s, x) => s + x.act, 0);
-  out.save = R ? { v: (R - Ac) / R * 100, rows: sr, ref: R, act: Ac, amt: R - Ac } : { v: null, why: 'ما فيه فعاليات منفذة لها تكلفة مرجعية وتكلفة فعلية مسجلة.' };
+  const revWhy = rev.length ? ` ${rev.length} فعالية تكلفتها أكثر من ضعف مرجعها، وتحتاج مراجعة المرجع أو المصروفات المربوطة قبل احتسابها.` : '';
+  out.save = R ? { v: (R - Ac) / R * 100, rows: sr, rev, ref: R, act: Ac, amt: R - Ac, note: revWhy.trim() } : { v: null, rev, why: ('ما فيه فعاليات منفذة لها تكلفة مرجعية وتكلفة فعلية قابلة للمقارنة.' + revWhy).trim() };
 
   /* التجميع: نسبة التحقيق، والمساهمة بسقف 100% من الوزن، والتغطية */
   const C = cfg(y);
   const list = C.map(c => {
     const o = out[c.k], v = o.v === null || o.v === undefined ? null : o.v;
-    const ach = v === null ? null : c.t > 0 ? v / c.t * 100 : (v >= 0 ? 100 : 0);
+    /* نسبة التحقيق ما تنزل تحت صفر (السالب الكبير ما له معنى ويضلل)، والقيمة الفعلية تبقى ظاهرة كما هي */
+    const ach = v === null ? null : c.t > 0 ? Math.max(0, v / c.t * 100) : (v >= 0 ? 100 : 0);
     const contrib = ach === null ? 0 : Math.min(100, Math.max(0, ach)) / 100 * c.w;
     return { ...c, ...o, v, ach, contrib, r: rate(ach) };
   });
@@ -95,7 +103,8 @@ function compute(y, per) {
   const score = wHave ? list.reduce((s, x) => s + x.contrib, 0) / wHave * 100 : null;
   const coverage = wAll ? wHave / wAll * 100 : 0;
   /* ما تُعرض نتيجة عامة إذا التغطية أقل من النصف: تكون مضللة */
-  const overall = { v: coverage >= 50 ? score : null, raw: score, coverage, wAll, wHave, r: rate(coverage >= 50 ? score : null) };
+  /* النتيجة على المؤشرات المتوفرة (الأوزان المفقودة تتوزع عليها)، ومعها نسبة اكتمال البيانات وحالة الموثوقية. أقل من 60% ما تُعرض كنتيجة عامة */
+  const overall = { v: coverage >= 60 ? score : null, raw: score, coverage, wAll, wHave, lvl: covLevel(coverage), r: rate(coverage >= 60 ? score : null) };
   return { y, per, a, b, upto, list, by: Object.fromEntries(list.map(x => [x.k, x])), overall };
 }
 /* التكلفة الفعلية للفعالية: المسدد المربوط بها، وإلا المسجّل يدويًا */
@@ -135,7 +144,7 @@ const HOW = {
   budget: '100% إذا ما تجاوز المستخدم (الفعلي + الملتزم به) الميزانية المعتمدة للسنة، وتنقص الدرجة بمقدار نسبة التجاوز بحد أدنى صفر. الميزانية غير المستخدمة ما تُعتبر توفيرًا.',
   ent: `الاستحقاقات المصروفة خلال ${ENT_GRACE} أيام من تاريخها ÷ الاستحقاقات المستحقة حتى تاريخ القياس × 100.`,
   resp: 'عدد الردود الصحيحة ÷ عدد المستهدفين × 100، من الاستبيانات المستوردة في الفترة.',
-  save: '(التكلفة المرجعية − التكلفة الفعلية) ÷ التكلفة المرجعية × 100، للفعاليات المنفذة. المرجع: الميزانية المقترحة في الخطة، وإلا التكلفة التقديرية.'
+  save: 'المتبقي من المخطط: (التكلفة المرجعية − التكلفة الفعلية) ÷ التكلفة المرجعية × 100، للفعاليات المنفذة. مستقل عن وفورات التفاوض في المشتريات. الفعالية اللي تكلفتها أكثر من ضعف مرجعها تطلع «تحتاج مراجعة» وما تنحسب. المرجع: الميزانية المقترحة في الخطة، وإلا التكلفة التقديرية.'
 };
 const SRC = { sat: 'الاستبيانات', part: 'الفعاليات (المستهدفون والحضور)', plan: 'الفعاليات والتقويم', budget: 'الميزانيات والمصروفات', ent: 'تجربة الموظف والاستحقاقات + المصروفات', resp: 'الاستبيانات', save: 'الفعاليات + المصروفات المربوطة بها' };
 const GO = { part: 'ic-events', plan: 'ic-events', budget: 'ic-dashboard', ent: 'ic-employees', save: 'ic-events', sat: '', resp: '' };
@@ -146,7 +155,12 @@ function detail(k, K) {
   if (k === 'plan' && x.rows) rows = table([{ h: 'التاريخ', v: e => esc(e.date), nw: 1 }, { h: 'الفعالية', v: e => esc(e.name) }, { h: 'الحالة', v: e => evDone(e) ? '<span class="chip good">منفذة</span>' : '<span class="chip warn">لم تُنفذ</span>' }], x.rows);
   else if (k === 'part' && x.rows) rows = table([{ h: 'الفعالية', v: e => esc(e.name) }, { h: 'المستهدفون', n: 1, v: e => fmt(e.targetCount) }, { h: 'الحضور', n: 1, v: e => fmt(e.attendees) }, { h: 'النسبة', n: 1, v: e => pct1(num(e.attendees) / num(e.targetCount) * 100) }], x.rows);
   else if (k === 'ent' && x.rows) rows = table([{ h: 'التاريخ', v: e => esc(e.date), nw: 1 }, { h: 'الاستحقاق', v: e => esc(I.ENT_K[e.kind]) }, { h: 'الموظف', v: e => esc(e.emp.name) }, { h: 'الحالة', v: e => x.onT.has(e) ? '<span class="chip good">في موعده</span>' : I.entPaid(e, K.y) ? '<span class="chip warn">متأخر</span>' : '<span class="chip bad">لم يُصرف</span>' }], x.rows);
-  else if (k === 'save' && x.rows) rows = table([{ h: 'الفعالية', v: r => esc(r.e.name) }, { h: 'المرجعية', n: 1, v: r => fmt(r.ref) }, { h: 'الفعلية', n: 1, v: r => fmt(r.act) }, { h: 'التوفير', n: 1, v: r => `<span dir="ltr">${fmt(r.ref - r.act)}</span>` }], x.rows, { total: ['الإجمالي', fmt(x.ref), fmt(x.act), fmt(x.amt)] });
+  else if (k === 'save' && (x.rows || (x.rev && x.rev.length))) {
+    const cols = [{ h: 'الفعالية', v: r => esc(r.e.name) }, { h: 'المرجع', v: r => `<span class="hint">${esc(r.refK)}</span>` }, { h: 'المرجعية', n: 1, v: r => fmt(r.ref) }, { h: 'الفعلية', n: 1, v: r => fmt(r.act) }, { h: 'الفرق', n: 1, v: r => `<span dir="ltr" style="color:${r.ref - r.act < 0 ? 'var(--bad)' : 'inherit'}">${fmt(r.ref - r.act)}</span>` }];
+    rows = (x.rows ? table(cols, x.rows, { total: ['الإجمالي', '', fmt(x.ref), fmt(x.act), fmt(x.amt)] }) : '') +
+      (x.rev && x.rev.length ? `<h4 style="margin:16px 0 6px;color:var(--bad)">تحتاج مراجعة (ما تنحسب)</h4><p class="hint">تكلفتها الفعلية أكثر من ضعف مرجعها. راجعي «الميزانية المخططة» للفعالية، أو المصروفات المربوطة فيها من ملف الفعالية.</p>` +
+        table([...cols, { h: 'كم ضعف', n: 1, v: r => `<b class="num">${(r.act / r.ref).toFixed(1)}×</b>` }], x.rev) : '');
+  }
   else if (k === 'budget' && x.A) rows = `<dl class="kv"><dt>المعتمد</dt><dd class="num">${fmt(x.A)} ريال</dd><dt>المستخدم (فعلي + ملتزم)</dt><dd class="num">${fmt(x.used)} ريال</dd><dt>الاستهلاك</dt><dd class="num">${pct1(x.cons)}</dd><dt>التجاوز</dt><dd class="num">${pct1(x.over)}</dd></dl>`;
   else if (x.detail && x.detail.html) rows = x.detail.html;
   const go = GO[k] ? `<a class="btn" href="#${GO[k]}">${'فتح القسم المرتبط ‹'}</a>` : '';
@@ -156,7 +170,7 @@ function detail(k, K) {
         <dt>الفجوة</dt><dd class="num" dir="ltr">${x.v === null ? '—' : (Math.round((x.v - x.t) * 10) / 10).toLocaleString('en-US') + '%'}</dd><dt>الوزن والمساهمة</dt><dd class="num">${x.w}% · ${(Math.round(x.contrib * 10) / 10).toLocaleString('en-US')}</dd>
         <dt>التقييم</dt><dd><span class="chip ${x.r.c}">${x.r.l}</span></dd></dl></div>
       <h4>طريقة الحساب</h4><p>${esc(HOW[k])}</p><h4>مصدر البيانات</h4><p>${esc(SRC[k])} · الفترة ${esc(P.perLabel(K.y, K.per))}${K.upto < K.b ? ` · حتى ${esc(K.upto)}` : ''}</p>
-      ${x.v === null ? `<div class="banner info">${esc(x.why || 'غير متاح')}</div>` : ''}${rows ? `<h4>السجلات المحتسبة</h4>${rows}` : ''}</div>`, go);
+      ${x.v === null ? `<div class="banner info">${esc(x.why || 'غير متاح')}</div>` : x.note ? `<div class="banner warn">${esc(x.note)}</div>` : ''}${rows ? `<h4>السجلات المحتسبة</h4>${rows}` : ''}</div>`, go);
 }
 
 /* تحميل إعداد المستهدفات من hrConfig/icKpi (مرة واحدة) */
@@ -230,7 +244,7 @@ PAGES['ic-kpi'] = {
         <div class="kp-main">${ring(o.v, { size: 170, stroke: 16, color: RC[o.r.k], sub: o.r.l })}
           <div><span class="ik-hero-k" style="background:var(--soft);color:var(--brand)">مؤشر الأداء العام للتواصل الداخلي</span>
           <h3>${o.v === null ? 'البيانات غير كافية لنتيجة عامة' : pct1(o.v)}</h3>
-          <p class="hint">تغطية البيانات <b class="num">${Math.round(o.coverage)}%</b> من الأوزان${o.raw !== null && o.v === null ? ` · النتيجة على المتوفر ${pct1(o.raw)}` : ''}${wSum !== 100 ? ` · <span style="color:var(--bad)">مجموع الأوزان ${wSum}%</span>` : ''}</p>
+          <p class="hint">${o.lvl.l} · اكتمال البيانات <b class="num">${Math.round(o.coverage)}%</b> من الأوزان${o.raw !== null && o.v === null ? ` · النتيجة على المتوفر ${pct1(o.raw)}` : ''}${wSum !== 100 ? ` · <span style="color:var(--bad)">مجموع الأوزان ${wSum}%</span>` : ''}</p>
           <p>${trend(o.v, Kp.overall.v)}</p><button type="button" class="btn sm" data-act="all">طريقة الحساب ‹</button></div></div>
         <div class="kp-bw">
           <div class="kp-b good"><span>أفضل مؤشر</span><b>${best ? esc(best.n) : '—'}</b><small>${best ? `تحقيق <span class="num">${pct1(best.ach)}</span>` : 'لا توجد بيانات'}</small></div>
@@ -284,5 +298,5 @@ function cfgDlg(y) {
     });
 }
 
-window.ICK = { DEF, NAME, cfg, rate, compute, prevPer, trend, ring, RC, detail, HOW, SRC, evDone, evOff, evActual, pct1, load, ENT_GRACE, why, series };
+window.ICK = { SAVE_MAX, covLevel, DEF, NAME, cfg, rate, compute, prevPer, trend, ring, RC, detail, HOW, SRC, evDone, evOff, evActual, pct1, load, ENT_GRACE, why, series };
 })();

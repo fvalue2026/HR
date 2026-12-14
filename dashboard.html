@@ -27,20 +27,20 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=9"></script>
-<script src="hr-app.js?v=67"></script>
+<script src="hr-app.js?v=68"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=4"></script>
 <script src="onboarding.js?v=3"></script>
 <script src="deptcost.js?v=1"></script>
-<script src="ic-pro.js?v=6"></script>
-<script src="ic-kpi.js?v=4"></script>
-<script src="ic-dash.js?v=3"></script>
-<script src="ic-events.js?v=3"></script>
+<script src="ic-pro.js?v=7"></script>
+<script src="ic-kpi.js?v=5"></script>
+<script src="ic-dash.js?v=4"></script>
+<script src="ic-events.js?v=4"></script>
 <script src="ic-journey.js?v=1"></script>
 <script src="ic-surveys.js?v=3"></script>
 <script src="ic-alerts.js?v=1"></script>
 <script src="ic-archive.js?v=1"></script>
-<script src="ic-reports.js?v=2"></script>
+<script src="ic-reports.js?v=3"></script>
 <link rel="stylesheet" href="hr-system.css?v=10">
 <style>
 /* مكونات مدار قيمة بتصميم النظام */
@@ -121,7 +121,7 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 <link rel="stylesheet" href="vc-nav.css?v=4">
 <link rel="stylesheet" href="ic-pro.css?v=11">
 <link rel="stylesheet" href="vc-circles.css?v=2">
-<link rel="stylesheet" href="vc-circles-calm.css?v=6">
+<link rel="stylesheet" href="vc-circles-calm.css?v=7">
 <link rel="stylesheet" href="vc-motion.css?v=3">
 <link rel="stylesheet" href="vc-glass.css?v=4">
 <script defer src="vc-splash.js?v=2" data-mode="full"></script>
@@ -239,6 +239,9 @@ const openCus = () => cusSorted().find(c=>c.status==='open');
 /* ===== حسابات المشتريات والميزانية ===== */
 const activePOs = () => D.pos.filter(o=>o.status!=='cancelled');
 const inYear = (d,y) => ymd(d).slice(0,4)===String(y);
+/* الفترة المختارة (نفس فلتر صفحات التواصل): داخل السنة، ثم داخل النصف/الربع/الشهر إن وُجد */
+const curPer = () => (window.ICP && window.ICP.getPer) ? window.ICP.getPer() : '';
+const inPerY = (d,y) => { if (!inYear(d,y)) return false; const per=curPer(); if (!per || !window.ICP) return true; const [a,b]=window.ICP.perRange(y,per), s=ymd(d); return s>=a && s<=b; };
 function actuals(y){
   const m = {};
   const add = (k,v,src) => { if(k==null) return; m[k]=m[k]||{po:0,cus:0}; m[k][src]+=v; };
@@ -575,8 +578,8 @@ function vHome(){
 /* ===== أثر المشتريات: عرض تنفيذي من بيانات المنصة الحالية فقط، دون أرقام مخترعة ===== */
 function impactStats(y){
   const Y=String(y);
-  const prs=D.prs.filter(p=>inYear(p.date||p.createdAt,y));
-  const pos=D.pos.filter(o=>o.status!=='cancelled' && inYear(o.date,y));
+  const prs=D.prs.filter(p=>inPerY(p.date||p.createdAt,y));
+  const pos=D.pos.filter(o=>o.status!=='cancelled' && inPerY(o.date,y));
   // وفورات موثقة: لكل صنف ووحدة، مقارنة سعر الشراء بسعر الشراء السابق له مباشرة، والفرق الموجب فقط × الكمية
   const groups=new Map();
   D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.items||[]).forEach(i=>{
@@ -587,7 +590,7 @@ function impactStats(y){
   }));
   let savings=0, compared=0, savedBuys=0;
   groups.forEach(list=>{ list.sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at);
-    for(let i=1;i<list.length;i++){ if(!inYear(list[i].date,y)) continue; compared++;
+    for(let i=1;i<list.length;i++){ if(!inPerY(list[i].date,y)) continue; compared++;
       const d=(list[i-1].price-list[i].price)*list[i].qty; if(d>0){ savings+=d; savedBuys++; } } });
   // زمن الدورة بأيام العمل من إنشاء الطلب إلى الاستلام
   const cycles=pos.map(o=>{ const p=o.prId&&D.prs.find(x=>x.id===o.prId);
@@ -595,10 +598,10 @@ function impactStats(y){
     .filter(v=>v!=null&&v>=0);
   const cycleAvg=cycles.length?cycles.reduce((a,b)=>a+b,0)/cycles.length:null;
   // رضا الموظف من التقييم النهائي
-  const evals=(D.evals||[]).filter(e=>inYear(e.receiptDate||e.at,y));
+  const evals=(D.evals||[]).filter(e=>inPerY(e.receiptDate||e.at,y));
   const scores=evals.map(e=>Number(e.overall)).filter(v=>v>=1&&v<=5);
   const sat=scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:null;
-  const eligible=D.prs.filter(p=>p.evalReady&&inYear(p.evalReady.receiptDate,y)).length;
+  const eligible=D.prs.filter(p=>p.evalReady&&inPerY(p.evalReady.receiptDate,y)).length;
   // تركيز الإنفاق وأداء الموردين بعد التوقيع من أداء الموردين الحالي
   const vend=vendStats(Y).sort((a,b)=>b.total-a.total);
   const vendTotal=vend.reduce((a,v)=>a+v.total,0);
@@ -627,11 +630,11 @@ function impactCard(y){
     ${+g>0?`<path class="g-fill" d="M184 100A84 84 0 0 0 16 100" pathLength="100" style="stroke:${color};stroke-dasharray:${g} 100;--gc:${color}"/>`:''}</svg>
     <div class="g-txt"><div class="val num">${val}</div><div class="unit">${unit}</div></div></div>
     <b>${label}</b><p>${note}</p></div>`;};
-  const prsY=D.prs.filter(p=>inYear(p.date||p.createdAt,y));
-  const posY=D.pos.filter(o=>o.status!=='cancelled' && inYear(o.date,y));
+  const prsY=D.prs.filter(p=>inPerY(p.date||p.createdAt,y));
+  const posY=D.pos.filter(o=>o.status!=='cancelled' && inPerY(o.date,y));
   const cntPr=st=>prsY.filter(p=>p.status===st).length;
   const cntPo=st=>posY.filter(o=>o.status===st).length;
-  const evalN=(D.evals||[]).filter(e=>inYear(e.receiptDate||e.at,y)).length;
+  const evalN=(D.evals||[]).filter(e=>inPerY(e.receiptDate||e.at,y)).length;
   const stages=[
     [cntPr('new'),'جديد','#9479D6','#9479D6','50%','7%'],
     [cntPr('approved'),'اعتماد','#7A5CC0','#7A5CC0','88%','30%'],
@@ -729,12 +732,12 @@ function impactCard(y){
     const sat=([n,l,h,ang])=>{const t=ang*Math.PI/180, X=(50+Math.cos(t)*43).toFixed(1), Y=(50+Math.sin(t)*40).toFixed(1);
       const inner=`<b class="num">${N(n)}</b><span>${l}</span>`;
       return h?`<a class="ph-sat" href="${h}" style="left:${X}%;top:${Y}%">${inner}</a>`:`<span class="ph-sat" style="left:${X}%;top:${Y}%">${inner}</span>`;};
-    return `<div class="ph-main"><span class="ph-k">مدار المشتريات</span><h2>${y}</h2>
+    return `<div class="ph-main"><span class="ph-k">مدار المشتريات${curPer()&&window.ICP?` · ${esc(window.ICP.PER.find(x=>x[0]===curPer())?.[1]||"")}`:""}</span><h2>${y}</h2>
       <div class="ph-stats">
-        <div><b class="num">${N(s.prCount)}</b><span>طلب شراء</span></div>
-        <div><b class="num">${N(s.poCount)}</b><span>أمر شراء</span></div>
+        <a href="index.html#requests" title="فتح طلبات الشراء"><b class="num">${N(s.prCount)}</b><span>طلب شراء</span></a>
+        <a href="index.html#orders" title="فتح أوامر الشراء"><b class="num">${N(s.poCount)}</b><span>أمر شراء</span></a>
         <div><b class="num">${N(pctTxt(s.defect))}</b><span>العيوب</span></div>
-        <div><b class="num">${N(s.badVend||0)}</b><span>مورد يحتاج متابعة</span></div>
+        <a href="#vend" title="فتح أداء الموردين"><b class="num">${N(s.badVend||0)}</b><span>مورد يحتاج متابعة</span></a>
       </div>
       <div class="pc-chips ph-chips">
         <a class="pc-chip" href="#follow-up">جديدة بانتظار الاعتماد ${N(cntPr('new'))}</a>
@@ -816,12 +819,12 @@ function impactCard(y){
 
 function vProc(){
   const y = D.year, cnt = (arr,k)=>arr.filter(x=>x.status===k).length;
-  const pos = poRows(y), nFile = pos.filter(r=>r.src==='file').length;
+  const pos = poRows(y).filter(r=>inPerY(r.date,y)), nFile = pos.filter(r=>r.src==='file').length;
   const byDept = {}; pos.forEach(r=>{ byDept[r.dept]=(byDept[r.dept]||0)+r.total; });
   const depts = Object.entries(byDept).sort((a,b)=>b[1]-a[1]), dmax = depts.length?depts[0][1]:1;
   const ms = pos.reduce((a,r)=>{ const m=+r.date.slice(5,7); if(m) a[m-1]+=r.total; return a; }, Array(12).fill(0));
   const mmax = Math.max(...ms,1), cm = new Date().getFullYear()===y ? new Date().getMonth() : -1;
-  const inSelYear = x => inYear(x.date || x.createdAt,y);
+  const inSelYear = x => inPerY(x.date || x.createdAt,y);
   const open = D.prs.filter(p=>(p.status==='new'||p.status==='approved') && inSelYear(p)).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   const recent = D.pos.filter(inSelYear).slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,25);
   const uncat = (window.BUDGET_2027_APPROVED && y===2027) ? D.pos.filter(o=>!o.cat && o.status!=='cancelled' && inSelYear(o)).length : 0;
@@ -832,7 +835,7 @@ function vProc(){
     <div class="kpi"><span class="l">أوامر قيد الانتظار · ${y}</span><span class="v">${N(recent.filter(o=>o.status==='issued').length)}</span></div>
     <div class="kpi hl"><span class="l">إجمالي المشتريات ${y}</span><span class="v">${N(int(pos.reduce((a,r)=>a+r.total,0)))}</span>${spark(Array.from({length: y===new Date().getFullYear()?new Date().getMonth()+1:12},(_,i)=>pos.filter(o=>+ymd(o.date).slice(5,7)===i+1).reduce((a,r)=>a+(Number(r.total)||0),0)))}<span class="s">${N(pos.length)} طلب${nFile?` · ${N(nFile)} من ملف المتابعة و${N(pos.length-nFile)} من الموقع`:''} · شامل الضريبة</span></div>
   </div><div class="gap"></div>
-  ${(()=>{ const ps=activePOs().filter(o=>inYear(o.date,y)), sum=f=>ps.reduce((a,o)=>a+f(o),0);
+  ${(()=>{ const ps=activePOs().filter(o=>inPerY(o.date,y)), sum=f=>ps.reduce((a,o)=>a+f(o),0);
      const com=sum(o=>Number(o.total)||0), inv=sum(o=>(o.inv||[]).reduce((a,x)=>a+(Number(x.amount)||0),0)), paid=sum(o=>(o.inv||[]).filter(x=>x.paid).reduce((a,x)=>a+(Number(x.amount)||0),0));
      return `<div class="card pad"><h2>الالتزام والفوترة والسداد · ${y}</h2><p class="sub">أوامر الموقع فقط · يتسجّل المفوتر والمدفوع من «الفوترة والسداد» داخل كل أمر في مكتب المشتريات</p>
       <div class="grid k4"><div class="kpi"><span class="l">ملتزم به</span><span class="v">${N(int(com))}</span><span class="s">${N(ps.length)} أمر غير ملغى</span></div>
