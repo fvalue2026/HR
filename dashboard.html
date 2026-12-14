@@ -29,7 +29,7 @@
 <script src="proc-common.js?v=11"></script>
 <script src="exec-report.js?v=1"></script>
 <script src="vc-helio.js?v=2"></script>
-<script src="hr-app.js?v=79"></script>
+<script src="hr-app.js?v=80"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
 <script src="onboarding.js?v=4"></script>
@@ -227,7 +227,7 @@ function subscribe(){
   const sub = (name, ref, key, map) => D.unsub.push(ref.onSnapshot(s => { D[key]=s.docs.map(d=>map?map(d):({id:d.id,...d.data()})); D.loaded[key]=true; softRender(); }, onErr(name)));
   sub('طلبات الشراء', D.db.collection('pr'), 'prs', d=>normDept({id:d.id,...d.data()}));
   sub('أوامر الشراء', D.db.collection('po'), 'pos', d=>normDept({id:d.id,...d.data()}));
-  D.unsub.push(D.db.collection('proc_eval').onSnapshot(s=>{ D.evals=s.docs.map(d=>({id:d.id,...d.data()})); softRender(); }, ()=>{}));
+  D.unsub.push(D.db.collection('proc_eval').onSnapshot(s=>{ D.evals=s.docs.map(d=>({id:d.id,...d.data()})); D.evalErr=''; softRender(); }, e=>{ D.evalErr=(e&&e.code)||'error'; softRender(); }));
   sub('العهد', D.db.collection('custody'), 'cus');
   sub('حركات العهدة', D.db.collection('custodyTx'), 'ctx');
   D.unsub.push(D.db.collection('docs').onSnapshot(s => { D.docs=s.docs.map(d=>({id:d.id,...d.data()})); softRender(); }, ()=>{}));
@@ -451,7 +451,7 @@ function procReport(mm){
     budget: FN && FN.A ? { approved: FN.A, spent: FN.spent, committed: FN.com, avail: FN.avail } : null,
     awaiting: cnt('new'), issued: posM.length,
     awaitReceipt: posM.filter(o=>o.status==='issued' && !o.receipt).length,
-    closedEvaluated: (D.evals||[]).filter(e=>inP(e.receiptDate||e.at,mm)).length,
+    closedEvaluated: (D.evals||[]).filter(e=>inP(e.at||e.receiptDate,mm)).length,
     depts: EXEC_REPORT.topDepartments(prM, posM),
     follow: [
       lateNew.length ? { n: lateNew.length, text: '<b>طلبات</b> تجاوزت هدف الاعتماد (3 أيام عمل)', tag: 'اعتماد', warn: true } : null,
@@ -630,7 +630,7 @@ function impactStats(y){
     .filter(v=>v!=null&&v>=0);
   const cycleAvg=cycles.length?cycles.reduce((a,b)=>a+b,0)/cycles.length:null;
   // رضا الموظف من التقييم النهائي
-  const evals=(D.evals||[]).filter(e=>inPerY(e.receiptDate||e.at,y));
+  const evals=(D.evals||[]).filter(e=>inPerY(e.at||e.receiptDate,y));
   const scores=evals.map(e=>Number(e.overall)).filter(v=>v>=1&&v<=5);
   const sat=scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:null;
   const eligible=D.prs.filter(p=>p.evalReady&&inPerY(p.evalReady.receiptDate,y)).length;
@@ -666,7 +666,7 @@ function impactCard(y){
   const posY=D.pos.filter(o=>o.status!=='cancelled' && inPerY(o.date,y));
   const cntPr=st=>prsY.filter(p=>p.status===st).length;
   const cntPo=st=>posY.filter(o=>o.status===st).length;
-  const evalN=(D.evals||[]).filter(e=>inPerY(e.receiptDate||e.at,y)).length;
+  const evalN=(D.evals||[]).filter(e=>inPerY(e.at||e.receiptDate,y)).length;
   const stages=[
     [cntPr('new'),'جديد','#9479D6','#9479D6','50%','7%'],
     [cntPr('approved'),'اعتماد','#7A5CC0','#7A5CC0','88%','30%'],
@@ -857,7 +857,7 @@ function impactSoft(y, mid){
   const prsY=D.prs.filter(p=>inPerY(p.date||p.createdAt,y));
   const posY=D.pos.filter(o=>o.status!=='cancelled' && inPerY(o.date,y));
   const cntPr=st=>prsY.filter(p=>p.status===st).length, cntPo=st=>posY.filter(o=>o.status===st).length;
-  const evalN=(D.evals||[]).filter(e=>inPerY(e.receiptDate||e.at,y)).length;
+  const evalN=(D.evals||[]).filter(e=>inPerY(e.at||e.receiptDate,y)).length;
   const deptName=d=>{ const k=window.PROC&&PROC.deptKey?PROC.deptKey(d):''; return k?PROC.deptAr(k):(d||'—'); };
   const per=curPer()&&window.ICP?` · ${esc(window.ICP.PER.find(x=>x[0]===curPer())?.[1]||'')}`:'';
   // 1) الشريط العلوي
@@ -874,7 +874,7 @@ function impactSoft(y, mid){
   const kpis=`<div class="hp-k4">
     ${mini(s.savings!=null&&s.vendTotal?s.savings/s.vendTotal:0, s.savings==null?'—':int(s.savings), s.savings==null?'':'ريال','وفورات موثقة', s.compared?`${s.savedBuys} شراء بسعر أقل من ${s.compared} مقارن`:'لا شراء مكرر قابل للمقارنة')}
     ${mini(s.cycleAvg==null?0:1-Math.min(1,s.cycleAvg/14), s.cycleAvg==null?'—':Math.round(s.cycleAvg*10)/10,'يوم عمل','زمن دورة الشراء', s.cycleN?`من الطلب للاستلام · ${s.cycleN} طلب`:'لا طلبات مستلمة بعد')}
-    ${mini(s.sat==null?0:s.sat/5, s.sat==null?'—':s.sat.toFixed(2),'من 5','رضا الموظف', s.satN?`${s.satN} تقييم${s.response!=null?` · الاستجابة ${Math.round(s.response)}%`:''}`:'لا تقييمات بعد')}
+    ${mini(s.sat==null?0:s.sat/5, s.sat==null?'—':s.sat.toFixed(2),'من 5','رضا الموظف', s.satN?`${s.satN} تقييم${s.response!=null?` · الاستجابة ${Math.round(Math.min(100,s.response))}%`:''}`:D.evalErr?'تعذّر قراءة التقييمات — التحقق من قواعد Firebase':'لا تقييمات بعد')}
     ${mini(topD&&dTot?topD[1]/dTot:0, topD&&dTot?Math.round(topD[1]/dTot*100)+'%':'—','','حصة أكبر إدارة', topD?`${esc(topD[0])}${top3!=null?` · أكبر 3 إدارات ${Math.round(top3)}%`:''}`:'لا صرف بعد')}
   </div>`;
   // 4) مراحل الطلبات، توزيع الإنفاق، يحتاج متابعة
@@ -968,7 +968,7 @@ function vProc(){
    ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>الإدارة</th><th>المورد</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>المرحلة الحالية</th><th>تقييم الموظف</th></tr>
    ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.dept||'')}</td><td>${esc(o.vendorName||'')}</td>
      <td>${(window.BUDGET_2027_APPROVED&&y===2027)?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
-     <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}${(()=>{ const m=o.status!=='cancelled'?PROC.poMatch(o,D.pos):null; return m&&['review','incomplete'].includes(m.status)?` · <b>${esc(m.label)}</b>`:''; })()}</td><td>${(()=>{ const ev=(D.evals||[]).find(e=>e.id===o.prId); return ev?`${ev.overall}/5`:['received','closed'].includes(o.status)&&o.prId?'بانتظار التقييم':'—'; })()}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
+     <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}${(()=>{ const m=o.status!=='cancelled'?PROC.poMatch(o,D.pos):null; return m&&['review','incomplete'].includes(m.status)?` · <b>${esc(m.label)}</b>`:''; })()}</td><td>${(()=>{ const ev=(D.evals||[]).find(e=>e.poId===o.id||(o.prId&&(e.id===o.prId||e.prId===o.prId))||(o.prNo&&e.prNo===o.prNo)); return ev?`${ev.overall}/5`:['received','closed'].includes(o.status)&&(o.prId||o.prNo)?'بانتظار التقييم':'—'; })()}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
   </div>`;
 }
 
