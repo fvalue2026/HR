@@ -947,26 +947,27 @@ const isImportedRec = r => !!(r && (r.imported || r.importedAt || r.src === 'imp
 const arrivedToday = (r, field = 'createdAt') => !!r && !isImportedRec(r) && stampDay(r[field]) === today();
 function platformNewToday() {
   const out = [], X = DASH();
-  const add = (group, title, meta, href, act, id) => out.push({ group, title: title || 'سجل جديد', meta: meta || '', href: href || '', act: act || '', id: id || '' });
+  const add = (group, title, meta, href, act, id, key, mine) => out.push({ group, title: title || 'سجل جديد', meta: meta || '', href: href || '', act: act || '', id: id || '', key: key || '', mine: !!mine });
+  const myUid = X && X.D && X.D.user ? X.D.user.uid : '';
   if (X && X.ready() && window.PROC) {
-    PROC.newToday(X.D.prs || []).forEach(p => add('المشتريات', PROC.displayNo(p), p.dept || 'طلب شراء لم يُفتح', PROC.prLink(p.id)));
+    PROC.newToday(X.D.prs || []).forEach(p => add('المشتريات', PROC.displayNo(p), p.dept || 'طلب شراء لم يُفتح', PROC.prLink(p.id), '', p.id, 'pr:' + p.id, !!myUid && p.requesterId === myUid));
     (X.D.ctx || []).filter(t => arrivedToday(t) && (t.type === 'exp' || t.type === 'fin') && !t.icDupOf)
-      .forEach(t => add('العهدة', t.desc || 'حركة عهدة', [t.cat, fmt(t.amount) + ' ريال'].filter(Boolean).join(' · '), '#cust'));
+      .forEach(t => add('العهدة', t.desc || 'حركة عهدة', [t.cat, fmt(t.amount) + ' ريال'].filter(Boolean).join(' · '), '#cust', '', t.id, 'ctx:' + t.id, !!S.uid && t.createdBy === S.uid));
   }
   (D.ic_requests || []).filter(r => arrivedToday(r) && ['draft', 'approved', 'awaiting_payment'].includes(r.status) && !r.custId && !r.poId)
-    .forEach(r => add('التواصل الداخلي', r.title || 'حركة صرف', [IC_ST[r.status], fmt(r.amount) + ' ريال'].filter(Boolean).join(' · '), '', 'icreq', r.id));
+    .forEach(r => add('التواصل الداخلي', r.title || 'حركة صرف', [IC_ST[r.status], fmt(r.amount) + ' ريال'].filter(Boolean).join(' · '), '', 'icreq', r.id, 'icreq:' + r.id, !!S.uid && r.createdBy === S.uid));
   (D.pr_requests || []).filter(p => arrivedToday(p) && p.status === 'submitted')
-    .forEach(p => add('التواصل الداخلي', p.title || 'طلب شراء تواصل', p.dept || 'بانتظار الاعتماد', '', 'icpr', p.id));
+    .forEach(p => add('التواصل الداخلي', p.title || 'طلب شراء تواصل', p.dept || 'بانتظار الاعتماد', '', 'icpr', p.id, 'icpr:' + p.id, !!S.uid && p.createdBy === S.uid));
   (D.ic_events || []).filter(e => arrivedToday(e) && e.status === 'planned')
-    .forEach(e => add('الفعاليات', e.name || 'فعالية', e.date || '', '', 'ev', e.id));
+    .forEach(e => add('الفعاليات', e.name || 'فعالية', e.date || '', '', 'ev', e.id, 'ev:' + e.id, !!S.uid && e.createdBy === S.uid));
   (D.ic_employees || []).filter(e => arrivedToday(e))
-    .forEach(e => add('الموظفون', e.name || 'موظف جديد', e.dept || '', '#ic-employees'));
+    .forEach(e => add('الموظفون', e.name || 'موظف جديد', e.dept || '', '#ic-employees', '', e.id, 'emp:' + e.id, !!S.uid && e.createdBy === S.uid));
   (D.tr_responses || []).filter(r => r.src === 'online' && arrivedToday(r, 'at'))
-    .forEach(r => add('التدريب', r.name || 'تقييم تدريب', 'وصل من رابط التقييم', '#ben-training'));
+    .forEach(r => add('التدريب', r.name || 'تقييم تدريب', 'وصل من رابط التقييم', '#ben-training', '', r.id, 'tr:' + r.id, false));
   (D.onb_responses || []).filter(r => r.src === 'online' && arrivedToday(r, 'at'))
-    .forEach(r => add('الانضمام', r.name || 'رد استبيان انضمام', 'وصل من رابط الاستبيان', '#ben-onboarding'));
+    .forEach(r => add('الانضمام', r.name || 'رد استبيان انضمام', 'وصل من رابط الاستبيان', '#ben-onboarding', '', r.id, 'onbr:' + r.id, false));
   (D.onb_hires || []).filter(h => arrivedToday(h))
-    .forEach(h => add('الانضمام', h.name || 'موظف جديد', h.dept || '', '#ben-onboarding'));
+    .forEach(h => add('الانضمام', h.name || 'موظف جديد', h.dept || '', '#ben-onboarding', '', h.id, 'hire:' + h.id, !!S.uid && h.createdBy === S.uid));
   return out;
 }
 PAGES['new-today'] = {
@@ -2868,7 +2869,7 @@ window.HR = {
 };
 /* أدوات اللوحة للصفحات الإضافية (benefits.js) */
 window.HRX = { S, D, PAGES, $, $$, esc, num, fmt, pct, today, nowISO, newId, dateAr, yOf, head, stat, table, hbars, ico, chip: stChip, openModal, closeModal, confirmBox, toast,
-  onAct, bindFilters, F, setF, search, sel, match, schedule, icSimilar, simLabel, render: () => render(), lsGet, lsSet, who: u => who(u), can: s => can(s) };
+  onAct, bindFilters, F, setF, search, sel, match, schedule, icSimilar, simLabel, render: () => render(), lsGet, lsSet, who: u => who(u), can: s => can(s), morningItems, platformNewToday, evDetail };
 /* أدوات التواصل الداخلي للوحدة الإضافية ic-pro.js (نفس الحسابات، بدون تكرار) */
 window.HRX.ic = { M, icYear, spendRows, icReqForm, linkForm, prView, poView, custView, spMeta, spMetaMap, spClosed, IC_ST, PR_ST, IC_COUNT, PR_COUNT, SP_TYPES, PAY_M, B_ST, EV_ST, MONTHS,
   lineName, budName, evName, empById, isEmpLine, exportXlsx, writeMany, save, remove, audit, set, setTab, tabOf, stChip, daysBetween, invKey, fbId, saveFile, LOGO, addBtn, spType,
