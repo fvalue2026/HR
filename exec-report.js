@@ -33,12 +33,12 @@
   }
 
   const CSS = `
-.exec-page{position:relative;background:#fff;color:#2b1a4d;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;overflow:hidden;padding:30px 52px 86px;break-after:page;page-break-after:always}
-.exec-frame{position:absolute;inset:24px 28px 62px;border:1.5px solid #442182;border-bottom:none;pointer-events:none;z-index:3}
+.exec-page{box-sizing:border-box;position:relative;background:#fff;color:#2b1a4d;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;overflow:hidden;padding:26px 48px 78px;break-after:page;page-break-after:always}
+.exec-frame{position:absolute;inset:16px 20px 58px;border:1.5px solid #442182;border-bottom:none;pointer-events:none;z-index:3}
 .exec-frame:before{content:"";position:absolute;top:-1.5px;right:118px;left:-1.5px;height:1.5px;background:#fff}
 .exec-cubes{position:absolute;opacity:.14;color:#442182;z-index:0}
-.exec-cubes.tr{top:4px;right:0}.exec-cubes.bl{bottom:96px;left:-42px;transform:scale(1.5);opacity:.08}
-.exec-year{position:absolute;left:7px;top:138px;writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;letter-spacing:3px;color:#442182;font-weight:600;z-index:4}
+.exec-cubes.tr{top:10px;right:10px;width:96px;height:96px}.exec-cubes.bl{bottom:84px;left:-18px;width:96px;height:96px;opacity:.07}
+.exec-year{position:absolute;left:12px;top:150px;writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;letter-spacing:3px;color:#442182;font-weight:600;z-index:4}
 .exec-content{position:relative;z-index:2}
 .exec-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
 .exec-head h1{font-size:28px;color:#442182;font-weight:700;line-height:1.35;margin:0}
@@ -57,12 +57,12 @@
 .exec-ring{width:140px;text-align:center}
 .exec-ring .c{width:88px;height:88px;margin:0 auto;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;padding:6px;
  background:radial-gradient(circle at 32% 26%,#9d7fe0,#442182 68%,#2c1358);box-shadow:0 15px 26px rgba(68,33,130,.30),inset 0 -11px 20px rgba(0,0,0,.25),inset 0 9px 16px rgba(255,255,255,.28)}
-.exec-ring .c.gold{background:radial-gradient(circle at 32% 26%,#f3d38a,#c9972f 68%,#8f6414);box-shadow:0 15px 26px rgba(180,130,30,.30),inset 0 -11px 20px rgba(0,0,0,.22),inset 0 9px 16px rgba(255,255,255,.35)}
+.exec-ring .c.gold{background:radial-gradient(circle at 32% 26%,#d9c8ff,#7a55bb 68%,#442182);box-shadow:0 15px 26px rgba(68,33,130,.28),inset 0 -11px 20px rgba(0,0,0,.22),inset 0 9px 16px rgba(255,255,255,.35)}
 .exec-ring .c b{font-size:19px;line-height:1.2}
 .exec-ring .c b.sm{font-size:12.5px}
 .exec-ring .c span{font-size:11.5px;opacity:.88}
 .exec-ring p{margin-top:7px;font-size:14px;font-weight:600;color:#442182}
-.exec-budget{display:flex;gap:12px;align-items:flex-start}
+.exec-budget{display:flex;gap:18px;align-items:center}
 .exec-donut-wrap{width:150px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .exec-donut{width:100px;height:100px;border-radius:50%;position:relative;
  box-shadow:0 16px 28px rgba(68,33,130,.28),inset 0 -10px 20px rgba(0,0,0,.18),inset 0 10px 18px rgba(255,255,255,.30)}
@@ -74,24 +74,25 @@
 .exec-bnum span{display:block;font-size:12.5px;color:#8a7cae;font-weight:600}
 .exec-bnum b{font-size:19px;color:#442182}
 .exec-bnum small{font-size:12px;color:#8a7cae}
-.exec-cols{display:flex;gap:26px}
-.exec-cols .col{flex:1;min-width:0}
+.exec-cols{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
+.exec-cols .col{min-width:0}
 .exec-page table{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:13.5px;margin:0}
 .exec-page th{color:#8a7cae;font-weight:600;text-align:right;padding:0 16px 1px;font-size:12.5px;background:none;border:0}
 .exec-page td{line-height:1.35;background:#f7f4fc;padding:6px 16px;border:0;text-align:right}
 .exec-page td:first-child{border-radius:0 999px 999px 0;font-weight:600;color:#442182}
 .exec-page td:last-child{border-radius:999px 0 0 999px}
 .exec-pill{display:inline-block;background:#e7defa;color:#442182;border-radius:999px;padding:2px 12px;font-size:12.5px;font-weight:600}
-.exec-pill.warn{background:#fbf0d3;color:#8f6414}
+.exec-pill.warn{background:#FFF4DF;color:#9A5B00}
 .exec-dept td{padding:6px 12px;white-space:nowrap}
 .exec-dept .exec-pill{padding:1px 9px;font-size:11.5px}
 .exec-follow{display:flex;flex-direction:column;gap:7px}
 .exec-frow{line-height:1.35;display:flex;align-items:center;gap:12px;background:#f7f4fc;border-radius:999px;padding:8px 18px;font-size:14px}
 .exec-frow .ball{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;
  background:radial-gradient(circle at 32% 26%,#9d7fe0,#442182 70%,#2c1358);box-shadow:0 8px 16px rgba(68,33,130,.30),inset 0 -6px 12px rgba(0,0,0,.25),inset 0 5px 9px rgba(255,255,255,.28)}
-.exec-frow .ball.gold{background:radial-gradient(circle at 32% 26%,#f3d38a,#c9972f 70%,#8f6414)}
+.exec-frow .ball.gold{background:radial-gradient(circle at 32% 26%,#d9c8ff,#7a55bb 70%,#442182)}
 .exec-frow b{color:#442182}
 .exec-frow .tag{margin-right:auto;flex:none}
+.exec-bnum b,.exec-ring .c b,.exec-donut b,.exec-pill,.exec-page td.n{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
 .exec-empty{color:#8a7cae;font-size:13.5px;padding:4px 2px}
 .exec-foot{position:absolute;left:0;right:0;bottom:0;background:#442182;color:#fff;text-align:center;padding:9px 20px 11px;font-size:12px;line-height:1.85;z-index:4}
 .exec-foot .en{direction:ltr;unicode-bidi:embed}
@@ -99,7 +100,7 @@
  .exec-circles{flex-wrap:wrap;justify-content:center}.exec-ring{width:44%}
  .exec-budget{flex-direction:column;align-items:center}.exec-bnums{width:100%}
  .exec-cols{flex-direction:column;gap:4px}.exec-head h1{font-size:23px}}
-@media print{.exec-page{padding:6mm 10mm 20mm;min-height:262mm}.exec-frame{inset:0 0 14mm}}`;
+@media print{.exec-page{padding:5mm 9mm 18mm;min-height:0;height:auto;break-inside:avoid;page-break-inside:avoid}.exec-frame{inset:2mm 2mm 13mm}.exec-cubes.tr{top:3mm;right:3mm}}`;
 
   function ring(value, unit, label, gold, small) {
     return `<div class="exec-ring"><div class="c${gold ? ' gold' : ''}"><b${small ? ' class="sm"' : ''}>${esc(value)}</b>${unit ? `<span>${esc(unit)}</span>` : ''}</div><p>${esc(label)}</p></div>`;
@@ -188,5 +189,64 @@
 </div>`;
   }
 
-  window.EXEC_REPORT = { page, topDepartments, onTarget };
+  
+  /* تقرير تكاليف الإدارات التنفيذي — نفس تصميم تقرير المشتريات المضبوط، صفحة واحدة دون غلاف */
+  function deptPage(d) {
+    const total = num(d.total), a = num(d.a), b = num(d.b);
+    const aPct = total ? a / total * 100 : null, bPct = total ? b / total * 100 : null;
+    const lead = d.depts && d.depts[0];
+    const summary = `إجمالي تكلفة الإدارات <b>${int(total)} ريال</b>، منها <b>${pct(aPct)}</b> مرتبطة بالموظفين و<b>${pct(bPct)}</b> مصروفات عامة.` +
+      (lead ? ` أعلى إدارة تكلفة <b>${esc(lead.name)}</b> بنسبة <b>${pct(lead.share)}</b>.` : '');
+    const cubes = cls => `<svg class="exec-cubes ${cls}" width="130" height="130" viewBox="0 0 100 100" fill="none" stroke="currentColor" aria-hidden="true"><path d="M50 5 90 28v44L50 95 10 72V28Z"/><path d="M50 5v45m0 0 40-22M50 50 10 28"/><path d="M50 95V50"/></svg>`;
+    const donut = total ? `background:conic-gradient(#442182 0 ${aPct}%,#c9b8ef ${aPct}% 100%)` : 'background:#e7defa';
+    return `<style>${CSS}</style><div class="exec-page">
+ ${cubes('tr')}${cubes('bl')}
+ <div class="exec-frame"></div>
+ <div class="exec-year">${esc(d.year)}</div>
+ <div class="exec-content">
+  <div class="exec-head">
+   <div><h1>تقرير تكاليف الإدارات التنفيذي</h1>
+    <div class="exec-mut">قيمة المالية · إدارة الموارد البشرية والمشتريات</div>
+    <span class="exec-per">${esc(d.label)}</span></div>
+   <div class="exec-brand"><img src="${esc(d.logo)}" alt="قيمة المالية"><div class="ar">قيمة المالية</div><div class="en">Value Capital</div></div>
+  </div>
+  <div class="exec-summary">${summary}</div>
+  <div class="exec-sec"><h2><span class="dot"></span>أهم الأرقام</h2>
+   <div class="exec-circles">
+    ${ring(int(total), 'ريال', 'إجمالي التكلفة', true, String(int(total)).length > 9)}
+    ${ring(pct(aPct), 'من الإجمالي', 'مرتبطة بالموظفين (أ)')}
+    ${ring(pct(bPct), 'من الإجمالي', 'مصروفات عامة (ب)')}
+    ${ring(lead ? pct(lead.share) : '—', lead ? lead.name : '', 'أعلى إدارة تكلفة')}
+   </div></div>
+  <div class="exec-sec"><h2><span class="dot"></span>توزيع التكلفة</h2>
+   ${total ? `<div class="exec-budget">
+    <div class="exec-donut-wrap"><div class="exec-donut" style="${donut}"><b>${pct(aPct)}</b></div><p>مرتبطة بالموظفين</p></div>
+    <div class="exec-bnums">
+     <div class="exec-bnum"><span>الإجمالي</span><b>${int(total)}</b> <small>ريال</small></div>
+     <div class="exec-bnum"><span>عدد الإدارات</span><b>${int(d.deptCount)}</b> <small>إدارة · ${int(d.itemCount)} بند</small></div>
+     <div class="exec-bnum"><span>مرتبطة بالموظفين (أ)</span><b>${int(a)}</b> <small>ريال · ${pct(aPct)}</small></div>
+     <div class="exec-bnum"><span>مصروفات عامة (ب)</span><b>${int(b)}</b> <small>ريال · ${pct(bPct)}</small></div>
+    </div></div>` : '<div class="exec-empty">لا بيانات كافية بعد لتكاليف هذه السنة.</div>'}
+  </div>
+  <div class="exec-sec exec-cols">
+   <div class="col"><h2><span class="dot"></span>أكبر الإدارات تكلفة</h2>
+    ${d.depts && d.depts.length ? `<table class="exec-dept"><tr><th>الإدارة</th><th>التكلفة (ريال)</th></tr>
+     ${d.depts.map(r => `<tr><td>${esc(r.name)}</td><td>${int(r.value)} <span class="exec-pill">${pct(r.share)}</span></td></tr>`).join('')}</table>`
+     : '<div class="exec-empty">لا بيانات كافية بعد.</div>'}</div>
+   <div class="col"><h2><span class="dot"></span>أكبر التصنيفات</h2>
+    ${d.cats && d.cats.length ? `<table class="exec-dept"><tr><th>التصنيف</th><th>التكلفة (ريال)</th></tr>
+     ${d.cats.map(r => `<tr><td>${esc(r.name)}</td><td>${int(r.value)} <span class="exec-pill">${pct(r.share)}</span></td></tr>`).join('')}</table>`
+     : '<div class="exec-empty">لا بيانات كافية بعد.</div>'}</div>
+  </div>
+  <div class="exec-sec"><h2><span class="dot"></span>يحتاج متابعة أو قرارًا</h2>
+   ${d.follow && d.follow.length ? `<div class="exec-follow">
+    ${d.follow.map((f, i) => `<div class="exec-frow"><span class="ball${i === 0 ? ' gold' : ''}">${esc(f.n)}</span><span>${f.text}</span><span class="tag exec-pill">${esc(f.tag)}</span></div>`).join('')}
+   </div>` : '<div class="exec-empty">لا بنود تحتاج متابعة أو قرارًا.</div>'}
+  </div>
+ </div>
+ <div class="exec-foot">شركة مساهمة سعودية مقفلة - ترخيص هيئة السوق المالية رقم <span class="en">07-07021</span> ، برقم سجل تجاري رقم <span class="en">1010273509</span><br>المملكة العربية السعودية - ص.ب <span class="en">39577</span> الرياض <span class="en">11375</span> - <span class="en">info@valuecapital.sa - www.valuecapital.sa</span></div>
+</div>`;
+  }
+
+  window.EXEC_REPORT = { page, deptPage, topDepartments, onTarget };
 })();
