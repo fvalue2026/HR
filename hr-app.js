@@ -314,6 +314,8 @@ function M() {
   const sm = spMetaMap();
   for (const e of entries) { const m = sm[e.src + ':' + e.id]; e.closed = !!(m && m.closed); e.hist = !!(m && m.hist); }
   memo.sm = sm;
+  /* آلية تأكيد الاحتساب (ic-flow.js): بعد تفعيلها تخرج عمليات المشتريات والعهدة غير المؤكدة من الاحتساب. قبل التفعيل ما يتغير شي */
+  if (window.ICF && window.ICF.gate) { try { window.ICF.gate(memo); } catch (err) { console.error(err); } }
   return memo;
 }
 /* سجل الإقفال/التصنيف لكل حركة، المفتاح src:id (ic أو po أو cust أو pr) */
@@ -2737,5 +2739,5 @@ window.HRX = { S, D, PAGES, $, $$, esc, num, fmt, pct, today, nowISO, newId, dat
 window.HRX.ic = { M, icYear, spendRows, icReqForm, linkForm, prView, poView, custView, spMeta, spMetaMap, spClosed, IC_ST, PR_ST, IC_COUNT, PR_COUNT, SP_TYPES, PAY_M, B_ST, EV_ST, MONTHS,
   lineName, budName, evName, empById, isEmpLine, exportXlsx, writeMany, save, remove, audit, set, setTab, tabOf, stChip, daysBetween, invKey, fbId, saveFile, LOGO, addBtn, spType,
   eventOpts, lineOpts, yBudgetOpts, openForm, linkDoc, prEventOf, evLink, prHasPO, eventHasRealRequest, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH(),
-  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES, entStChip, firstName, followItems, FOLLOW_PRI };
+  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES, entStChip, firstName, followItems, FOLLOW_PRI, cfg: () => set() };
 })();
