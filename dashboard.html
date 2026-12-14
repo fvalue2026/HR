@@ -28,6 +28,7 @@
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=10"></script>
 <script src="exec-report.js?v=1"></script>
+<script src="vc-helio.js?v=1"></script>
 <script src="hr-app.js?v=78"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
@@ -129,6 +130,7 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 <link rel="stylesheet" href="vc-circles.css?v=2">
 <link rel="stylesheet" href="vc-circles-calm.css?v=10">
 <link rel="stylesheet" href="vc-motion.css?v=3">
+<link rel="stylesheet" href="vc-helio.css?v=1">
 <link rel="stylesheet" href="vc-blinds.css?v=1">
 <link rel="stylesheet" href="vc-sun.css?v=1">
 <link rel="stylesheet" href="vc-glass.css?v=4">
@@ -845,6 +847,40 @@ function impactCard(y){
   </div></section>`;
 }
 
+/* بطاقات «هيليو» فوق صفحة المشتريات (الأدوات في vc-helio.js): نفس الأرقام اللي كانت في المربعات والرسمتين */
+function helioProc(y,pos,ms,depts,cm,nFile,open,recent){
+  const H=window.HELIO; if(!H) return '';
+  const tot=pos.reduce((a,r)=>a+r.total,0), nMon=new Date().getFullYear()===y?new Date().getMonth()+1:12;
+  const top=ms.reduce((b,v,i)=>v>ms[b]?i:b,0);
+  const ps=activePOs().filter(o=>inPerY(o.date,y)), sum=f=>ps.reduce((a,o)=>a+f(o),0);
+  const com=sum(o=>Number(o.total)||0), inv=sum(o=>(o.inv||[]).reduce((a,x)=>a+(Number(x.amount)||0),0)), paid=sum(o=>(o.inv||[]).filter(x=>x.paid).reduce((a,x)=>a+(Number(x.amount)||0),0));
+  const pc=v=>com?Math.round(v/com*100):0;
+  const strip=`<div class="hc-strip"><span>طلبات جديدة <b class="num">${open.filter(p=>p.status==='new').length}</b></span><span>معتمدة <b class="num">${open.filter(p=>p.status==='approved').length}</b></span><span>أوامر قيد الانتظار <b class="num">${recent.filter(o=>o.status==='issued').length}</b></span></div>`;
+  return strip+`<div class="hc-row">`+
+  H.card({id:'proc-month', title:'الصرف الشهري', sub:`${y} · ملف المتابعة + أوامر الموقع`, badge:'شامل الضريبة',
+    chart:H.vbars(ms,{labels:ms.map((_,i)=>String(i+1)),cur:cm>=0?cm:top}),
+    foot:[{l:`إجمالي المشتريات ${y}`,v:H.num(tot),u:'ريال'},{l:'عدد الطلبات',v:H.num(pos.length)}],
+    back:{title:'الصرف الشهري بالتفصيل', sub:`${y}`, rows:[
+      ['أعلى شهر', ms[top]?`${int(ms[top])} ريال`:'—', ms[top]?MONTHS[top]:''],
+      ['المتوسط الشهري', `${int(tot/nMon)} ريال`, `على ${nMon} ${nMon>2&&nMon<11?'أشهر':'شهر'}`],
+      ['عدد الطلبات', int(pos.length), nFile?`${nFile} من ملف المتابعة و${pos.length-nFile} من الموقع`:''],
+      ...ms.map((v,i)=>[MONTHS[i], int(v)]).filter((r,i)=>ms[i])],
+      note:'بدون الأوامر الملغاة · المبالغ شاملة الضريبة'}})+
+  H.card({id:'proc-pay', title:'السداد', sub:`${y} · أوامر الموقع فقط`, badge:`${ps.length} أمر`,
+    chart:H.ring(com?paid/com:0,{center:com?`<span class="num">${pc(paid)}%</span>`:'—',label:'مدفوع من الملتزم'}),
+    foot:[{l:'ملتزم به',v:H.num(com),u:'ريال'},{l:'المتبقي للسداد',v:H.num(Math.max(0,com-paid))}],
+    back:{title:'الالتزام والفوترة والسداد', sub:`${y}`, rows:[
+      ['ملتزم به', `${int(com)} ريال`, `${ps.length} أمر غير ملغى`],
+      ['مفوتر', `${int(inv)} ريال`, `${pc(inv)}% من الملتزم`],
+      ['مدفوع', `${int(paid)} ريال`, `${pc(paid)}% من الملتزم`],
+      ['المتبقي للسداد', `${int(Math.max(0,com-paid))} ريال`, 'ملتزم به ولم يُدفع']],
+      note:'يتسجّل المفوتر والمدفوع من «الفوترة والسداد» داخل كل أمر في مكتب المشتريات'}})+
+  H.card({id:'proc-dept', title:'الصرف حسب الإدارة', sub:`${y} · ملف المتابعة + أوامر الموقع`, badge:depts.length?`${depts.length} إدارة`:'',
+    chart:H.hbars(depts.map(([l,v])=>({l,v})),{max:5}),
+    foot:depts.length?[{l:'أعلى إدارة',v:esc(depts[0][0])},{l:'صرفها',v:H.num(depts[0][1])}]:[],
+    back:{title:'كل الإدارات', sub:`${y}`, rows:depts.map(([k,v])=>[k,`${int(v)} ريال`, tot?`${Math.round(v/tot*100)}% من الإجمالي`:''])}})+
+  `</div>`;
+}
 function vProc(){
   const y = D.year, cnt = (arr,k)=>arr.filter(x=>x.status===k).length;
   const pos = poRows(y).filter(r=>inPerY(r.date,y)), nFile = pos.filter(r=>r.src==='file').length;
@@ -857,25 +893,7 @@ function vProc(){
   const recent = D.pos.filter(inSelYear).slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,25);
   const uncat = (window.BUDGET_2027_APPROVED && y===2027) ? D.pos.filter(o=>!o.cat && o.status!=='cancelled' && inSelYear(o)).length : 0;
   const years = [...new Set([new Date().getFullYear(), 2026, ...(window.BUDGET_2027_APPROVED?[2027]:[]), ...D.pos.map(o=>+ymd(o.date).slice(0,4)).filter(Boolean)])].filter(y=>window.BUDGET_2027_APPROVED||y!==2027).sort();
-  return impactCard(y) + `<div class="grid k4">
-    <div class="kpi"><span class="l">طلبات جديدة · ${y}</span><span class="v">${N(open.filter(p=>p.status==='new').length)}</span></div>
-    <div class="kpi"><span class="l">معتمدة · ${y}</span><span class="v">${N(open.filter(p=>p.status==='approved').length)}</span></div>
-    <div class="kpi"><span class="l">أوامر قيد الانتظار · ${y}</span><span class="v">${N(recent.filter(o=>o.status==='issued').length)}</span></div>
-    <div class="kpi hl"><span class="l">إجمالي المشتريات ${y}</span><span class="v">${N(int(pos.reduce((a,r)=>a+r.total,0)))}</span>${spark(Array.from({length: y===new Date().getFullYear()?new Date().getMonth()+1:12},(_,i)=>pos.filter(o=>+ymd(o.date).slice(5,7)===i+1).reduce((a,r)=>a+(Number(r.total)||0),0)))}<span class="s">${N(pos.length)} طلب${nFile?` · ${N(nFile)} من ملف المتابعة و${N(pos.length-nFile)} من الموقع`:''} · شامل الضريبة</span></div>
-  </div><div class="gap"></div>
-  ${(()=>{ const ps=activePOs().filter(o=>inPerY(o.date,y)), sum=f=>ps.reduce((a,o)=>a+f(o),0);
-     const com=sum(o=>Number(o.total)||0), inv=sum(o=>(o.inv||[]).reduce((a,x)=>a+(Number(x.amount)||0),0)), paid=sum(o=>(o.inv||[]).filter(x=>x.paid).reduce((a,x)=>a+(Number(x.amount)||0),0));
-     return `<div class="card pad"><h2>الالتزام والفوترة والسداد · ${y}</h2><p class="sub">أوامر الموقع فقط · يتسجّل المفوتر والمدفوع من «الفوترة والسداد» داخل كل أمر في مكتب المشتريات</p>
-      <div class="grid k4"><div class="kpi"><span class="l">ملتزم به</span><span class="v">${N(int(com))}</span><span class="s">${N(ps.length)} أمر غير ملغى</span></div>
-      <div class="kpi"><span class="l">مفوتر</span><span class="v">${N(int(inv))}</span><span class="s">${com?Math.round(inv/com*100):0}% من الملتزم</span></div>
-      <div class="kpi"><span class="l">مدفوع</span><span class="v">${N(int(paid))}</span><span class="s">${com?Math.round(paid/com*100):0}% من الملتزم</span></div>
-      <div class="kpi"><span class="l">المتبقي للسداد</span><span class="v">${N(int(Math.max(0,com-paid)))}</span><span class="s">ملتزم به ولم يُدفع</span></div></div></div><div class="gap"></div>`; })()}
-  <div class="grid k2">
-    <div class="card pad"><h2>الصرف حسب الشهر</h2><p class="sub">${y} · ملف المتابعة + أوامر الموقع (بدون الملغاة)</p>
-      <div class="mbars">${ms.map((v,i)=>`<div class="${i===cm?'cur':''}" title="${MONTHS[i]}: ${int(v)}"><i style="height:${v/mmax*100}%"></i><span>${MONTHS[i].slice(0,3)}</span></div>`).join('')}</div></div>
-    <div class="card pad"><h2>الصرف حسب الإدارة</h2><p class="sub">${y} · ملف المتابعة + أوامر الموقع</p>
-      ${depts.length?`<div class="rows">${depts.map(([k,v])=>`<div class="hrow"><div class="t">${esc(k)}</div><div class="bar"><i style="width:${v/dmax*100}%"></i></div><div class="a">${N(int(v))}</div></div>`).join('')}</div>`:'<div class="empty">ما فيه أوامر في هالسنة</div>'}</div>
-  </div><div class="gap"></div>
+  return impactCard(y) + `${helioProc(y,pos,ms,depts,cm,nFile,open,recent)}<div class="gap"></div>
   <div class="card pad"><h2>طلبات مفتوحة · ${y}</h2><p class="sub">جديدة أو معتمدة بدون أمر شراء في السنة المختارة</p>
    ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th></tr>
    ${open.map(p=>{const st=PROC.prStage(p);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td>${esc(st?PROC.stageText(st):'—')}</td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
@@ -888,6 +906,36 @@ function vProc(){
   </div>`;
 }
 
+/* بطاقات «هيليو» فوق صفحة العهدة: الرصيد، والتصنيفات، والمطلوب من المالية (نفس أرقام cusCalc) */
+function helioCust(c,k){
+  const H=window.HELIO; if(!H) return '';
+  const ceil=k.ceiling||0, low=ceil && k.closing < ceil*0.2;
+  const cats=Object.entries(k.byCat).sort((a,b)=>b[1]-a[1]);
+  return `<div class="hc-row">`+
+  H.card({id:'cust-bal:'+c.id, title:'الرصيد المتبقي', sub:`السقف ${int(ceil)} ريال`, badge:low?'وقت طلب التعويض':'', badgeTone:'warn',
+    chart:H.ring(ceil?k.closing/ceil:0,{center:ceil?`<span class="num">${Math.round(Math.max(0,k.closing)/ceil*100)}%</span>`:'—',label:'من السقف'}),
+    foot:[{l:'الرصيد المتبقي',v:H.num(k.closing,'auto'),u:'ريال'},{l:'مصروفات العهدة',v:H.num(k.exp,'auto')}],
+    back:{title:'حركة الرصيد', rows:[
+      ['رصيد أول المدة', `${money(k.opening)} ريال`],
+      ['مصروفات العهدة', `${money(k.exp)} ريال`],
+      ['مصروفات على المالية', `${money(k.fin)} ريال`],
+      ['تعويضات مستلمة', `${money(k.rep)} ريال`],
+      ['السقف', `${int(ceil)} ريال`]]}})+
+  H.card({id:'cust-cat:'+c.id, title:'المصروف حسب التصنيف', sub:`${k.tx.length} حركة`, badge:cats.length?`${cats.length} تصنيف`:'',
+    chart:H.hbars(cats.map(([l,v])=>({l,v})),{max:5}),
+    foot:cats.length?[{l:'أعلى تصنيف',v:esc(cats[0][0])},{l:'مبلغه',v:H.num(cats[0][1],'auto')}]:[],
+    back:{title:'كل التصنيفات', rows:cats.map(([x,v])=>[x,`${money(v)} ريال`])}})+
+  H.card({id:'cust-fin:'+c.id, title:'المطلوب من المالية', sub:'لإرجاع العهدة للسقف', badge:ceil?(low?'تحت حد الـ 20%':'فوق حد الـ 20%'):'', badgeTone:low?'warn':'ok',
+    chart:`<div class="hc-two">${H.meter(ceil?Math.max(0,k.closing)/ceil:0, 0.2, {markLabel:'حد التعويض 20%'})}</div>`,
+    foot:[{l:'المطلوب تعويضه',v:H.num(k.need,'auto'),u:'ريال'},{l:'مستحق على المالية',v:H.num(k.owed,'auto')}],
+    back:{title:'تفاصيل المالية', rows:[
+      ['الرصيد المتبقي', `${money(k.closing)} ريال`],
+      ['حد طلب التعويض (20% من السقف)', `${money(ceil*0.2)} ريال`],
+      ['المطلوب تعويضه', `${money(k.need)} ريال`, 'لإرجاع العهدة للسقف'],
+      ['مستحق على المالية', `${money(k.owed)} ريال`, 'بنود الشركة اللي ما استردت']],
+      note:'التنبيه يطلع لما الرصيد ينزل تحت 20% من السقف'}})+
+  `</div>`;
+}
 function vCust(){
   const list = cusSorted();
   if (!D.sel || !list.find(c=>c.id===D.sel)) D.sel = (openCus()||list[0]||{}).id || null;
@@ -907,12 +955,7 @@ function vCust(){
      <div class="tools right"><button class="btn" id="c-xls">تصدير نموذج الصندوق النثري</button>${isOpen?`<button class="btn" id="c-meta">تعديل بيانات العهدة</button>`:''}
      ${D.owner?(isOpen?`<button class="btn bad" id="c-close">إقفال العهدة</button>`:`<button class="btn" id="c-reopen">إعادة فتح</button>`)+`<button class="btn bad" id="c-del">حذف العهدة</button>`:''}</div></div></div>
    <div class="gap"></div>
-   <div class="grid k4">
-     <div class="kpi hl"><span class="l">الرصيد المتبقي</span><span class="v">${N(money(k.closing))}</span><div class="bar"><i style="width:${Math.max(0,Math.min(100,k.closing/(k.ceiling||1)*100))}%;background:#fff"></i></div></div>
-     <div class="kpi"><span class="l">مصروفات العهدة</span><span class="v">${N(money(k.exp))}</span><span class="s">تعويضات مستلمة ${N(money(k.rep))}</span></div>
-     <div class="kpi"><span class="l">المطلوب تعويضه من المالية</span><span class="v">${N(money(k.need))}</span><span class="s">لإرجاع العهدة للسقف</span></div>
-     <div class="kpi"><span class="l">مستحق على المالية</span><span class="v">${N(money(k.owed))}</span><span class="s">بنود الشركة اللي ما استردت</span></div>
-   </div><div class="gap"></div>
+   ${helioCust(c,k)}<div class="gap"></div>
    ${icOldBox(c,k,isOpen)}
    ${canEdit?`<div class="card pad"><h2>${e?'تعديل حركة':'إضافة حركة'}</h2><p class="sub">${e?'التعديل والحفظ، أو إلغاء التعديل':'مصروف من العهدة، أو مصروف على المالية، أو تعويض'}</p>
     <div class="dform" id="txf">
@@ -1137,6 +1180,7 @@ async function saveAg(){
 /* ===== الأحداث ===== */
 function bind(){
   const on = (sel,ev,fn) => { const el=$(sel); if(el) el[ev]=fn; };
+  if (window.HELIO) HELIO.mount(); // بطاقات هيليو: الحركة أول مرة والقلب
   on('#out','onclick',()=>D.auth.signOut());
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ location.hash=b.dataset.tab; });
   document.querySelectorAll('[data-yr]').forEach(b=>b.onclick=()=>{ D.year=D.ky=+b.dataset.yr; render(); });
