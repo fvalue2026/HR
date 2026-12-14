@@ -27,7 +27,8 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=10"></script>
-<script src="hr-app.js?v=76"></script>
+<script src="exec-report.js?v=1"></script>
+<script src="hr-app.js?v=77"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
 <script src="onboarding.js?v=4"></script>
@@ -379,7 +380,7 @@ const lateNewPRs = () => D.prs.filter(p=>{ const st=PROC.prStage(p); return st &
 const rM = n => Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const rI = n => Math.round(Number(n||0)).toLocaleString('en-US');
 const rDays = v => v==null ? '—' : v<0.5 ? 'نفس اليوم' : (Math.round(v*10)/10)+' يوم';
-function repDoc(title, en, label, sections){
+function repDoc(title, en, label, sections, execHtml){
   const logo = new URL('logo-po.png', location.href).href, made = new Date().toLocaleDateString('ar-SA-u-nu-latn-ca-gregory',{day:'numeric',month:'long',year:'numeric'});
   const body = sections.filter(Boolean).map((x,i)=>`<section${x[3]?' class="long"':''}><h2><i>${i+1}</i>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}</h2><div class="sb">${x[2]}</div></section>`).join('');
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)} — ${esc(label)}</title>
@@ -408,6 +409,7 @@ footer{display:flex;justify-content:space-between;padding:12px 26px;border-top:1
 .pb{text-align:center;margin:0 0 26px}.pb button{font:inherit;font-weight:600;background:#442182;color:#fff;border:0;border-radius:10px;padding:10px 22px;cursor:pointer}
 @media print{body{background:#fff}.sheet{margin:0;border:0;box-shadow:none;max-width:none}.pb{display:none}section{margin:12px 0}.rh,footer{padding-inline:4px}@page{size:A4;margin:12mm}}
 </style></head><body><div class="sheet">
+${execHtml||''}
 <header class="rh"><img src="${logo}" alt="قيمة المالية"><div class="c"><h1>${esc(title)}</h1><p>${esc(en)} · Value Capital</p></div><div class="meta"><small>الفترة</small><b>${esc(label)}</b></div></header>
 ${body}
 <footer><span>${esc(title)} — قيمة المالية · أُعدّ ${esc(made)}</span><span dir="ltr">Value Capital · Internal Use Only</span></footer></div>
@@ -431,6 +433,25 @@ function procReport(mm){
   const lateM = D.pos.filter(o=>o.status!=='cancelled' && o.receipt && inP(o.receipt.date,mm) && o.delivery && ymd(o.receipt.date)>ymd(o.delivery));
   const sum = f => posM.reduce((a,o)=>a+f(o),0), com = sum(o=>Number(o.total)||0), inv = sum(o=>(o.inv||[]).reduce((a,x)=>a+(Number(x.amount)||0),0)), paid = sum(o=>(o.inv||[]).filter(x=>x.paid).reduce((a,x)=>a+(Number(x.amount)||0),0));
   const soon = agSoon();
+  const imp = impactStats(+y);
+  const FN = window.ICF && window.ICF.fin ? window.ICF.fin(+y) : null;
+  const lateInv = D.pos.filter(o=>PROC.poStages(o).some(st=>st.key==='invoice' && st.late));
+  const execHtml = window.EXEC_REPORT ? EXEC_REPORT.page({
+    label, year: y, logo: new URL('logo-v.svg', location.href).href,
+    closed: posM.filter(o=>o.status==='closed').length,
+    savings: imp.savings, cycleAvg: imp.cycleAvg, sat: imp.sat,
+    onTarget: EXEC_REPORT.onTarget(posM),
+    budget: FN && FN.A ? { approved: FN.A, spent: FN.spent, committed: FN.com, avail: FN.avail } : null,
+    awaiting: cnt('new'), issued: posM.length,
+    awaitReceipt: posM.filter(o=>o.status==='issued' && !o.receipt).length,
+    closedEvaluated: (D.evals||[]).filter(e=>inP(e.receiptDate||e.at,mm)).length,
+    depts: EXEC_REPORT.topDepartments(prM, posM),
+    follow: [
+      lateNew.length ? { n: lateNew.length, text: '<b>طلبات</b> تجاوزت هدف الاعتماد (3 أيام عمل)', tag: 'اعتماد', warn: true } : null,
+      lateInv.length ? { n: lateInv.length, text: '<b>أوامر شراء</b> مستلمة وبانتظار الفاتورة بعد هدفها', tag: 'مالية' } : null,
+      soon.length ? { n: soon.length, text: '<b>اتفاقيات توريد</b> تنتهي قريبًا وتحتاج قرار تجديد', tag: 'قرار', warn: true } : null
+    ].filter(Boolean)
+  }) : '';
   return repDoc('تقرير المشتريات الشهري','Monthly Procurement Report',label,[
     ['الملخص', '', `<div class="boxes">${rBox('إجمالي المشتريات', rI(tot), `ريال · ${plW(rows.length,'طلب')}${nFile?` (${nFile} من ملف المتابعة)`:''}`, true)}
       ${rBox('طلبات الشراء', prM.length, `جديد ${cnt('new')} · معتمد ${cnt('approved')} · صدر أمر ${cnt('ordered')} · مرفوض ${cnt('rejected')}`)}
@@ -450,7 +471,7 @@ function procReport(mm){
     soon.length ? ['اتفاقيات توريد تنتهي قريبًا', 'خلال 60 يوم أو انتهت ولم تُجدد', rTab(['المورد','الموضوع','تاريخ الانتهاء','الحالة'], soon.map(r=>rRow(esc(r.a.vendor), esc(r.a.subject||''), ymd(r.a.endDate), `<span class="chip ${r.x.lv}">${esc(r.x.t)}</span>`)))] : null,
     ['أوامر الشراء الصادرة', label, rTab(['الأمر','التاريخ','المورد','الإدارة','التصنيف','#القيمة','الحالة'], posM.map(o=>rRow(`<b>${esc(PROC.displayNo(o))}</b>`, ymd(o.date), esc(o.vendorName||''), esc(o.dept||''), esc(o.cat||'—'), [rM(o.total)], esc(PO_ST[o.status]||o.status))),
       posM.length>1?`<tr class="tot"><td colspan="5">الإجمالي</td><td class="n">${rM(com)}</td><td></td></tr>`:''), true]
-  ]);
+  ], execHtml);
 }
 const PLW = {'طلب':['طلب واحد','طلبين','طلبات','طلب'], 'أمر':['أمر واحد','أمرين','أوامر','أمر'], 'فاتورة':['فاتورة واحدة','فاتورتين','فواتير','فاتورة']};
 const plW = (n,w) => { const f=PLW[w]; return n===1?f[0]:n===2?f[1]:(n>=3&&n<=10)?`${n} ${f[2]}`:`${n} ${f[3]}`; };

@@ -1060,7 +1060,30 @@ function managementData(mm) {
   const onbScores = onbResponses.map(r => num(r.overall)).filter(v => v >= 1 && v <= 5);
   const onbHires = (D.onb_hires || []).filter(h => String(h.startDate || '').slice(0, 7) === mm);
   const impact = ready && X.impact ? X.impact(y) : null;
-  return { mm, y, label: repLabel(mm), ready, impact, prMonth, poMonth, poMonthAll,
+  /* التقرير التنفيذي المختصر: نفس أرقام المنصة، وأكبر الإدارات الطالبة بدل أكبر الموردين */
+  const FN2 = window.ICF && window.ICF.fin ? window.ICF.fin(y) : null;
+  const execBudget = FN2 && FN2.A ? { approved: FN2.A, spent: FN2.spent, committed: FN2.com, avail: FN2.avail } : null;
+  const lateApproval = prs.filter(p => { const st = PROC.prStage(p); return st && st.key === 'approval' && st.late; });
+  const lateInvoice = pos.filter(o => PROC.poStages(o).some(st => st.key === 'invoice' && st.late));
+  const execFollow = [
+    lateApproval.length ? { n: lateApproval.length, text: '<b>طلبات</b> تجاوزت هدف الاعتماد (3 أيام عمل)', tag: 'اعتماد', warn: true } : null,
+    lateInvoice.length ? { n: lateInvoice.length, text: '<b>أوامر شراء</b> مستلمة وبانتظار الفاتورة بعد هدفها', tag: 'مالية' } : null,
+    gov.length ? { n: gov.length, text: '<b>انتهاءات حكومية</b> ضمن مهلة التنبيه تحتاج متابعة', tag: 'قرار', warn: true } : null
+  ].filter(Boolean);
+  const exec = window.EXEC_REPORT ? {
+    label: repLabel(mm), year: y, logo: new URL('logo-v.svg', location.href).href,
+    closed: poMonth.filter(o => o.status === 'closed').length,
+    savings: impact ? impact.savings : null, cycleAvg: impact ? impact.cycleAvg : null,
+    sat: impact ? impact.sat : null, onTarget: EXEC_REPORT.onTarget(poMonth),
+    budget: execBudget,
+    awaiting: prMonth.filter(p => p.status === 'new').length,
+    issued: poMonth.length,
+    awaitReceipt: poMonth.filter(o => o.status === 'issued' && !o.receipt).length,
+    closedEvaluated: evalMonth.length,
+    depts: EXEC_REPORT.topDepartments(prMonth, poMonth),
+    follow: execFollow
+  } : null;
+  return { mm, y, label: repLabel(mm), ready, impact, exec, prMonth, poMonth, poMonthAll,
     prStatus: countBy(prMonth, 'status'), poStatus: countBy(poMonthAll, 'status'),
     committed, invoiced, paid, remaining: Math.max(0, committed - paid), late,
     custodyTx, custodyTotal: custodyTx.reduce((a, t) => a + num(t.amount), 0), custodyByCat,
@@ -1106,7 +1129,23 @@ function managementSheets(d) {
     'المؤشر': def.name, 'المستهدف': def.tgt,
     [d.label]: X.kCell ? X.kCell(d.mm, i, d.kpiMonth.vals[i]) : X.kFmt(i, d.kpiMonth.vals[i]),
     [`تراكمي ${d.y}`]: X.kFmt(i, d.kpiYear.vals[i]) })) : [];
+  const ex = d.exec;
+  const execRows = ex ? [
+    { 'البند': 'الفترة', 'القيمة': ex.label, 'ملاحظة': 'تقرير المشتريات التنفيذي' },
+    { 'البند': 'وفورات موثقة منذ بداية السنة', 'القيمة': ex.savings == null ? 'لا بيانات كافية بعد' : Math.round(ex.savings * 100) / 100, 'ملاحظة': 'ريال' },
+    { 'البند': 'زمن الدورة', 'القيمة': ex.cycleAvg == null ? '—' : Math.round(ex.cycleAvg * 10) / 10, 'ملاحظة': 'يوم عمل' },
+    { 'البند': 'رضا الموظف', 'القيمة': ex.sat == null ? '—' : Math.round(ex.sat / 5 * 100) + '%', 'ملاحظة': 'من التقييم النهائي' },
+    { 'البند': 'إقفال ضمن الهدف', 'القيمة': ex.onTarget == null ? '—' : Math.round(ex.onTarget) + '%', 'ملاحظة': 'استلام في الموعد للمقفلة ذات الموعد' },
+    ...(ex.budget ? [
+      { 'البند': 'الميزانية المعتمدة', 'القيمة': Math.round(ex.budget.approved * 100) / 100, 'ملاحظة': 'ريال' },
+      { 'البند': 'المصروف الفعلي', 'القيمة': Math.round(ex.budget.spent * 100) / 100, 'ملاحظة': 'ريال' },
+      { 'البند': 'الملتزم به', 'القيمة': Math.round(ex.budget.committed * 100) / 100, 'ملاحظة': 'ريال' },
+      { 'البند': 'المتاح', 'القيمة': Math.round(ex.budget.avail * 100) / 100, 'ملاحظة': 'ريال' }
+    ] : [{ 'البند': 'الميزانية', 'القيمة': 'لا بيانات كافية بعد', 'ملاحظة': 'لا ميزانية معتمدة في هذه السنة' }]),
+    ...ex.depts.map(r => ({ 'البند': 'أكبر الإدارات الطالبة: ' + r.name, 'القيمة': Math.round(r.value * 100) / 100, 'ملاحظة': `${r.n} طلب · ${r.share == null ? '—' : Math.round(r.share) + '%'}` }))
+  ] : [];
   return [
+    ['التقرير التنفيذي', execRows],
     ['الملخص', managementSummaryRows(d).map(([a, b, c]) => ({ 'البند': a, 'القيمة': b, 'ملاحظة': c }))],
     ['طلبات الشراء', d.prMonth.map(p => ({ 'رقم الطلب': PROC.displayNo(p), 'التاريخ': PROC.dateKey(p.date || p.createdAt), 'الإدارة': p.dept || '', 'الحالة': PROC.PR_ST[p.status] || p.status || '' }))],
     ['أوامر الشراء', d.poMonthAll.map(o => ({ 'رقم الأمر': PROC.displayNo(o), 'التاريخ': PROC.dateKey(o.date || o.createdAt), 'المورد': o.vendorName || '', 'الإدارة': o.dept || '', 'التصنيف': o.cat || '', 'القيمة': num(o.total), 'المفوتر': (o.inv || []).reduce((a, x) => a + num(x.amount), 0), 'المدفوع': (o.inv || []).filter(x => x.paid).reduce((a, x) => a + num(x.amount), 0), 'الحالة': PROC.PO_ST[o.status] || o.status || '' }))],
@@ -1147,6 +1186,7 @@ footer{display:flex;justify-content:space-between;gap:12px;border-top:1px solid 
 @media(max-width:700px){.boxes{grid-template-columns:1fr 1fr}.hd{align-items:flex-start}table{font-size:12px}}
 @media print{body{margin:0;max-width:none}.pb{display:none}@page{size:A4;margin:12mm}h2{break-after:avoid}table,.boxes{break-inside:auto}}
 </style></head><body>
+${d.exec && window.EXEC_REPORT ? EXEC_REPORT.page(d.exec) : ''}
 <header class="hd"><div><h1>تقرير الإدارة — ${esc(d.label)}</h1><div class="mut">قيمة المالية · الموارد البشرية والمشتريات · تاريخ الإصدار ${esc(dateAr(today()))}</div></div><img src="${LOGO}" alt="قيمة المالية"></header>
 <h2>الملخص</h2><div class="boxes">
 ${box('طلبات الشراء', d.prMonth.length, `بانتظار الاعتماد ${d.prStatus.new || 0}`)}
