@@ -60,3 +60,15 @@
   #nav{display:flex!important;flex-direction:column;gap:2px!important;padding:12px 0 10px!important}
   .nav a{white-space:nowrap!important}
 }
+
+/* ---------- تلميع القائمة (ديسمبر 2026) ---------- */
+@media screen {
+/* لون واحد للقائمة كاملة: بطاقة المستخدم بنفس بنفسجي القائمة مع توهج خفيف ورا الصورة */
+.brandbox{background:radial-gradient(160px 120px at 50% 72%,rgba(168,147,238,.22),transparent 70%),var(--nv-bg)!important}
+/* عنوان المجموعة: السهم جنب العنوان بدل ما يكون بعيد في الطرف */
+.nav .grp,.nav button.grp{justify-content:flex-start!important;gap:6px!important}
+.nav .grp .pm{font-size:0!important;width:16px!important;height:16px!important;position:relative;opacity:.8}
+.nav .grp .pm::before{content:"";position:absolute;inset:0;margin:auto;width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.nav .grp[aria-expanded=false] .pm::before{transform:rotate(135deg)}
+.nav .grp:hover .pm{opacity:1}
+}

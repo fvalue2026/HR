@@ -118,12 +118,12 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=24">
 <link rel="stylesheet" href="vc-bento.css?v=3">
-<link rel="stylesheet" href="vc-nav.css?v=3">
+<link rel="stylesheet" href="vc-nav.css?v=4">
 <link rel="stylesheet" href="ic-pro.css?v=11">
 <link rel="stylesheet" href="vc-circles.css?v=2">
-<link rel="stylesheet" href="vc-circles-calm.css?v=3">
+<link rel="stylesheet" href="vc-circles-calm.css?v=6">
 <link rel="stylesheet" href="vc-motion.css?v=3">
-<link rel="stylesheet" href="vc-glass.css?v=3">
+<link rel="stylesheet" href="vc-glass.css?v=4">
 <script defer src="vc-splash.js?v=2" data-mode="full"></script>
 </head>
 <body>
@@ -694,10 +694,11 @@ function impactCard(y){
   // نبض الصرف الشهري: خط لكل تصنيف من أكبر 3
   const pulse=(()=>{const top3=catAll.slice(0,3).map(c=>c[0]); if(!top3.length) return '';
     const ser=top3.map(c=>{const a=Array(12).fill(0); posY.forEach(o=>{if((o.cat||'غير مصنف')!==c) return; const m=+ymd(o.date).slice(5,7)-1; if(m>=0&&m<12) a[m]+=Number(o.total)||0;}); return a;});
-    const mx=Math.max(1,...ser.flat()), W=720,H=262,L=78,Rr=16,T=38,B=34, x=i=>W-Rr-i*(W-L-Rr-22)/11, yv=v=>T+(H-T-B)*(1-v/mx);
+    const yfmt=v=>v>=1e6?(Math.round(v/1e5)/10)+' مليون':v>=1e3?(Math.round(v/100)/10)+' ألف':int(v); // نفس الصيغة لكل أرقام المحور
+    const mx=Math.max(1,...ser.flat()), W=720,H=330,L=78,Rr=16,T=38,B=34, x=i=>W-Rr-i*(W-L-Rr-22)/11, yv=v=>T+(H-T-B)*(1-v/mx);
     const peakM=mSpend.indexOf(Math.max(...mSpend)), cols=['var(--ps0)','var(--ps1)','var(--ps2)'];
     let g=`<rect class="band" x="${(x(peakM)-28).toFixed(1)}" y="${T-10}" width="56" height="${H-T-B+10}" rx="12"/><text class="bl" x="${x(peakM).toFixed(1)}" y="${T-18}">أعلى شهر</text>`;
-    [0,.25,.5,.75,1].forEach(f=>{const yy=yv(mx*f).toFixed(1); g+=`<line class="gr" x1="${L-8}" x2="${W-Rr}" y1="${yy}" y2="${yy}"/><text class="yl" x="${L-14}" y="${(+yy+4).toFixed(1)}">${short(mx*f)}</text>`;});
+    [0,.25,.5,.75,1].forEach(f=>{const yy=yv(mx*f).toFixed(1); g+=`<line class="gr" x1="${L-8}" x2="${W-Rr}" y1="${yy}" y2="${yy}"/><text class="yl" x="${L-14}" y="${(+yy+4).toFixed(1)}">${yfmt(mx*f)}</text>`;});
     MS.forEach((m,i)=>{g+=`<text class="xl" x="${x(i).toFixed(1)}" y="${H-10}">${m}</text>`;});
     ser.forEach((a,k)=>{const n=Math.max(1,lastM+1); const pts=a.slice(0,n).map((v,i)=>`${x(i).toFixed(1)},${yv(v).toFixed(1)}`).join(' ');
       const P=a.slice(0,n).map((v,i)=>[x(i),yv(v)]), f=v=>v.toFixed(1), cy=v=>Math.min(H-B,Math.max(T-6,v)); // المنحنى ما ينزل تحت الصفر
@@ -790,8 +791,7 @@ function impactCard(y){
     <div class="pc-card"><h2>فقاعات الموردين</h2><div class="pc-sub">الحجم بقدر الإنفاق</div>
       <div class="pc-bubbles">${bubbles}</div></div>
   </div>
-  ${pulse}
-  ${tl}
+  ${pulse||tl?`<div class="pc-duo">${pulse}${tl}</div>`:''}
   <div class="pc-bot">
     <div class="pc-card"><h2>يحتاج متابعة</h2><div class="pc-sub">الأقرب لهدف مرحلته أولًا</div>
       <div class="pc-rows">${follow.length?follow.map(f=>`<a class="pc-row" href="#follow-up">

@@ -11,11 +11,11 @@
   --nv-page:var(--gl-bg); /* «لسان» الصفحة المفتوحة في القائمة بلون الخلفية الجديدة */
 }
 
-/* الخلفية: لون هادئ مع بقع بنفسجية ثابتة عشان تبان الشفافية */
+/* الخلفية: لون هادئ مع بقع بنفسجية ثابتة عشان تبان الشفافية. البقع بعيدة عن جهة القائمة عشان «اللسان» يندمج مع الصفحة */
 html{background:var(--gl-bg)}
 body{background:
   radial-gradient(640px 540px at 6% 10%,light-dark(rgba(150,118,232,.42),rgba(110,80,200,.26)),transparent 70%),
-  radial-gradient(600px 520px at 78% 38%,light-dark(rgba(186,164,245,.5),rgba(90,53,168,.24)),transparent 70%),
+  radial-gradient(600px 520px at 42% 40%,light-dark(rgba(186,164,245,.5),rgba(90,53,168,.24)),transparent 70%),
   radial-gradient(760px 560px at 34% 100%,light-dark(rgba(170,146,238,.42),rgba(68,33,130,.3)),transparent 70%),
   var(--gl-bg)!important;background-attachment:fixed!important}
 
@@ -51,7 +51,7 @@ body{background:
 :where(html[data-theme=dark]){background:#0C0817}
 :where(html[data-theme=dark]) body{background:
   radial-gradient(760px 600px at 4% 6%,rgba(122,92,224,.34),transparent 68%),
-  radial-gradient(700px 560px at 82% 34%,rgba(90,53,168,.32),transparent 70%),
+  radial-gradient(700px 560px at 46% 34%,rgba(90,53,168,.32),transparent 70%),
   radial-gradient(900px 600px at 30% 105%,rgba(68,33,130,.5),transparent 70%),
   linear-gradient(160deg,#120C24,#0C0817 60%,#140B2C)!important;background-attachment:fixed!important}
 :where(html[data-theme=dark]) :is(.card,.panel,.kpi,.stat,.section,.totals-box,.dxbox,.pc-card,.pc-kpi,.pf-kpi):where(:not(.hero,.kpi.hl,.stat.hot,.sumcard)){

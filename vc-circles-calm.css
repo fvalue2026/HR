@@ -180,3 +180,31 @@ a.ph-sat:hover,a.ph-sat:focus-visible{background:rgba(255,255,255,.24);transform
 .ph-stats b,.ph-stats b .num{font-size:26px!important;font-weight:800!important;color:#fff!important}
 .ph-mid b,.ph-mid b .num{font-size:36px!important;font-weight:800!important;color:#fff!important}
 .ph-sat b,.ph-sat b .num{font-size:17px!important;font-weight:800!important;color:#fff!important}
+
+/* ---------- نبض الصرف والتجديدات جنب بعض ---------- */
+.pc-duo{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.pc-duo>.pc-card{margin:0!important;min-width:0}
+@media (max-width:1199px){.pc-duo{grid-template-columns:minmax(0,1fr)}}
+/* التجديدات داخل الثنائي: قائمة عمودية مرتبة بالتاريخ، بدون تداخل الأسماء */
+.pc-duo .pc-tl{height:auto;margin:14px 0 0;padding-right:24px;display:flex;flex-direction:column;gap:10px}
+.pc-duo .pc-tl .pct-axis{top:8px;bottom:8px;left:auto;right:7px;border-top:0;border-right:2px dashed var(--yc-grid)}
+.pc-duo .pc-tl .pct-tk,.pc-duo .pc-tl .pct-stem{display:none}
+.pc-duo .pc-tl .pct-ev{position:relative;top:auto;right:auto;width:auto}
+.pc-duo .pc-tl .pct-dot{width:14px;height:14px;right:-24px;top:50%;transform:translate(-1px,-50%);box-shadow:0 0 0 4px var(--vc-card)}
+.pc-duo .pc-tl .pct-lab,.pc-duo .pc-tl .up .pct-lab,.pc-duo .pc-tl .dn .pct-lab{position:static;transform:none;width:auto;text-align:start;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"v d" "s n";column-gap:12px;row-gap:2px;align-items:center;
+  background:var(--vc-brand-50);border-radius:16px;padding:10px 14px}
+.pc-duo .pc-tl .pct-lab b{grid-area:v;font-size:14px}
+.pc-duo .pc-tl .pct-lab span{grid-area:s}
+.pc-duo .pc-tl .pct-lab em:nth-of-type(1){grid-area:d;font-size:12px;font-weight:700;color:var(--yc-mut)}
+.pc-duo .pc-tl .pct-lab em:nth-of-type(2){grid-area:n;justify-self:end;font-size:11.5px;padding:2px 9px;border-radius:999px;background:var(--vc-card);color:var(--vc-brand)}
+.pc-duo .pc-tl .bad .pct-lab em:nth-of-type(2){background:#FDECEA;color:#B42318}
+:root[data-theme=dark] .pc-duo .pc-tl .pct-lab{background:rgba(255,255,255,.05)}
+:root[data-theme=dark] .pc-duo .pc-tl .bad .pct-lab em:nth-of-type(2){background:rgba(200,50,122,.18);color:#F2A7C9}
+/* أرقام المحور تبدأ من يمين موضعها في الاتجاه العربي فما تدخل تحت أول نقطة، وخطوط المحاور أوضح شوي */
+.pc-pulse .yl{text-anchor:start!important;direction:rtl;font-size:12px!important}
+.pc-pulse .xl{font-size:12.5px!important}
+.pc-duo .pc-pulse{display:flex;flex-direction:column}
+.pc-duo .pc-pulse .pc-plegend{margin-top:auto;padding-top:10px}
+.pc-duo .pc-tl{gap:8px}
+.pc-duo .pc-tl .pct-lab,.pc-duo .pc-tl .up .pct-lab,.pc-duo .pc-tl .dn .pct-lab{padding:8px 14px}
