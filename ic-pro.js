@@ -60,9 +60,9 @@ function spRows(y) {
     const i = r.key.indexOf(':'), src = r.key.slice(0, i), id = r.key.slice(i + 1), m = sm[r.key] || null, e = ent[r.key], ic = src === 'ic' ? icById[id] : null, p = src === 'pr' ? prById[id] : null;
     const paid = r.counted && r.st === 'paid';
     const links = ic ? String(ic.links || '').split(/\s*\n\s*/).filter(x => /^https?:\/\//i.test(x)) : [];
-    const no = ic ? ic.number || '' : src === 'po' ? String(r.title).split(' · ')[0] : p ? p.number || '' : src === 'cust' ? 'عهدة' : '';
+    const no = ic ? ic.number || '' : (src === 'po' || src === 'ppr') ? String(r.title).split(' · ')[0] : p ? p.number || '' : src === 'cust' ? 'عهدة' : '';
     const pay = ic ? (I.PAY_M[ic.payMethod] || (ic.custId ? 'عهدة' : ic.poId ? 'أمر شراء' : '')) : src === 'cust' ? 'عهدة' : src === 'po' ? 'أمر شراء' : 'طلب شراء';
-    const appr = ic ? (APPR[ic.status] || ['mut', ic.status]) : p && !r.counted ? (['rejected', 'cancelled'].includes(p.status) ? ['bad', 'مرفوض'] : ['mut', 'بانتظار الاعتماد']) : ['good', src === 'cust' ? 'معتمد (عهدة)' : src === 'po' ? 'معتمد (أمر شراء)' : 'معتمد'];
+    const appr = src === 'ppr' ? ['warn', 'معتمد · بانتظار أمر الشراء'] : ic ? (APPR[ic.status] || ['mut', ic.status]) : p && !r.counted ? (['rejected', 'cancelled'].includes(p.status) ? ['bad', 'مرفوض'] : ['mut', 'بانتظار الاعتماد']) : ['good', src === 'cust' ? 'معتمد (عهدة)' : src === 'po' ? 'معتمد (أمر شراء)' : 'معتمد'];
     return Object.assign(r, { src, id, meta: m, closed: !!(m && m.closed), hist: !!(m && m.hist), paid, links, no, pay, appr,
       vendor: r.vendor || (src === 'po' ? r.who : ''), invRaw: ic ? ic.invoiceNo || '' : e ? e.invoice || '' : p ? p.invoiceNo || '' : '',
       bud: bud[r.budgetId] || null, evN: r.eventId ? I.evName(r.eventId) : '' });
@@ -96,7 +96,7 @@ const ISS = {
   dup: ['احتمال تكرار', 'نفس المبلغ مع نفس الفاتورة، أو نفس المورد خلال 3 أيام، أو نفس البيان في نفس اليوم.']
 };
 function issuesOf(r, y, dm) {
-  if (r.closed || r.hist || r.st === 'rejected') return [];
+  if (r.closed || r.hist || r.st === 'rejected' || r.src === 'ppr') return [];
   const o = [];
   if (!r.date) o.push('nodate'); else if (r.budgetId && yOf(r.date) !== y) o.push('yearout');
   if (r.budgetId && !r.lineId) o.push('noline');
@@ -138,7 +138,7 @@ const COLS = [
   { k: 'vendor', h: 'المورد', x: r => r.vendor, v: r => r.vendor ? esc(r.vendor) : '<span class="hint">—</span>', s: r => r.vendor },
   { k: 'line', h: 'البند', x: r => r.budgetId ? I.lineName(r.lineId) + (r.sub ? ' › ' + r.sub : '') : 'خارج الميزانية', v: r => !r.budgetId ? chip('mut', 'خارج الميزانية') : r.lineId ? `${esc(I.lineName(r.lineId))}${r.sub ? ` <span class="hint">› ${esc(r.sub)}</span>` : ''}` : chip('warn', 'بدون بند'), s: r => I.lineName(r.lineId) },
   { k: 'budget', h: 'الميزانية', x: r => r.bud ? r.bud.label : '', v: r => r.bud ? `${esc(r.bud.label)} ${r.bud.status === 'unknown' ? chip('bad', 'بدون اعتماد') : ''}` : '<span class="hint">—</span>', s: r => r.bud ? r.bud.label : '' },
-  { k: 'amount', h: 'المبلغ', n: 1, x: r => r.amount, v: r => r.counted ? `<b class="num">${fmt(r.amount)}</b>` : `<span class="hint num" title="غير محتسب">${fmt(r.amount)}</span>`, s: r => r.amount },
+  { k: 'amount', h: 'المبلغ', n: 1, x: r => r.amount, v: r => r.noAmt ? '<span class="hint" title="طلب الشراء ما فيه أسعار؛ المبلغ ينحسب من أمر الشراء">يتحدد بأمر الشراء</span>' : r.counted ? `<b class="num">${fmt(r.amount)}</b>` : `<span class="hint num" title="غير محتسب">${fmt(r.amount)}</span>`, s: r => r.amount },
   { k: 'pay', h: 'طريقة الدفع', x: r => r.pay, v: r => r.pay ? esc(r.pay) : '<span class="hint">—</span>', s: r => r.pay },
   { k: 'appr', h: 'حالة الاعتماد', x: r => r.appr[1], v: r => chip(r.appr[0], r.appr[1]), s: r => r.appr[1] },
   { k: 'paid', h: 'حالة السداد', x: r => r.paid ? 'مسدد' : r.counted ? 'بانتظار السداد' : '—', v: r => r.paid ? chip('good', 'مسدد') : r.counted ? chip('warn', r.src === 'po' ? 'ملتزم به' : 'بانتظار السداد') : '<span class="hint">—</span>', s: r => r.paid ? 2 : r.counted ? 1 : 0 },
@@ -251,7 +251,7 @@ PAGES['ic-spend'] = {
     $$('details[data-g]', root).forEach(d => d.addEventListener('toggle', () => { const o = S.spOpen || (S.spOpen = new Set()); if (d.open) o.add(d.dataset.g); else o.delete(d.dataset.g); }));
     const rowsNow = () => { const d = spData(); return d.all; };
     const byKey = k => rowsNow().find(r => r.key === k);
-    const openKey = id => { const i = id.indexOf(':'), k = id.slice(0, i), x = id.slice(i + 1); if (k === 'ic') I.icReqForm(D.ic_requests.find(r => r.id === x)); else if (k === 'pr') I.prView(x); else if (k === 'po') I.poView(x); else if (k === 'cust') I.custView(x); };
+    const openKey = id => { const i = id.indexOf(':'), k = id.slice(0, i), x = id.slice(i + 1); if (k === 'ic') I.icReqForm(D.ic_requests.find(r => r.id === x)); else if (k === 'pr') I.prView(x); else if (k === 'po') I.poView(x); else if (k === 'ppr') { const X = window.DASH, p = X && X.D && X.D.prs.find(q => q.id === x); if (p) location.href = PROC.prLink(p.id); } else if (k === 'cust') I.custView(x); };
     const curRows = () => { const { inP } = spData(); return inP; };
     onAct(root, {
       tab: id => { setF(pg, 'tab', id); S.spLim = 200; render(); },
