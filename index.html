@@ -1310,6 +1310,27 @@ function openReceipt(o){
   };
 }
 
+/* ===== بنود التواصل الداخلي لأمر الشراء: تنقرا مرة وحدة، والأمر بتصنيف التواصل يحمل بنده عشان يطلع في مصروفاتهم مربوط بدون تدخل ===== */
+const IC_CAT_PO = 'التواصل الداخلي';
+let IC_REF = null, IC_REF_P = null;
+function loadICRef(){
+  if (IC_REF || IC_REF_P || !S.db) return IC_REF_P;
+  IC_REF_P = Promise.all([S.db.collection('ic_budgets').get(), S.db.collection('ic_lines').get()]).then(([b,l])=>{
+    IC_REF = { budgets: b.docs.map(x=>({id:x.id,...x.data()})), lines: l.docs.map(x=>({id:x.id,...x.data()})) };
+    if (S.poDraft && $('#po-icline-f')) { const sel=$('#po-icline-f select'); if (sel) sel.innerHTML = icLineOpts(S.poDraft.icLineId); }
+  }).catch(()=>{ IC_REF = {budgets:[],lines:[]}; });
+  return IC_REF_P;
+}
+function icLineOpts(cur){
+  if (!IC_REF) return `<option value="${esc(cur||'')}">جاري تحميل البنود…</option>`;
+  const bs = IC_REF.budgets.filter(b=>b.status!=='rejected').sort((a,b)=>(Number(b.year)||0)-(Number(a.year)||0));
+  let h = '<option value="">— بدون بند (يتوزع حسب التاريخ) —</option>';
+  bs.forEach(b=>{ const ls = IC_REF.lines.filter(l=>l.budgetId===b.id); if (!ls.length) return;
+    h += `<optgroup label="${esc(b.label||b.name||('ميزانية '+(b.year||'')))}">${ls.map(l=>`<option value="${esc(l.id)}"${l.id===cur?' selected':''}>${esc(l.name||'بند')}</option>`).join('')}</optgroup>`; });
+  if (cur && !IC_REF.lines.some(l=>l.id===cur)) h += `<option value="${esc(cur)}" selected>بند محفوظ سابقًا</option>`;
+  return h;
+}
+
 /* ===== أمر الشراء (مطابق للأصل) ===== */
 const blankPOItem = () => ({desc:'',qty:1,unit:'',price:''});
 function startPO(p){
@@ -1375,7 +1396,8 @@ function poForm(){
       ${inp('buyer','اسم مسؤول المشتريات','الاسم الكامل')}
       ${inp('delivery','تاريخ الاستلام المطلوب <span class="rq">*</span>','','date')}
       <div class="field"><label>القسم / الإدارة الطالبة</label><select data-k="dept">${opts(deptOpts,d.dept)}</select></div>
-      <div class="field"><label>تصنيف المصروف (للميزانية)</label><select data-k="cat">${opts(PO_CATS,d.cat||'')}</select></div></div>
+      <div class="field"><label>تصنيف المصروف (للميزانية)</label><select data-k="cat">${opts(PO_CATS,d.cat||'')}</select></div>
+      <div class="field" id="po-icline-f"${(d.eventId||d.cat===IC_CAT_PO)?'':' style="display:none"'}><label>بند التواصل الداخلي</label><select data-k="icLineId">${icLineOpts(d.icLineId)}</select><small class="hint" style="display:block;margin-top:4px;color:var(--muted);font-size:11px">الأمر يطلع في مصروفات التواصل على هذا البند تلقائيًا</small></div></div>
      <div class="g2 mt8"><div class="field"><label>شروط الدفع</label><select data-k="terms">${opts(PAY_TERMS,d.terms)}</select></div>
       <div class="field"><label>طريقة التسليم</label><select data-k="method">${opts(DELIV_METHODS,d.method)}</select></div></div></div></div>
     <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>بيانات المورد</h2></div><div class="section-body">
@@ -1407,7 +1429,10 @@ function bindPoForm(){
     const tr=e.target.closest('tr[data-i]'); if(tr&&e.target.dataset.f){ const it=d.items[+tr.dataset.i]; it[e.target.dataset.f]=e.target.value; tr.querySelector('.td-total').textContent=money((Number(it.qty)||0)*(Number(it.price)||0)); refreshPOTotals();
       if (e.target.dataset.f==='desc'||e.target.dataset.f==='price') { const h=document.getElementById('ph-'+tr.dataset.i); if(h) h.innerHTML=priceHint(it); } }
   });
-  box.addEventListener('change', e=>{ const k=e.target.dataset.k; if(k) d[k]=e.target.value; });
+  box.addEventListener('change', e=>{ const k=e.target.dataset.k; if(k) d[k]=e.target.value;
+    if (k==='cat') { const f=$('#po-icline-f'); if (f) f.style.display = (d.eventId || d.cat===IC_CAT_PO) ? '' : 'none'; }
+    if (k==='icLineId') { const L = IC_REF && IC_REF.lines.find(l=>l.id===d.icLineId); d.icBudgetId = L ? (L.budgetId||'') : ''; } });
+  loadICRef();
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.del; if(d.items.length===1) d.items[0]=blankPOItem(); else d.items.splice(i,1); reopen(); });
   const add = ()=>{ d.items.push(blankPOItem()); reopen(); };
   $('#po-add').onclick = add; $('#po-add2').onclick = add;
@@ -1444,7 +1469,7 @@ async function submitPO(){
   const sigs = [{ name: String(procSig.name).trim(), date: procSig.date || today(), img: procSig.img, at: issuedAt }, (d.sigs || [])[1] || { name: '', date: '', img: '' }];
   setMsg('⏳ جاري إصدار أمر الشراء...','loading');
   const t = calcPO(items,d.discountPct);
-  const doc = { prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer||sigs[0].name, delivery:d.delivery, dept:d.dept, cat:d.eventId?'التواصل الداخلي':(d.cat||''), ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||'', ...(d.icBudgetId?{icBudgetId:d.icBudgetId}:{}), ...(d.icLineId?{icLineId:d.icLineId}:{})}:{}), terms:d.terms, method:d.method,
+  const doc = { prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer||sigs[0].name, delivery:d.delivery, dept:d.dept, cat:d.eventId?'التواصل الداخلي':(d.cat||''), ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||''}:{}), ...((d.eventId||d.cat===IC_CAT_PO)?{...(d.icBudgetId?{icBudgetId:d.icBudgetId}:{}), ...(d.icLineId?{icLineId:d.icLineId}:{})}:{}), terms:d.terms, method:d.method,
     vendorName:d.vendorName.trim(), vendorVAT:d.vendorVAT, vendorContact:d.vendorContact, vendorPhone:d.vendorPhone, vendorEmail:d.vendorEmail, quote:d.quote, address:d.address,
     items, discountPct:Number(d.discountPct)||0, sub:t.sub, discAmt:t.discAmt, afterDisc:t.afterDisc, vat:t.vat, total:t.total, notes:d.notes, sigs,
     procSignedAt:issuedAt, procSignedBy:sigs[0].name, procSignedAcct:S.email || '',

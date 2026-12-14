@@ -1636,6 +1636,22 @@ function spendRows(y) {
       amount: num(t.amount), counted: false, st: 'draft', chip: '<span class="chip warn">تحتاج ربط</span>', sub: '', emp: em ? em.name : en, empKey: em ? em.id : '', need: true,
       inv: t.invoice || '', vendor: '', link: '<span class="chip mut">من العهدة · غير مربوطة</span>' });
   }
+  /* طلبات الشراء المعتمدة من مكتب المشتريات للتواصل الداخلي (من فعالية أو بتصنيف التواصل) وما صدر لها أمر شراء:
+     تطلع هنا مباشرة مربوطة بميزانيتها وبندها وفعاليتها بدون أي ربط يدوي. ما تنحسب لأن الطلب ما فيه أسعار؛ المبلغ ينحسب من أمر الشراء لما يصدر */
+  if (X0 && X0.D.prs) {
+    const from = set().poFrom || '', hasPO = new Set((X0.D.pos || []).filter(o => o.status !== 'cancelled' && o.prId).map(o => o.prId));
+    for (const p of X0.D.prs) {
+      if (p.status !== 'approved' || hasPO.has(p.id) || !(p.eventId || p.cat === 'التواصل الداخلي')) continue;
+      const d = String(p.date || '').slice(0, 10) || (p.createdAt ? new Date(p.createdAt).toISOString().slice(0, 10) : '');
+      if (from && d && d < from) continue;
+      const ev = p.eventId ? D.ic_events.find(e => e.id === p.eventId) : null;
+      const b = (p.icBudgetId && D.ic_budgets.find(x => x.id === p.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
+      if ((b && bIds.has(b.id) ? y : yOf(d)) !== y) continue;
+      rows.push({ key: 'ppr:' + p.id, src: 'ppr', date: d, title: `${PROC.displayNo(p)} · ${p.purpose || 'طلب شراء'}`, who: p.requester || '', type: 'po', budgetId: b ? b.id : '', lineId: p.icLineId || (ev && ev.lineId) || '',
+        eventId: ev && ev.status !== 'cancelled' ? ev.id : '', amount: 0, noAmt: true, counted: false, st: 'approved', chip: '<span class="chip warn">معتمد · بانتظار أمر الشراء</span>', sub: '', emp: '', empKey: '', need: false,
+        inv: '', vendor: '', link: `<span class="chip mut">من مكتب المشتريات</span> <span class="chip co" title="مربوط تلقائيًا">${ico('link')} مربوط</span>` });
+    }
+  }
   /* طلبات شراء التواصل غير المحتسبة (مسودة أو بانتظار الاعتماد): تظهر للمتابعة وما تدخل في المجموع */
   for (const p of D.pr_requests) {
     if (PR_COUNT.has(p.status) || E.refBy[p.id]) continue;
@@ -1654,7 +1670,7 @@ const spLine = r => {
 const spCols = (withEv) => [{ h: 'التاريخ', v: r => r.date ? esc(r.date) : '<span class="chip warn">بدون تاريخ</span>', nw: 1 },
   { h: 'البيان', v: r => `<b>${esc(r.title)}</b>${withEv && r.eventId ? ` <span class="chip occ">${esc(evName(r.eventId) || 'فعالية')}</span>` : ''} ${r.link}` },
   { h: 'الموظف', v: r => r.emp ? esc(r.emp) : '<span class="hint">—</span>' }, { h: 'البند › التفصيل', v: spLine },
-  { h: 'المبلغ', n: 1, v: r => r.counted ? fmt(r.amount) : `<span class="hint" title="غير محتسب">${fmt(r.amount)}</span>` }, { h: 'الحالة', v: r => r.chip }];
+  { h: 'المبلغ', n: 1, v: r => r.noAmt ? '<span class="hint" title="الطلب ما فيه أسعار">يتحدد بأمر الشراء</span>' : r.counted ? fmt(r.amount) : `<span class="hint" title="غير محتسب">${fmt(r.amount)}</span>` }, { h: 'الحالة', v: r => r.chip }];
 const spSum = rs => rs.filter(r => r.counted).reduce((a, r) => a + r.amount, 0);
 /* فتح صفحة المصروفات بفلتر معيّن (من لوحة القيادة) */
 function spendGo(f) {
@@ -1717,7 +1733,7 @@ PAGES['ic-spend'] = {
   mount(root) {
     bindFilters(root, 'ic-spend');
     $$('details[data-g]', root).forEach(d => d.addEventListener('toggle', () => { const o = S.spOpen || (S.spOpen = new Set()); if (d.open) o.add(d.dataset.g); else o.delete(d.dataset.g); }));
-    const openKey = id => { const i = id.indexOf(':'), k = id.slice(0, i), x = id.slice(i + 1); if (k === 'ic') icReqForm(D.ic_requests.find(r => r.id === x)); else if (k === 'pr') prView(x); else if (k === 'po') poView(x); else if (k === 'cust') custView(x); };
+    const openKey = id => { const i = id.indexOf(':'), k = id.slice(0, i), x = id.slice(i + 1); if (k === 'ic') icReqForm(D.ic_requests.find(r => r.id === x)); else if (k === 'pr') prView(x); else if (k === 'po') poView(x); else if (k === 'cust') custView(x); else if (k === 'ppr') { const X = DASH(), p = X && X.D.prs.find(q => q.id === x); if (p) location.href = PROC.prLink(p.id); } };
     onAct(root, {
       pgTab: id => { setTab('ic-spend', id); render(); },
       new: () => icReqForm({}),
