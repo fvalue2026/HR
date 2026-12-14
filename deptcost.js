@@ -37,39 +37,194 @@ async function load() {
   st.loaded = true; st.busy = false; X.schedule();
 }
 
-/* ===== قراءة ملف Excel: يتعرف على الأقسام A وB، ورؤوس التصنيفات والبنود، والإدارات، والملاحظات، ودليل التصنيفات ===== */
+/* ===== قراءة ملف Excel =====
+   الشكل الأصلي: قسما A وB، رؤوس تصنيفات في صف وبنود في الصف التالي وإدارات تحتها.
+   القراءة موسّعة للأشكال الواقعية دون كسر الأصلي: أي ورقة، عناوين وصفوف فارغة قبل الجدول،
+   علامة القسم في عمود غير الأول، خلايا مدمجة، أرقام نصية، جدول واحد بلا قسمين،
+   جدول معكوس (الإدارات أعمدة)، وجدول طويل (إدارة/تصنيف/بند/مبلغ). */
 function parseWB(wb) {
-  const XL = window.XLSX, sh = wb.Sheets[wb.SheetNames[0]], rows = XL.utils.sheet_to_json(sh, { header: 1, raw: true, defval: null });
-  const txt = v => v == null ? '' : String(v).trim();
-  const title = txt((rows[0] || [])[0]), year = (title.match(/20\d\d/) || [String(new Date().getFullYear())])[0];
-  const sec = {}; let cats = null, items = null;
-  for (let r = 0; r < rows.length; r++) {
-    const m = txt((rows[r] || [])[0]).match(/^([AB])\.\s*(.*)/); if (!m) continue;
-    const h = rows[r + 1] || [], it = rows[r + 2] || [];
-    const totC = h.findIndex(v => /^total$/i.test(txt(v)));
-    const lastC = totC > 0 ? totC - 1 : it.length - 1;
-    if (!cats) {
-      cats = []; items = [];
-      let cur = null;
-      for (let c = 1; c <= lastC; c++) {
-        if (txt(h[c])) { cur = { name: txt(h[c]), items: [] }; cats.push(cur); }
-        if (txt(it[c]) && cur) { cur.items.push(items.length); items.push({ name: txt(it[c]), col: c }); }
+  const XL = window.XLSX;
+  const txt = v => v == null ? '' : String(v).replace(/\s+/g, ' ').trim();
+  const num = v => {
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    const s = txt(v).replace(/[,\u066C]/g, '').replace(/[\u0660-\u0669]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/[()]/g, m => m === '(' ? '-' : '').replace(/[^0-9.\-]/g, '');
+    const n = parseFloat(s); return isFinite(n) ? n : 0;
+  };
+  const isNum = v => typeof v === 'number' ? isFinite(v) : /^-?\(?[\d\u0660-\u0669][\d\u0660-\u0669,.\u066C]*\)?$/.test(txt(v));
+  const norm = v => txt(v).toLowerCase().replace(/[ً-ٰٟ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  const isTotal = v => /^(grand\s*)?total$/.test(norm(v)) || /^(الاجمالي|المجموع|اجمالي|مجموع)(\s.*)?$/.test(norm(v));
+  const sheets = wb.SheetNames.map(name => ({ name, rows: XL.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null }) }));
+  const allText = sheets.map(s => s.rows.slice(0, 6).flat().map(txt).join(' ')).join(' ');
+  const titleRow = sheets.flatMap(s => s.rows.slice(0, 6)).find(r => /department cost|تكاليف الادارات|تصنيف الميزانيه|budget/i.test(norm((r || []).join(' '))));
+  const title = txt((titleRow || sheets[0].rows[0] || []).find(v => txt(v))) || 'Department Cost Report';
+  const year = ((title + ' ' + allText).match(/20\d\d/) || [String(new Date().getFullYear())])[0];
+  const DEPTS = ['Executive Management','Investment Banking','Assets','Operations & IT','HR & Administration','Business Development & CRM','Compliance & AML','Finance','Custody',
+    'الإدارة التنفيذية','المصرفية الاستثمارية','إدارة الأصول','العمليات وتقنية المعلومات','الموارد البشرية والإدارية','تطوير الأعمال وعلاقات العملاء','الالتزام ومكافحة غسل الأموال','المالية','الحفظ'];
+  const isDept = v => DEPTS.some(d => norm(d) === norm(v));
+
+  /* بناء التصنيفات والبنود من صف رؤوس التصنيفات وصف البنود (قد يكونا صفًا واحدًا) */
+  function buildCats(catRow, itemRow, firstCol, lastCol) {
+    const cats = [], items = []; let cur = null;
+    for (let c = firstCol; c <= lastCol; c++) {
+      const cat = txt((catRow || [])[c]), item = txt((itemRow || [])[c]);
+      if (cat && (!cur || norm(cur.name) !== norm(cat))) { cur = { name: cat, items: [] }; cats.push(cur); }
+      const name = item && norm(item) !== norm(cat) ? item : (itemRow === catRow ? '' : item);
+      if (name && cur && !isTotal(name)) { cur.items.push(items.length); items.push({ name, col: c }); }
+      else if (!itemRow || itemRow === catRow) { /* صف واحد: كل رأس بند تحت تصنيف عام إن لم يتكرر */ }
+    }
+    return { cats, items };
+  }
+  /* جدول عادي: عمود إدارات + أعمدة بنود رقمية، مع صف تصنيفات اختياري فوق صف البنود */
+  function readTable(rows, startRow) {
+    for (let h = startRow; h < Math.min(rows.length, startRow + 6); h++) {
+      const head = rows[h] || [];
+      for (let dc = 0; dc <= 3; dc++) {
+        const below = [];
+        for (let k = h + 1; k < Math.min(rows.length, h + 40); k++) {
+          const nm = txt((rows[k] || [])[dc]);
+          if (!nm) { if (below.length) break; continue; }
+          if (isTotal(nm) || /^[ABأب]\s*[.)\-:]/.test(nm) || /^notes?:?$/i.test(nm) || /^ملاحظات:?$/.test(nm)) break;
+          below.push(rows[k]);
+        }
+        const numericCols = [];
+        for (let c = dc + 1; c < head.length; c++) {
+          if (!txt(head[c]) || isTotal(head[c])) continue;
+          if (below.filter(r => isNum((r || [])[c])).length >= Math.max(1, Math.ceil(below.length / 2))) numericCols.push(c);
+        }
+        if (below.length < 1 || numericCols.length < 2) continue;
+        /* صف تصنيفات فوق صف بنود: الصف التالي رؤوس نصية والصف الذي بعده إدارات بأرقام، فيُتخطى صف التصنيفات */
+        const nxt = rows[h + 1] || [], after = rows[h + 2] || [];
+        if (!txt(nxt[dc]) && numericCols.some(c => txt(nxt[c]) && !isNum(nxt[c])) && txt(after[dc]) && numericCols.some(c => isNum(after[c]))) continue;
+        if (!below.some(r => isDept((r || [])[dc])) && !/department|الاداره|الادارة|القسم/i.test(norm(head[dc]))) continue;
+        const lastCol = numericCols[numericCols.length - 1];
+        const catRow = h > startRow ? rows[h - 1] : null;
+        let built = catRow && numericCols.some(c => txt(catRow[c])) ? buildCats(catRow, head, dc + 1, lastCol) : null;
+        if (!built || built.items.length < 2) { /* صف رؤوس واحد: كل عمود بند، والتصنيف من الصف الأعلى إن وجد وإلا عام */
+          built = { cats: [{ name: 'التكاليف', items: [] }], items: [] };
+          numericCols.forEach(c => { built.cats[0].items.push(built.items.length); built.items.push({ name: txt(head[c]), col: c }); });
+        }
+        const depts = {};
+        for (let k = h + 1; k < rows.length; k++) {
+          const name = txt((rows[k] || [])[dc]); if (!name) continue; if (isTotal(name)) break;
+          if (/^[AB][.)\-:]/i.test(name) || /^[أب][.)\-:]/.test(name)) break;
+          depts[name] = built.items.map(i => num((rows[k] || [])[i.col]));
+        }
+        if (Object.keys(depts).length) return { cats: built.cats, items: built.items, depts };
       }
     }
-    const depts = {};
-    for (let k = r + 3; k < rows.length; k++) {
-      const name = txt((rows[k] || [])[0]); if (!name) continue; if (/^total$/i.test(name)) break;
-      depts[name] = items.map(i => n0((rows[k] || [])[i.col]));
-    }
-    sec[m[1]] = { label: m[2], depts };
+    return null;
   }
-  if (!cats || !cats.length || !sec.A || !Object.keys(sec.A.depts).length) throw new Error('الملف ما فيه جدول التكاليف بالشكل المتوقع (A. وB. ورؤوس التصنيفات).');
+
+  /* 1) الشكل الأصلي بقسمي A/B، في أي ورقة وبأي عمود قريب من البداية */
+  const sec = {}; let cats = null, items = null, usedSheet = null;
+  for (const sh of sheets) {
+    const rows = sh.rows;
+    for (let r = 0; r < rows.length; r++) {
+      let m = null, mc = -1;
+      for (let c = 0; c <= 3 && !m; c++) {
+        const t = txt((rows[r] || [])[c]);
+        m = t.match(/^([AB])\s*[.)\-:]\s*(.*)/i) || t.match(/^([أب])\s*[.)\-:]\s*(.*)/);
+        if (m) mc = c;
+      }
+      if (!m) continue;
+      const key = /[Aaأ]/.test(m[1]) ? 'A' : 'B';
+      if (sec[key]) continue;
+      const tbl = readTable(rows, r + 1);
+      if (!tbl) continue;
+      if (!cats) { cats = tbl.cats; items = tbl.items; usedSheet = sh; }
+      /* بنود القسم الثاني قد تختلف: تُدمج اتحادًا حتى لا تضيع قيمها، وتُمدّد صفوف القسم الأول بأصفار */
+      tbl.items.forEach((it, j) => {
+        if (items.some(x => norm(x.name) === norm(it.name))) return;
+        const owner = tbl.cats.find(c => c.items.includes(j));
+        let cat = owner && cats.find(c => norm(c.name) === norm(owner.name));
+        if (!cat) { cat = { name: owner ? owner.name : 'التكاليف', items: [] }; cats.push(cat); }
+        cat.items.push(items.length); items.push({ name: it.name, col: it.col });
+        Object.values(sec).forEach(o => Object.values(o.depts).forEach(v => v.push(0)));
+      });
+      const depts = {};
+      Object.entries(tbl.depts).forEach(([d, v]) => {
+        depts[d] = items.map(it => { const j = tbl.items.findIndex(x => norm(x.name) === norm(it.name)); return j >= 0 ? v[j] : 0; });
+      });
+      sec[key] = { label: m[2] || '', depts };
+    }
+    if (sec.A && sec.B) break;
+  }
+
+  /* 2) جدول طويل: إدارة / تصنيف / بند / مبلغ (وقسم اختياري) */
+  function readLong(rows) {
+    for (let h = 0; h < Math.min(rows.length, 12); h++) {
+      const head = (rows[h] || []).map(norm);
+      const find = pats => head.findIndex(x => pats.some(p => p.test(x)));
+      const dc = find([/department/, /الاداره/, /القسم/]), cc = find([/category|classification/, /التصنيف/]),
+        ic = find([/item|account|expense/, /البند|الحساب|المصروف/]), ac = find([/amount|value|cost/, /المبلغ|القيمه|التكلفه/]),
+        sc = find([/section|type/, /القسم الفرعي|النوع/]);
+      if (dc < 0 || ic < 0 || ac < 0) continue;
+      const catMap = new Map(), itemMap = new Map(), A = {}, B = {};
+      for (let k = h + 1; k < rows.length; k++) {
+        const r = rows[k] || [], dept = txt(r[dc]), item = txt(r[ic]);
+        if (!dept || !item || isTotal(dept) || isTotal(item) || !isNum(r[ac])) continue;
+        const cat = cc >= 0 && txt(r[cc]) ? txt(r[cc]) : 'التكاليف';
+        if (!catMap.has(norm(cat))) catMap.set(norm(cat), { name: cat, items: [] });
+        if (!itemMap.has(norm(item))) { itemMap.set(norm(item), { i: itemMap.size, name: item }); catMap.get(norm(cat)).items.push(itemMap.size - 1); }
+        const target = sc >= 0 && /^(b|ب|general|عام)/i.test(txt(r[sc])) ? B : A;
+        if (!target[dept]) target[dept] = [];
+        target[dept][itemMap.get(norm(item)).i] = num(target[dept][itemMap.get(norm(item)).i]) + num(r[ac]);
+      }
+      if (Object.keys(A).length || Object.keys(B).length) {
+        const names = []; itemMap.forEach(v => { names[v.i] = v.name; });
+        [A, B].forEach(o => Object.keys(o).forEach(d => { o[d] = names.map((_, i) => num(o[d][i])); }));
+        return { cats: [...catMap.values()], items: names.map(name => ({ name })), A, B };
+      }
+    }
+    return null;
+  }
+
+  /* 3) جدول معكوس: الإدارات أعمدة والبنود صفوف، وصفوف التصنيف بلا أرقام */
+  function readTransposed(rows) {
+    for (let h = 0; h < Math.min(rows.length, 12); h++) {
+      const head = rows[h] || [], deptCols = [];
+      head.forEach((v, c) => { if (c > 0 && isDept(v) && !isTotal(v)) deptCols.push({ name: txt(v), col: c }); });
+      if (deptCols.length < 2) continue;
+      const catsT = [], itemsT = [], depts = {}; let cur = null;
+      deptCols.forEach(d => { depts[d.name] = []; });
+      for (let k = h + 1; k < rows.length; k++) {
+        const r = rows[k] || [], label = txt(r[0]) || txt(r[1]);
+        if (!label || isTotal(label)) continue;
+        const vals = deptCols.map(d => r[d.col]);
+        if (!vals.some(isNum)) { cur = { name: label, items: [] }; catsT.push(cur); continue; }
+        if (!cur) { cur = { name: 'التكاليف', items: [] }; catsT.push(cur); }
+        cur.items.push(itemsT.length); itemsT.push({ name: label });
+        deptCols.forEach((d, i) => { depts[d.name].push(num(vals[i])); });
+      }
+      if (itemsT.length >= 2) return { cats: catsT, items: itemsT, depts };
+    }
+    return null;
+  }
+
+  if (!sec.A || !Object.keys(sec.A.depts).length) {
+    let done = false;
+    for (const sh of sheets) {
+      const lng = readLong(sh.rows);
+      if (lng) { cats = lng.cats; items = lng.items; sec.A = { label: '', depts: lng.A }; if (Object.keys(lng.B).length) sec.B = { label: '', depts: lng.B }; usedSheet = sh; done = true; break; }
+      const tr = readTransposed(sh.rows);
+      if (tr) { cats = tr.cats; items = tr.items; sec.A = { label: '', depts: tr.depts }; usedSheet = sh; done = true; break; }
+      const tbl = readTable(sh.rows, 0);
+      if (tbl) { cats = tbl.cats; items = tbl.items; sec.A = { label: '', depts: tbl.depts }; usedSheet = sh; done = true; break; }
+    }
+    if (!done) throw new Error('لم يُعثر على جدول تكاليف الإدارات في هذا الملف. الأوراق الموجودة: ' +
+      sheets.map(s => '«' + s.name + '»').join('، ') +
+      '. المطلوب جدول فيه أسماء الإدارات وبنود التكلفة ومبالغها، أو قسما (أ) و(ب) برؤوس تصنيفات وبنود. يُرجى التأكد أن الملف هو Department Cost Report أو ملف تصنيف الميزانية بصيغة Excel.');
+  }
+  const rows = (usedSheet || sheets[0]).rows;
   const notes = []; let inN = false;
-  rows.forEach(r => { const t = txt((r || [])[0]); if (/^notes:?$/i.test(t)) inN = true; else if (inN && t) notes.push(t.replace(/^[•·\-]\s*/, '')); });
-  const guide = [], rules = []; const g = wb.SheetNames[1] && XL.utils.sheet_to_json(wb.Sheets[wb.SheetNames[1]], { header: 1, raw: true, defval: null });
+  rows.forEach(r => { const t = txt((r || []).find(v => txt(v))); if (/^notes?:?$/i.test(t) || /^ملاحظات:?$/.test(t)) inN = true; else if (inN && t) notes.push(t.replace(/^[•·\-]\s*/, '')); });
+  const guide = [], rules = [];
+  const gSheet = sheets.find(s => s !== usedSheet && /guide|allocation|دليل|توزيع/i.test(s.name)) || sheets.find(s => s !== usedSheet);
+  const g = gSheet && gSheet.rows;
   if (g) { let cur = '', inR = false;
     g.forEach(r => { const a = txt(r[0]), b = txt(r[1]), c = txt(r[2]), d = txt(r[3]);
-      if (/allocation rules/i.test(a)) { inR = true; return; }
+      if (/allocation rules|قواعد التوزيع/i.test(a + ' ' + b)) { inR = true; return; }
       if (inR) { if (a) rules.push(a.replace(/^[•·\-]\s*/, '')); return; }
       if (a === '#' || !c) { if (b && !c && a !== '#') cur = b; return; }
       if (b) cur = b; guide.push({ cat: cur, item: c, desc: d }); }); }
@@ -102,7 +257,7 @@ PAGES['dept-cost'] = {
     const ysel = years.length > 1 ? `<select class="inp" id="dcY" aria-label="السنة">${years.map(y => `<option ${y === st.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : '';
     if (st.err) return head('تكاليف الإدارات', '') + `<div class="banner warn">${ico('alert')}<span>تعذّر قراءة التقرير (${esc(st.err)}).</span></div>`;
     if (!years.length) return head('تكاليف الإدارات', 'تكلفة كل إدارة حسب التصنيف، من تقرير Department Cost Report.', imp) +
-      `<section class="card pad"><div class="empty">${S.isOwner ? 'ارفعي ملف Excel «Department Cost Report» من زر «رفع الملف»، والتقرير يطلع هنا بنفس تفاصيله.' : 'ما انرفع التقرير بعد.'}</div></section>`;
+      `<section class="card pad"><div class="empty">${S.isOwner ? 'يُرفع ملف Excel «Department Cost Report» من زر «رفع الملف»، والتقرير يطلع هنا بنفس تفاصيله.' : 'ما انرفع التقرير بعد.'}</div></section>`;
     const y = st.data.years[st.year], v = st.view;
     const tabs = `<div class="seg" role="tablist" style="margin-bottom:14px">${VIEWS.map(([k, l]) => `<button role="tab" type="button" aria-selected="${k === v}" class="${k === v ? 'on' : ''}" data-act="view" data-id="${k}">${l}</button>`).join('')}</div>`;
     const sub = `من ملف ${esc(y.file || 'Department Cost Report')}${y.importedAt ? ' · رُفع ' + esc(String(y.importedAt).slice(0, 10)) : ''} · المبالغ بالريال`;
@@ -121,7 +276,7 @@ PAGES['dept-cost'] = {
         return its.map((j, x) => `<tr>${x === 0 ? `<td rowspan="${its.length}"><i class="dc-dot" style="background:${CC[i % CC.length]}"></i><b>${esc(ar(k.name))}</b><div class="hint">${fm(r.cat[i])} · ${pc(r.cat[i], r.total)}</div></td>` : ''}
           <td>${esc(ar(y.items[j]))}<div class="hint" dir="ltr">${esc(y.items[j])}</div></td><td class="n">${fm(r.v[j])}</td><td class="n">${pc(r.v[j], r.total)}</td></tr>`).join(''); }).join('')}
       <tr class="dc-tot"><td colspan="2">إجمالي ${esc(ar(r.d))}</td><td class="n">${fm(r.total)}</td><td class="n">100%</td></tr></table></div>`;
-    const depts = `<section class="card mt"><div class="card-h"><h3>الإدارات من الأعلى تكلفة</h3><small>اضغطي على الإدارة لتفاصيل بنودها</small></div><div class="pad">${legend}
+    const depts = `<section class="card mt"><div class="card-h"><h3>الإدارات من الأعلى تكلفة</h3><small>الضغط على الإدارة يعرض تفاصيل بنودها</small></div><div class="pad">${legend}
       ${c.rows.map(r => `<div class="dc-row ${st.open === r.d ? 'on' : ''}" data-act="dept" data-id="${esc(r.d)}" role="button" tabindex="0" aria-expanded="${st.open === r.d}">
         <span class="dc-n"><b>${esc(ar(r.d))}</b><small dir="ltr">${esc(r.d)}</small></span>${bar(r.cat, max).replace('class="dc-bar"', 'class="dc-bar" aria-hidden="true"')}<span class="dc-v"><b class="num">${fm(r.total)}</b><small>${pc(r.total, c.total)}</small></span></div>
         ${st.open === r.d ? detail(r) : ''}`).join('')}</div></section>`;
@@ -159,20 +314,20 @@ function guideHtml(y) {
 
 /* ===== الرفع: يقرأ الملف ويعرض ملخص قبل الحفظ ===== */
 function importDlg() {
-  openModal('رفع تقرير تكاليف الإدارات', `<p style="margin-top:0">اختاري ملف Excel «Department Cost Report». ينحفظ في Firebase، ولو رفعتي نفس السنة مرة ثانية يتحدّث التقرير.</p>
+  openModal('رفع تقرير تكاليف الإدارات', `<p style="margin-top:0">اختيار ملف Excel «Department Cost Report». ينحفظ في Firebase، وعند رفع السنة نفسها مرة أخرى يتحدّث التقرير.</p>
     <input class="inp" type="file" id="dcF" accept=".xlsx,.xls"><div id="dcS" class="hint" style="margin-top:10px"></div>`,
     '<button class="btn" data-close>إلغاء</button><button class="btn pri" id="dcGo" disabled>حفظ التقرير</button>', m => {
       let parsed = null;
       $('#dcF', m).onchange = async e => {
         const f = e.target.files[0]; parsed = null; $('#dcGo', m).disabled = true;
         try {
-          if (!window.XLSX) throw new Error('مكتبة Excel ما تحملت. حدّثي الصفحة.');
+          if (!window.XLSX) throw new Error('مكتبة Excel لم تُحمّل بعد. يُرجى تحديث الصفحة وإعادة المحاولة.');
           const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); parsed = parseWB(wb); parsed.file = f.name;
           const tA = Object.values(parsed.A).flat().reduce((a, b) => a + b, 0), tB = Object.values(parsed.B).flat().reduce((a, b) => a + b, 0);
           $('#dcS', m).innerHTML = `<b>${esc(parsed.title)}</b><br>سنة ${esc(parsed.year)} · ${Object.keys(parsed.A).length} إدارات · ${parsed.cats.length} تصنيفات · ${parsed.items.length} بند<br>
             الإجمالي: <b class="num">${fm(tA + tB)}</b> ريال (الموظفين ${fm(tA)} + العامة ${fm(tB)})${parsed.guide.length ? ` · دليل التصنيفات ${parsed.guide.length} بند` : ''}`;
           $('#dcGo', m).disabled = false;
-        } catch (x) { $('#dcS', m).textContent = 'ما قدرت أقرأ الملف: ' + (x.message || x); }
+        } catch (x) { $('#dcS', m).textContent = 'تعذّرت قراءة الملف: ' + (x.message || x); }
       };
       $('#dcGo', m).onclick = async () => {
         if (!parsed) return; $('#dcGo', m).disabled = true;
