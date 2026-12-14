@@ -15,6 +15,7 @@ const EV_TYPES = ['مناسبة وطنية', 'مناسبة إسلامية', 'ي�
 const PRIOS = ['عالية', 'متوسطة', 'منخفضة'];
 const LINK_T = { design: 'تصميم', photo: 'صور', invoice: 'فاتورة', quote: 'عرض سعر', report: 'تقرير', survey: 'استبيان', other: 'أخرى' };
 const isDone = I.evIsDone;
+const PR_TXT = { new: 'جديد', approved: 'معتمد', ordered: 'صدر أمر شراء' };
 
 /* أرقام الفعالية: المخطط والفعلي والملتزم والتوفير والمشاركة */
 function evNums(e) {
@@ -42,6 +43,7 @@ function form(rec) {
       { k: 'audience', l: 'الفئة المستهدفة', t: 'list', o: () => ['جميع الموظفين', 'الموظفون الجدد', 'الإدارة التنفيذية', ...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))] },
       { k: 'targetCount', l: 'عدد المستهدفين', t: 'number' }, { k: 'attendees', l: 'عدد الحضور', t: 'number', hint: 'يُسجّل بعد التنفيذ' }, { k: 'apologies', l: 'عدد الاعتذارات', t: 'number' },
       { k: 'planBudget', l: 'الميزانية المخططة', t: 'number', hint: 'المرجع لاحتساب الالتزام بالتكلفة' }, { k: 'estCost', l: 'التكلفة التقديرية', t: 'number' },
+      { k: 'needsProc', l: 'تتطلب مشتريات؟', t: 'select', o: [['', 'لم يحدد'], ['yes', 'نعم'], ['no', 'لا']], hint: '«نعم» يفعّل تنبيه «فعالية بدون طلب شراء» قبلها بأسبوعين' },
       { k: 'budgetId', l: 'ميزانية التواصل', t: 'select', o: () => I.yBudgetOpts(0) }, { k: 'lineId', l: 'البند', t: 'select', o: x => I.lineOpts(x.budgetId) },
       { k: 'vendor', l: 'المورد', t: 'list', o: () => D.vendors.map(x => x.name) },
       { k: 'idea', l: 'الفكرة', t: 'textarea', full: 1 }, { k: 'goal', l: 'الهدف', t: 'textarea', full: 1, rows: 2 },
@@ -61,32 +63,61 @@ function profile(id) {
   const sec = (t, body, cls = '') => `<section class="ev-sec ${cls}"><h4>${t}</h4>${body}</section>`;
   const kv = (l, v) => `<div><span>${esc(l)}</span><b>${v}</b></div>`;
   const quotes = prs.flatMap(p => (p.quotes || []).map(q => ({ ...q, pr: p })));
+  /* طلبات مكتب المشتريات المرتبطة (من الفعالية مباشرة أو بالربط من هنا) وحالتها الحالية، وأمر الشراء الصادر لها */
+  const XD = I.DASH(), oprs = XD && XD.D ? (XD.D.prs || []).filter(p => I.prEventOf(p) === e.id && p.status !== 'cancelled') : [];
+  const poOf = p => XD && XD.D ? (XD.D.pos || []).find(o => o.prId === p.id && o.status !== 'cancelled') : null;
+  const prSt = p => { const o = poOf(p); if (o) return o.status === 'closed' ? '<span class="chip good">مقفل</span>' : o.receipt && o.receipt.date ? '<span class="chip good">مستلم</span>' : '<span class="chip co">صدر أمر شراء</span>';
+    return { new: '<span class="chip mut">جديد</span>', approved: '<span class="chip co">معتمد</span>', rejected: '<span class="chip bad">مرفوض</span>' }[p.status] || `<span class="chip mut">${esc(p.status || '—')}</span>`; };
+  const byLink = (src, id) => { const a = I.linkDoc(src, id); return !!(a && a.eventId === e.id); };
+  const unl = (src, id) => !ro && byLink(src, id) ? (src === 'ppr' && I.prHasPO(id) ? '<span class="hint" title="صدر أمر شراء للطلب، فالربط مقفل">مقفل · صدر أمر</span>' : `<button type="button" class="btn sm" data-unl="${esc(src + ':' + id)}" title="فك الربط">فك الربط</button>`) : '';
+  const oprTable = oprs.length ? X.table([{ h: 'الطلب', v: p => `<b>${esc(PROC.displayNo(p))}</b> <span class="hint">${esc(p.purpose || '')}</span>` }, { h: 'الحالة', v: prSt },
+    { h: 'أمر الشراء', v: p => { const o = poOf(p); return o ? `${esc(PROC.displayNo(o))} · <span class="num">${fmt(o.total)}</span> ريال` : '<span class="hint">—</span>'; } }, { h: '', v: p => unl('ppr', p.id) }], oprs, { click: p => 'opr:' + p.id }) : '';
   const body = `<div class="ev-prof">
     <div class="ev-top">${stChip(e.status)} <span class="chip ${I.evKind(e)}">${esc(e.type || e.dept || '—')}</span> ${e.priority ? `<span class="chip mut">أولوية ${esc(e.priority)}</span>` : ''}
       ${!ro ? `<label class="ev-stl">الحالة <select class="inp" id="evSt">${Object.entries(EV_ST).filter(([k]) => k !== 'closed').map(([k, l]) => `<option value="${k}" ${k === e.status ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}</div>
     <div class="ev-kpis">${kv('تاريخ التنفيذ', esc(dateAr(e.date) || '—'))}${kv('المسؤول', esc(e.owner || '—'))}${kv('الفئة المستهدفة', esc(e.audience || '—'))}
-      ${kv('الميزانية المخططة', n.plan ? fmt(n.plan) + ' ريال' : '—')}${kv('التكلفة الفعلية', fmt(n.act) + ' ريال')}${kv('الملتزم به', fmt(n.com) + ' ريال')}
+      ${kv('الميزانية المخططة', n.plan ? fmt(n.plan) + ' ريال' : '—')}${kv('التكلفة الفعلية', fmt(n.act) + ' ريال')}${kv('الملتزم به', fmt(n.com) + ' ريال')}${kv('المتاح', n.plan ? fmt(n.plan - n.act - n.com) + ' ريال' : '—')}
       ${kv('الفرق عن المخطط', n.save === null ? '—' : `<span dir="ltr" style="color:${n.save < 0 ? 'var(--bad)' : 'var(--good)'}">${fmt(n.save)}</span> ريال (${pct(n.saveP)})`)}${kv('المشاركة', n.part === null ? '—' : `${pct(n.part)} <small>(${fmt(n.at)} من ${fmt(n.tg)}${e.apologies ? ` · اعتذار ${fmt(e.apologies)}` : ''})</small>`)}</div>
     ${sec('الفكرة والهدف', `<p>${esc(e.idea || '—')}</p>${e.goal ? `<p><b>الهدف:</b> ${esc(e.goal)}</p>` : ''}${e.execution ? `<p><b>ما تم تنفيذه:</b> ${esc(e.execution)}</p>` : ''}`)}
     ${sec(`المهام والتجهيزات <small class="hint">${tasks.filter(t => t.done).length} من ${tasks.length}</small>`, `<ul class="ev-tasks">${tasks.map((t, i) => `<li><label><input type="checkbox" data-ti="${i}" ${t.done ? 'checked' : ''} ${ro ? 'disabled' : ''}> <span>${esc(t.t)}</span></label>${!ro ? `<button type="button" class="btn sm" data-tdel="${i}" aria-label="حذف المهمة">×</button>` : ''}</li>`).join('') || '<li class="hint">لا توجد مهام.</li>'}</ul>
       ${!ro ? `<div class="ev-add"><input class="inp" id="evTk" placeholder="مهمة أو تجهيز جديد" aria-label="مهمة جديدة"><button type="button" class="btn sm" id="evTkA">${ico('plus')}إضافة</button></div>` : ''}`)}
-    ${sec('طلبات الشراء والموردين', `${prs.length ? X.table([{ h: 'الطلب', v: p => `<b>${esc(p.title || '—')}</b>${p.number ? ` <span class="hint">PR ${esc(p.number)}</span>` : ''}` }, { h: 'المورد', v: p => esc(p.vendor || '—') }, { h: 'المبلغ', n: 1, v: p => fmt(I.prCost(p)) }, { h: 'الاعتماد', v: p => I.stChip(I.PR_ST, p.status) }], prs, { click: p => 'pr:' + p.id }) : '<p class="hint">لا يوجد طلب شراء مرتبط.</p>'}
+    ${sec('طلبات الشراء والموردين', `${oprTable}${prs.length ? X.table([{ h: 'الطلب', v: p => `<b>${esc(p.title || '—')}</b>${p.number ? ` <span class="hint">PR ${esc(p.number)}</span>` : ''}` }, { h: 'المورد', v: p => esc(p.vendor || '—') }, { h: 'المبلغ', n: 1, v: p => fmt(I.prCost(p)) }, { h: 'الاعتماد', v: p => I.stChip(I.PR_ST, p.status) }], prs, { click: p => 'pr:' + p.id }) : oprs.length ? '' : '<p class="hint">لا يوجد طلب شراء مرتبط.</p>'}
       ${quotes.length ? `<p><b>عروض الأسعار:</b> ${quotes.map(q => `${esc(q.vendor)} <span class="num">${fmt(q.price)}</span>`).join(' · ')}</p>` : ''}${e.vendor ? `<p><b>المورد:</b> ${esc(e.vendor)}</p>` : ''}`)}
-    ${sec('المصروفات المرتبطة', n.c.length ? X.table([{ h: 'البيان', v: x => esc(x.title) }, { h: 'المبلغ', n: 1, v: x => fmt(x.amount) }, { h: 'الحالة', v: x => x.paid ? '<span class="chip good">مسدد</span>' : '<span class="chip warn">ملتزم به</span>' }], n.c, { click: x => x.src + ':' + x.id, total: ['الإجمالي', fmt(n.c.reduce((a, x) => a + x.amount, 0)), ''] }) : '<p class="hint">لا توجد مصروفات مرتبطة.</p>')}
+    ${sec('المصروفات المرتبطة', n.c.length ? X.table([{ h: 'البيان', v: x => esc(x.title) }, { h: 'المبلغ', n: 1, v: x => fmt(x.amount) }, { h: 'الحالة', v: x => x.paid ? '<span class="chip good">مسدد</span>' : '<span class="chip warn">ملتزم به</span>' }, ...(ro ? [] : [{ h: '', v: x => x.src === 'cust' ? unl('cust', x.id) : '' }])], n.c, { click: x => x.src + ':' + x.id, total: ['الإجمالي', fmt(n.c.reduce((a, x) => a + x.amount, 0)), '', ...(ro ? [] : [''])] }) : '<p class="hint">لا توجد مصروفات مرتبطة.</p>')}
     ${sec('التصاميم والصور والفواتير', `<ul class="ev-links">${links.map((l, i) => `<li><span class="chip mut">${esc(LINK_T[l.type] || 'أخرى')}</span><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label || l.url)}</a>${!ro ? `<button type="button" class="btn sm" data-ldel="${i}" aria-label="حذف الرابط">×</button>` : ''}</li>`).join('') || '<li class="hint">لا توجد مرفقات. أضيفي رابط الملف من OneDrive أو SharePoint.</li>'}</ul>
       ${!ro ? `<div class="ev-add"><select class="inp" id="evLt" aria-label="نوع المرفق">${Object.entries(LINK_T).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><input class="inp" id="evLu" type="url" placeholder="https://…" aria-label="رابط المرفق" dir="ltr"><input class="inp" id="evLl" placeholder="الوصف (اختياري)" aria-label="وصف المرفق"><button type="button" class="btn sm" id="evLA">${ico('link')}إضافة</button></div>` : ''}`)}
     ${sec('نتائج الاستبيان', sv && sv.html ? sv.html : '<p class="hint">تظهر بعد استيراد نتائج استبيان مرتبط بهذه الفعالية.</p>')}
     ${e.lessons || e.recommendations ? sec('الدروس المستفادة والتوصيات', `${e.lessons ? `<p><b>الدروس:</b> ${esc(e.lessons)}</p>` : ''}${e.recommendations ? `<p><b>التوصيات:</b> ${esc(e.recommendations)}</p>` : ''}`) : ''}
     ${e.status === 'closed' ? `<div class="banner info">أُقفلت ${esc(dateAr((e.closedAt || '').slice(0, 10)))}${e.closedBy ? ' · ' + esc(X.who(e.closedBy)) : ''}.</div>` : ''}
   </div>`;
-  const foot = `<span class="actions">${!ro ? `<button class="btn" id="dEd">${ico('edit')}تعديل</button><button class="btn" id="dIC">${ico('wallet')}إضافة صرف</button>${window.ICJ ? `<button class="btn" id="dAt">${ico('users')}الحضور</button>` : ''}<a class="btn" href="index.html?event=${encodeURIComponent(e.id)}&title=${encodeURIComponent(e.name)}&budget=${encodeURIComponent(e.budgetId || '')}&line=${encodeURIComponent(e.lineId || '')}#new">${ico('cart')}طلب شراء</a>` : `<button class="btn" id="dEd">عرض البيانات</button>`}</span>
+  const foot = `<span class="actions">${!ro ? `<button class="btn" id="dEd">${ico('edit')}تعديل</button><button class="btn" id="dIC">${ico('wallet')}إضافة صرف</button><button class="btn" id="dLPR">${ico('link')}ربط طلب سابق</button><button class="btn" id="dLC">${ico('link')}ربط مصروف عهدة</button>${window.ICJ ? `<button class="btn" id="dAt">${ico('users')}الحضور</button>` : ''}<a class="btn" href="index.html?event=${encodeURIComponent(e.id)}&title=${encodeURIComponent(e.name)}&budget=${encodeURIComponent(e.budgetId || '')}&line=${encodeURIComponent(e.lineId || '')}#new">${ico('cart')}طلب شراء</a>` : `<button class="btn" id="dEd">عرض البيانات</button>`}</span>
     <span class="actions">${e.status === 'closed' ? (S.isOwner && can('ic') ? '<button class="btn" id="dRe">إعادة فتح</button>' : '') : isDone(e) && can('ic') ? `<button class="btn pri" id="dCl">${ico('check')}إقفال الفعالية</button>` : ''}<button class="btn" data-close>إغلاق</button></span>`;
   openModal(e.name, body, foot, m => {
     $('.dlg', m).classList.add('wide');
     const upd = patch => I.save('ic_events', { ...e, ...patch }, e.name).then(() => profile(id)).catch(() => {});
     const on = (s, f) => { const el = $(s, m); if (el) el.onclick = f; };
     on('#dEd', () => form(e)); on('#dIC', () => I.icReqForm({ eventId: id, title: e.name, budgetId: e.budgetId || undefined, lineId: e.lineId || undefined }));
-    on('#dAt', () => window.ICJ.attendDlg(id)); on('#dCl', () => closeEv(e)); on('#dRe', () => reopenEv(e));
+    on('#dAt', () => window.ICJ.attendDlg(id));
+    /* ربط طلب سابق: الطلبات اللي مو مربوطة بأي فعالية (المرتبط بفعالية ثانية ما يطلع) */
+    on('#dLPR', () => {
+      /* الطلب اللي صدر له أمر شراء ما يطلع: ربطه يتحدد من الأمر نفسه */
+      const L = XD && XD.D ? (XD.D.prs || []).filter(p => !['rejected', 'cancelled'].includes(p.status) && !I.prEventOf(p) && !I.prHasPO(p.id)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)) : [];
+      if (!L.length) { toast('ما فيه طلبات شراء غير مربوطة بفعالية.'); return; }
+      I.openForm({ title: 'ربط طلب شراء سابق · ' + e.name, value: { pr: '' }, note: '<span>الطلب يبقى زي ما هو في مكتب المشتريات، ويطلع هنا وفي مصروفات الفعالية. مبلغه ينحسب مرة وحدة من أمر الشراء.</span>',
+        fields: [{ k: 'pr', l: 'طلب الشراء', t: 'select', o: [['', '— اختاري الطلب —'], ...L.map(p => [p.id, `${PROC.displayNo(p)} · ${p.purpose || ''} · ${p.dept || ''} · ${PR_TXT[p.status] || p.status}`])] }],
+        onSave: async x => { if (!x.pr) { toast('اختاري الطلب', 'bad'); throw new Error('empty'); } await I.evLink('ppr', x.pr, e.id); toast('انربط الطلب بالفعالية'); setTimeout(() => profile(id), 300); } });
+    });
+    /* ربط مصروف عهدة: حركات العهدة المحتسبة للتواصل وغير المربوطة بفعالية. الربط يحدد الفعالية بس، والمبلغ ينحسب مرة وحدة من العهدة */
+    on('#dLC', () => {
+      const L = I.M().entries.filter(x => x.src === 'cust' && !x.eventId).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      if (!L.length) { toast('ما فيه حركات عهدة للتواصل غير مربوطة بفعالية.'); return; }
+      I.openForm({ title: 'ربط مصروف عهدة · ' + e.name, value: { tx: '' }, note: '<span>الحركة تبقى في العهدة زي ما هي، ومبلغها ينحسب مرة وحدة. الربط يضيفها لتكلفة الفعالية بس.</span>',
+        fields: [{ k: 'tx', l: 'حركة العهدة', t: 'select', o: [['', '— اختاري الحركة —'], ...L.map(x => [x.id, `${x.date} · ${x.title} · ${fmt(x.amount)} ريال`])] }],
+        onSave: async x => { if (!x.tx) { toast('اختاري الحركة', 'bad'); throw new Error('empty'); } await I.evLink('cust', x.tx, e.id); toast('انربطت الحركة بالفعالية'); setTimeout(() => profile(id), 300); } });
+    });
+    $$('[data-unl]', m).forEach(b => b.onclick = async ev => { ev.stopPropagation(); const k = b.dataset.unl, i = k.indexOf(':');
+      if (!(await confirmBox('فك الربط؟ الطلب أو الحركة يبقى زي ما هو، ويطلع من هذه الفعالية بس.', 'فك الربط'))) return;
+      await I.evLink(k.slice(0, i), k.slice(i + 1), ''); toast('انفك الربط'); setTimeout(() => profile(id), 300); }); on('#dCl', () => closeEv(e)); on('#dRe', () => reopenEv(e));
     const st = $('#evSt', m); if (st) st.onchange = () => upd({ status: st.value });
     $$('[data-ti]', m).forEach(c => c.onchange = () => { const t = tasks.map((x, i) => i === +c.dataset.ti ? { ...x, done: c.checked } : x); upd({ tasks: t }); });
     $$('[data-tdel]', m).forEach(b => b.onclick = () => upd({ tasks: tasks.filter((_, i) => i !== +b.dataset.tdel) }));
@@ -95,7 +126,7 @@ function profile(id) {
     $$('[data-ldel]', m).forEach(b => b.onclick = () => upd({ evLinks: links.filter((_, i) => i !== +b.dataset.ldel) }));
     on('#evLA', () => { const u = $('#evLu', m).value.trim(); if (!/^https?:\/\//i.test(u)) { toast('اكتبي رابطًا يبدأ بـ https://', 'bad'); return; } upd({ evLinks: [...links, { type: $('#evLt', m).value, url: u, label: $('#evLl', m).value.trim() }] }); });
     $$('[data-open]', m).forEach(r => r.addEventListener('click', () => { const k = r.dataset.open, i = k.indexOf(':'), s = k.slice(0, i), x = k.slice(i + 1);
-      if (s === 'ic') I.icReqForm(D.ic_requests.find(q => q.id === x)); else if (s === 'pr') I.prView(x); else if (s === 'po') I.poView(x); else if (s === 'cust') I.custView(x); }));
+      if (s === 'ic') I.icReqForm(D.ic_requests.find(q => q.id === x)); else if (s === 'opr') window.open(PROC.prLink(x), '_blank', 'noopener'); else if (s === 'pr') I.prView(x); else if (s === 'po') I.poView(x); else if (s === 'cust') I.custView(x); }));
   });
 }
 

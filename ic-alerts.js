@@ -35,12 +35,15 @@ function icAlerts() {
   for (const a of I.annivs(y)) { if (!I.ENT_K[a.kind] || a.date >= t || I.entPaid(a, y)) continue;
     const late = days(a.date, t); push({ key: `ent:${a.kind}:${a.emp.id}:${a.date}`, rule: 'ent', priority: late > 14 ? 'urgent' : 'warn', title: `${I.ENT_K[a.kind]} — ${a.emp.name}`, detail: `تجاوز موعده بـ ${late} يوم (${a.date}) ولم يُسجّل صرف`, due: a.date, go: { emp: a.emp.id } }); }
   /* الفعاليات */
-  const prOk = e => D.pr_requests.some(p => p.eventId === e.id && I.PR_COUNT.has(p.status)) || D.ic_requests.some(r => r.eventId === e.id && I.IC_COUNT.has(r.status)) || I.eventCost(e.id).length > 0;
+  /* «اعتماد شراء»: طلب معتمد (قديم أو من مكتب المشتريات، مباشر أو مربوط من ملف الفعالية) أو صرف محتسب مرتبط */
+  const prOk = e => D.pr_requests.some(p => p.eventId === e.id && I.PR_COUNT.has(p.status)) || D.ic_requests.some(r => r.eventId === e.id && I.IC_COUNT.has(r.status))
+    || ((I.DASH() && I.DASH().D.prs) || []).some(p => I.prEventOf(p) === e.id && ['approved', 'ordered'].includes(p.status)) || I.eventCost(e.id).length > 0;
   for (const e of D.ic_events) {
     if (!e.date || ['cancelled', 'closed', 'postponed'].includes(e.status)) continue;
     const d = days(t, e.date), done = I.evIsDone(e);
     if (!done && d >= 0 && d <= 30) push({ key: `ev:${e.id}`, rule: 'ev', priority: d <= 7 ? 'urgent' : d <= 14 ? 'warn' : 'normal', title: e.name, detail: `فعالية بعد ${d} يوم · ${e.date} · ${I.EV_ST[e.status] || ''}`, due: e.date, go: { ev: e.id } });
-    if (!done && d >= 0 && d <= 14 && !prOk(e)) push({ key: `evpr:${e.id}`, rule: 'evpr', priority: d <= 7 ? 'urgent' : 'warn', title: e.name, detail: `ما فيه طلب شراء معتمد أو صرف مرتبط · بعد ${d} يوم`, due: e.date, go: { ev: e.id } });
+    /* بس للفعاليات اللي «تتطلب مشتريات = نعم»؛ القديمة «لم يحدد» ما يطلع لها تنبيه */
+    if (!done && e.needsProc === 'yes' && d >= 0 && d <= 14 && !prOk(e)) push({ key: `evpr:${e.id}`, rule: 'evpr', priority: d <= 7 ? 'urgent' : 'warn', title: e.name, detail: `ما فيه طلب شراء معتمد أو صرف مرتبط · بعد ${d} يوم`, due: e.date, go: { ev: e.id } });
     if (done && d <= -3 && d >= -120) { const hasSv = (S.icSurveys || []).some(s => s.eventId === e.id);
       if (!hasSv && !e.lessons && !e.recommendations) push({ key: `evq:${e.id}`, rule: 'evq', priority: d <= -14 ? 'warn' : 'normal', title: e.name, detail: `منفذة من ${-d} يوم بدون استبيان أو دروس مستفادة`, due: e.date, go: { ev: e.id } }); }
     /* سجل الحضور غير مكتمل لا يُعد تنبيهًا مستقلًا (يظهر في متطلبات الإقفال) */
