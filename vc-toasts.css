@@ -1,0 +1,40 @@
+/* vc-toasts.css — إشعارا مدار قيمة المعتمدان: بطاقة مربعة أكثر لا مستطيلة،
+   لافندر واضحة، على يمين الشاشة من تحت. للرجوع: حذف سطر ربطها من dashboard.html. */
+.vc-toast{position:fixed;bottom:26px;right:26px;z-index:80;width:308px;min-height:262px;
+  display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:18px;
+  background:linear-gradient(150deg,#F1EBFD,#DCD0F6);color:#2b1a4d;
+  border:2px solid #b7a3e6;border-top:7px solid #442182;
+  box-shadow:0 22px 48px rgba(68,33,130,.36);
+  font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;
+  animation:vc-toast-rise .55s cubic-bezier(.2,.9,.25,1.12)}
+.vc-toast.leaving{transition:opacity .3s ease,transform .3s ease;opacity:0;transform:translateY(24px)}
+@keyframes vc-toast-rise{from{opacity:0;transform:translateY(64px)}to{opacity:1;transform:translateY(0)}}
+.vc-toast .vt-head{display:flex;align-items:flex-start;gap:12px}
+.vc-toast .vt-dot{position:relative;width:42px;height:42px;flex-shrink:0;border-radius:50%;
+  background:radial-gradient(circle at 34% 28%,#cdb4f5,#6a3fc0 72%);display:grid;place-items:center}
+.vc-toast .vt-dot i{width:10px;height:10px;border-radius:50%;background:#ffd678;box-shadow:0 0 10px #ffd678}
+.vc-toast .vt-dot::after{content:'';position:absolute;inset:-5px;border:2px solid rgba(255,214,120,.55);
+  border-radius:50%;animation:vc-toast-pulse 1.8s ease-out infinite}
+@keyframes vc-toast-pulse{0%{transform:scale(.82);opacity:1}100%{transform:scale(1.18);opacity:0}}
+.vc-toast h3{font-size:19px;font-weight:700;color:#2b1a4d;line-height:1.5;padding-top:4px;margin:0}
+.vc-toast .vt-x{margin-inline-start:auto;flex-shrink:0;width:36px;height:36px;border-radius:10px;
+  border:1.5px solid #b7a3e6;background:#fff;color:#442182;font-size:17px;font-weight:700;cursor:pointer}
+.vc-toast .vt-rows{display:flex;flex-direction:column;gap:9px}
+.vc-toast .vt-row{background:rgba(255,255,255,.62);border:1.5px solid rgba(183,163,230,.75);
+  border-radius:12px;padding:11px 14px;font-size:15px;font-weight:600;color:#3d2a66;line-height:1.55}
+.vc-toast .vt-act{margin-top:auto;width:100%;background:#442182;color:#fff;border:0;border-radius:12px;
+  padding:13px 18px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;
+  box-shadow:0 8px 18px rgba(68,33,130,.30)}
+.vc-toast .vt-act:hover{background:#371a6b}
+.vc-toast .vt-x:focus-visible,.vc-toast .vt-act:focus-visible{outline:3px solid #442182;outline-offset:2px}
+@media(max-width:640px){
+  .vc-toast{bottom:14px;right:14px;width:min(300px,calc(100vw - 64px));min-height:252px;padding:18px}
+  .vc-toast h3{font-size:18px}
+  .vc-toast .vt-row{font-size:14.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  .vc-toast{animation:none}
+  .vc-toast.leaving{transition:none;transform:none}
+  .vc-toast .vt-dot::after{animation:none}
+}
+@media print{.vc-toast{display:none}}
