@@ -151,29 +151,51 @@ function parseWB(wb) {
     if (sec.A && sec.B) break;
   }
 
-  /* 2) جدول طويل: إدارة / تصنيف / بند / مبلغ (وقسم اختياري) */
+  /* 2) جدول طويل (سطر لكل مصروف): الشهر / مركز التكلفة / الإدارة / التصنيف / البند / النوع / المبلغ…
+     اختيار الأعمدة بالأولوية: «المبلغ» قبل أي عمود فيه كلمة «التكلفة» (مثل «مركز التكلفة»)، و«حسب الدليل» قبل التصنيف والبند العاديين،
+     والإدارة من العمود اللي قيمه أسماء إدارات أكثر (مركز التكلفة أو الإدارة الطالبة). لو الخلية فاضية نرجع للعمود البديل في نفس السطر */
+  const B_CATS = ['systems & technology', 'internal communication', 'electricity & phone bills', 'petty cash & miscellaneous',
+    'الانظمه والتقنيه', 'التواصل الداخلي', 'الكهرباء والاتصالات', 'العهده والمتنوعات', 'المصروفات العامه'];
+  let longYear = '', longUsed = false;
   function readLong(rows) {
-    for (let h = 0; h < Math.min(rows.length, 12); h++) {
-      const head = (rows[h] || []).map(norm);
-      const find = pats => head.findIndex(x => pats.some(p => p.test(x)));
-      const dc = find([/department/, /الاداره/, /القسم/]), cc = find([/category|classification/, /التصنيف/]),
-        ic = find([/item|account|expense/, /البند|الحساب|المصروف/]), ac = find([/amount|value|cost/, /المبلغ|القيمه|التكلفه/]),
-        sc = find([/section|type/, /القسم الفرعي|النوع/]);
-      if (dc < 0 || ic < 0 || ac < 0) continue;
-      const catMap = new Map(), itemMap = new Map(), A = {}, B = {};
-      for (let k = h + 1; k < rows.length; k++) {
-        const r = rows[k] || [], dept = txt(r[dc]), item = txt(r[ic]);
+    for (let h = 0; h < Math.min(rows.length, 20); h++) {
+      const head = (rows[h] || []).map(norm), used = new Set();
+      /* كل مجموعة أنماط بالترتيب: أول نمط يطابق عمود (غير مستخدم) يفوز */
+      const pick = (...pats) => { for (const p of pats) { const i = head.findIndex((x, c) => !used.has(c) && x && p.test(x)); if (i >= 0) { used.add(i); return i; } } return -1; };
+      const ac = pick(/^(المبلغ|amount)$/, /المبلغ|amount/, /^(القيمه|value)$/, /القيمه|value/, /^(?!.*مركز)(?!.*center).*(التكلفه|cost)/);
+      const cg = pick(/التصنيف.*دليل|category.*guide|classification.*guide/), c0 = pick(/^(التصنيف|category|classification)$/, /^(?!.*ملاحظ)(التصنيف|category)/);
+      const ig = pick(/البند.*دليل|item.*guide|account.*guide/), i0 = pick(/^(البند|item|account)$/, /^(?!.*ملاحظ)(البند|item|account|الحساب)/);
+      const mc = pick(/^(الشهر|month|التاريخ|date)$/, /الشهر|month|تاريخ|date/);
+      const sc = pick(/^(النوع|section|type)$/, /القسم الفرعي|section/);
+      const dCands = []; let dc;
+      while ((dc = pick(/مركز التكلفه|cost cent/, /الاداره الطالبه|requesting dep/, /^(الاداره|department|dept)$/, /الاداره|department|القسم/)) >= 0) dCands.push(dc);
+      const ic = ig >= 0 ? ig : i0, cc = cg >= 0 ? cg : c0;
+      if (!dCands.length || ic < 0 || ac < 0) continue;
+      const body = rows.slice(h + 1);
+      const hits = c => body.filter(r => isDept((r || [])[c])).length;
+      const dOrder = dCands.slice().sort((x, y) => hits(y) - hits(x));
+      const catMap = new Map(), itemMap = new Map(), A = {}, B = {}, yrs = {};
+      const secOf = (r, cat) => { const t = sc >= 0 ? norm(r[sc]) : '';
+        if (/^(b|ب)\b|^(b|ب)$|عام|general/.test(t)) return B; if (/^(a|أ|ا)\b|^(a|أ|ا)$|موظف|employee/.test(t)) return A;
+        return B_CATS.includes(norm(cat)) || B_CATS.includes(norm(ar(cat))) ? B : A; };
+      for (const r0 of body) {
+        const r = r0 || [], pickV = (a, b) => txt(r[a]) || (b >= 0 ? txt(r[b]) : '');
+        const dept = dOrder.map(c => txt(r[c])).find(Boolean) || '';
+        const item = pickV(ic, ic === ig ? i0 : -1);
         if (!dept || !item || isTotal(dept) || isTotal(item) || !isNum(r[ac])) continue;
-        const cat = cc >= 0 && txt(r[cc]) ? txt(r[cc]) : 'التكاليف';
+        const cat = (cc >= 0 ? pickV(cc, cc === cg ? c0 : -1) : '') || 'التكاليف';
+        if (mc >= 0) { const m = r[mc], yv = typeof m === 'number' && m > 20000 ? String(new Date(Math.round((m - 25569) * 864e5)).getUTCFullYear()) : (txt(m).match(/20\d\d/) || [''])[0]; if (yv) yrs[yv] = (yrs[yv] || 0) + 1; }
         if (!catMap.has(norm(cat))) catMap.set(norm(cat), { name: cat, items: [] });
-        if (!itemMap.has(norm(item))) { itemMap.set(norm(item), { i: itemMap.size, name: item }); catMap.get(norm(cat)).items.push(itemMap.size - 1); }
-        const target = sc >= 0 && /^(b|ب|general|عام)/i.test(txt(r[sc])) ? B : A;
+        const ik = norm(cat) + '|' + norm(item);
+        if (!itemMap.has(ik)) { itemMap.set(ik, { i: itemMap.size, name: item }); catMap.get(norm(cat)).items.push(itemMap.size - 1); }
+        const target = secOf(r, cat), j = itemMap.get(ik).i;
         if (!target[dept]) target[dept] = [];
-        target[dept][itemMap.get(norm(item)).i] = num(target[dept][itemMap.get(norm(item)).i]) + num(r[ac]);
+        target[dept][j] = num(target[dept][j]) + num(r[ac]);
       }
       if (Object.keys(A).length || Object.keys(B).length) {
         const names = []; itemMap.forEach(v => { names[v.i] = v.name; });
         [A, B].forEach(o => Object.keys(o).forEach(d => { o[d] = names.map((_, i) => num(o[d][i])); }));
+        longUsed = true; longYear = (Object.entries(yrs).sort((x, y) => y[1] - x[1])[0] || [''])[0];
         return { cats: [...catMap.values()], items: names.map(name => ({ name })), A, B };
       }
     }
@@ -228,7 +250,7 @@ function parseWB(wb) {
       if (inR) { if (a) rules.push(a.replace(/^[•·\-]\s*/, '')); return; }
       if (a === '#' || !c) { if (b && !c && a !== '#') cur = b; return; }
       if (b) cur = b; guide.push({ cat: cur, item: c, desc: d }); }); }
-  return { year, title, cats: cats.map(c => ({ name: c.name, items: c.items })), items: items.map(i => i.name),
+  return { year: longYear || year, title: longUsed && !titleRow ? 'تكاليف الإدارات' : title, cats: cats.map(c => ({ name: c.name, items: c.items })), items: items.map(i => i.name),
     A: sec.A.depts, B: (sec.B && sec.B.depts) || {}, labelA: sec.A.label, labelB: (sec.B && sec.B.label) || '', notes, guide, rules };
 }
 
@@ -324,7 +346,7 @@ function importDlg() {
           if (!window.XLSX) throw new Error('مكتبة Excel لم تُحمّل بعد. يُرجى تحديث الصفحة وإعادة المحاولة.');
           const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); parsed = parseWB(wb); parsed.file = f.name;
           const tA = Object.values(parsed.A).flat().reduce((a, b) => a + b, 0), tB = Object.values(parsed.B).flat().reduce((a, b) => a + b, 0);
-          $('#dcS', m).innerHTML = `<b>${esc(parsed.title)}</b><br>سنة ${esc(parsed.year)} · ${Object.keys(parsed.A).length} إدارات · ${parsed.cats.length} تصنيفات · ${parsed.items.length} بند<br>
+          $('#dcS', m).innerHTML = `<b>${esc(parsed.title)}</b><br>سنة ${esc(parsed.year)} · ${new Set([...Object.keys(parsed.A), ...Object.keys(parsed.B || {})]).size} إدارات · ${parsed.cats.length} تصنيفات · ${parsed.items.length} بند<br>
             الإجمالي: <b class="num">${fm(tA + tB)}</b> ريال (الموظفين ${fm(tA)} + العامة ${fm(tB)})${parsed.guide.length ? ` · دليل التصنيفات ${parsed.guide.length} بند` : ''}`;
           $('#dcGo', m).disabled = false;
         } catch (x) { $('#dcS', m).textContent = 'تعذّرت قراءة الملف: ' + (x.message || x); }
