@@ -8,7 +8,7 @@ if (!X || !I || !P) return;
 const { S, D, esc, num, fmt, today, yOf, openModal, table } = X;
 
 /* المؤشرات السبعة بالترتيب المعتمد: [المفتاح، الاسم، المستهدف الافتراضي، الوزن الافتراضي، الوحدة] */
-const DEF = [
+const DEF_ALL = [
   ['sat', 'رضا الموظفين عن التواصل الداخلي', 90, 25],
   ['part', 'المشاركة بالفعاليات', 85, 15],
   ['plan', 'تنفيذ الخطة السنوية', 95, 20],
@@ -17,7 +17,11 @@ const DEF = [
   ['resp', 'الاستجابة للاستبيانات', 80, 5],
   ['save', 'الالتزام بتكلفة الفعاليات', 10, 10]
 ];
-const NAME = Object.fromEntries(DEF.map(d => [d[0], d[1]]));
+/* بعد تبسيط التواصل الداخلي: المعتمد أربعة مؤشرات فقط. المناسبات تذكير وما تدخل في المؤشرات (تنفيذ الخطة والمشاركة والتكلفة تبقى محسوبة للاطلاع فقط).
+   الأوزان المحفوظة سابقًا ما تتغير، والنتيجة تتوزع نسبيًا على الأربعة */
+const ACTIVE = new Set(['budget', 'ent', 'sat', 'resp']);
+const DEF = DEF_ALL.filter(d => ACTIVE.has(d[0]));
+const NAME = Object.fromEntries(DEF_ALL.map(d => [d[0], d[1]]));
 /* مهلة اعتبار الاستحقاق «في موعده»: يُصرف خلال 7 أيام من تاريخه */
 const ENT_GRACE = 7;
 /* الفعالية اللي تكلفتها الفعلية أكثر من ضعف مرجعها: غالبًا مرجع ناقص أو مصروف مربوط غلط، فتطلع «تحتاج مراجعة» وما تنحسب لين تتصحح */
@@ -105,7 +109,8 @@ function compute(y, per) {
   /* ما تُعرض نتيجة عامة إذا التغطية أقل من النصف: تكون مضللة */
   /* النتيجة على المؤشرات المتوفرة (الأوزان المفقودة تتوزع عليها)، ومعها نسبة اكتمال البيانات وحالة الموثوقية. أقل من 60% ما تُعرض كنتيجة عامة */
   const overall = { v: coverage >= 60 ? score : null, raw: score, coverage, wAll, wHave, lvl: covLevel(coverage), r: rate(coverage >= 60 ? score : null) };
-  return { y, per, a, b, upto, list, by: Object.fromEntries(list.map(x => [x.k, x])), overall };
+  const extra = Object.fromEntries(Object.entries(out).filter(([k]) => !ACTIVE.has(k)).map(([k, o]) => [k, { k, n: NAME[k], ...o, v: o.v === undefined ? null : o.v, ach: null, r: rate(null), off: true }]));
+  return { y, per, a, b, upto, list, by: { ...extra, ...Object.fromEntries(list.map(x => [x.k, x])) }, overall };
 }
 /* التكلفة الفعلية للفعالية: المسدد المربوط بها، وإلا المسجّل يدويًا */
 const evActual = e => I.eventCost(e.id).filter(x => x.paid).reduce((s, x) => s + x.amount, 0) || num(e.costSpent);
@@ -282,21 +287,21 @@ PAGES['ic-kpi'] = {
 function cfgDlg(y) {
   if (!can('ic')) { toast('صلاحيتك عرض فقط.', 'bad'); return; }
   const C = cfg(y);
-  openModal(`المستهدفات والأوزان — ${y}`, `<p class="hint">لكل سنة مستهدفاتها وأوزانها المستقلة. مجموع الأوزان لازم يكون 100%.</p>
+  openModal(`المستهدفات والأوزان — ${y}`, `<p class="hint">لكل سنة مستهدفاتها وأوزانها المستقلة. الأوزان تتوزع نسبيًا على المؤشرات.</p>
     <div class="tw"><table><thead><tr><th>المؤشر</th><th>المستهدف %</th><th>الوزن %</th></tr></thead><tbody>${C.map(c => `<tr><td>${esc(c.n)}</td><td><input class="inp num" type="number" min="0" max="1000" step="0.5" id="kt_${c.k}" value="${c.t}" aria-label="مستهدف ${esc(c.n)}"></td><td><input class="inp num" type="number" min="0" max="100" step="1" id="kw_${c.k}" value="${c.w}" aria-label="وزن ${esc(c.n)}"></td></tr>`).join('')}
     <tr class="tot"><td>مجموع الأوزان</td><td></td><td class="num" id="kwS"></td></tr></tbody></table></div>`,
     `<button class="btn" type="button" id="kD">الافتراضي</button><button class="btn pri" type="button" id="kS">حفظ</button>`, m => {
-      const upd = () => { const s = DEF.reduce((a, d) => a + num($('#kw_' + d[0], m).value), 0); const e = $('#kwS', m); e.textContent = s + '%'; e.style.color = s === 100 ? 'var(--good)' : 'var(--bad)'; $('#kS', m).disabled = s !== 100; };
+      const upd = () => { const s = DEF.reduce((a, d) => a + num($('#kw_' + d[0], m).value), 0); const e = $('#kwS', m); e.textContent = s + '%'; e.style.color = s > 0 ? 'var(--good)' : 'var(--bad)'; $('#kS', m).disabled = !(s > 0); };
       $$('input', m).forEach(i => i.addEventListener('input', upd)); upd();
       $('#kD', m).onclick = () => { DEF.forEach(([k, , t, w]) => { $('#kt_' + k, m).value = t; $('#kw_' + k, m).value = w; }); upd(); };
       $('#kS', m).onclick = async () => {
         const v = Object.fromEntries(DEF.map(([k]) => [k, { t: num($('#kt_' + k, m).value), w: num($('#kw_' + k, m).value) }]));
-        try { await S.db.doc('hrConfig/icKpi').set(JSON.parse(JSON.stringify({ years: { ...(S.icKpiCfg || {}), [y]: v } }))); S.icKpiCfg = { ...(S.icKpiCfg || {}), [y]: v };
+        try { await S.db.doc('hrConfig/icKpi').set(JSON.parse(JSON.stringify({ years: { ...(S.icKpiCfg || {}), [y]: { ...((S.icKpiCfg || {})[y] || {}), ...v } } }))); S.icKpiCfg = { ...(S.icKpiCfg || {}), [y]: { ...((S.icKpiCfg || {})[y] || {}), ...v } };
           I.audit('ic', 'مؤشرات الأداء', 'تعديل', `المستهدفات والأوزان ${y}`); toast('حُفظت المستهدفات'); X.closeModal(); render(); }
         catch (e) { toast('تعذّر الحفظ. تأكدي من الصلاحية والاتصال.', 'bad'); }
       };
     });
 }
 
-window.ICK = { SAVE_MAX, covLevel, DEF, NAME, cfg, rate, compute, prevPer, trend, ring, RC, detail, HOW, SRC, evDone, evOff, evActual, pct1, load, ENT_GRACE, why, series };
+window.ICK = { SAVE_MAX, covLevel, DEF, DEF_ALL, ACTIVE, NAME, cfg, rate, compute, prevPer, trend, ring, RC, detail, HOW, SRC, evDone, evOff, evActual, pct1, load, ENT_GRACE, why, series };
 })();

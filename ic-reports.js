@@ -47,7 +47,7 @@ function calc(y, per) {
   const svs = can('ic') && window.ICS ? (S.icSurveys || []).filter(s => s.date && s.date >= a && s.date <= b && s.status !== 'draft').map(s => ({ s, st: ICS.stats(s) })) : null;
   const iss = {}; for (const r of all) if (P.inPer(r.date, y, per) || !r.date) for (const k of P.issuesOf(r, y, {})) iss[k] = (iss[k] || 0) + 1;
   return { y, per, a, b, t, label: P.perLabel(y, per), rows, paidS: sum(paid), comS: sum(com), A, used, lines, months, evs, costBy,
-    done: evs.filter(evDone), late: evs.filter(e => !evDone(e) && e.date < t && e.status !== 'postponed'), up: evs.filter(e => !evDone(e) && e.date >= t), post: evs.filter(e => e.status === 'postponed'),
+    done: evs.filter(evDone), /* المناسبات تذكير فقط: اللي مضت ما تُعد متأخرة */ late: [], up: evs.filter(e => !evDone(e) && e.date >= t), post: evs.filter(e => e.status === 'postponed'),
     cancelled: D.ic_events.filter(e => e.date && yOf(e.date) === y && e.date >= a && e.date <= b && evOff(e)).length,
     ents, entDone, entLate, svs, iss, Kc: K.compute(y, per), act: D.ic_employees.filter(e => e.status !== 'left').length };
 }
