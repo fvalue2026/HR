@@ -627,6 +627,8 @@ window.__icNavSync = navSync; /* يلتقطه سطر إضافات التواصل
 const ALIAS = {
   'ic-calendar': ['ic-events', () => setTab('ic-events', 'cal')],
   'ic-entitlements': ['ic-employees', () => setTab('ic-employees', 'ent')],
+  /* تخطيط الميزانية وطلب الاعتماد اندمجوا في «إعداد واعتماد الميزانية» (ic-bud.js) */
+  'ic-plan': ['ic-budget', () => setTab('ic-budget', '1')], 'ic-request': ['ic-budget', () => setTab('ic-budget', '2')],
   'ic-messages': ['ic-employees'], 'ic-reports': ['ic-dashboard'], 'pr-requests': ['ic-spend'], 'pr-vendors': ['ic-spend']
 };
 /* رابط بتبويب محدد: #الصفحة~التبويب (مثل #ic-events~cal) */
