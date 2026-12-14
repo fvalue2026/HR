@@ -26,13 +26,13 @@ function icAlerts() {
   for (const yy of [y, y + 1]) for (const a of I.annivs(yy)) {
     if (!empAct(a.emp)) continue;
     const d = days(t, a.date); if (d < 0) continue;
-    const paid = I.ENT_K[a.kind] ? I.entPaid(a, yy) : false; if (paid) continue;
+    const paid = I.ENT_K[a.kind] ? I.entPaid(a, yy) || (I.entPending && I.entPending(a, yy)) : false; if (paid) continue;
     if (a.kind === 'birthday' && d <= 7) push({ key: `bd:${a.emp.id}:${a.date}`, rule: 'bd', priority: d <= 2 ? 'urgent' : 'warn', title: a.title, detail: `عيد ميلاد بعد ${d} يوم · ${a.date}`, due: a.date, go: { emp: a.emp.id } });
     else if ((a.kind === 'y1' || a.kind === 'yN') && d <= 14) push({ key: `ann:${a.emp.id}:${a.date}`, rule: 'ann', priority: d <= 3 ? 'warn' : 'normal', title: a.title, detail: `ذكرى وظيفية بعد ${d} يوم · ${a.date}`, due: a.date, go: { emp: a.emp.id } });
     else if ((a.kind === 'y5' || a.kind === 'y10') && d <= 30) push({ key: `svc:${a.emp.id}:${a.date}`, rule: 'svc', priority: d <= 7 ? 'urgent' : d <= 14 ? 'warn' : 'normal', title: a.title, detail: `تكريم ${a.kind === 'y5' ? '5' : '10'} سنوات بعد ${d} يوم · ${a.date}`, due: a.date, go: { emp: a.emp.id } });
   }
   /* استحقاق لم يُنفذ بعد موعده (السنة الحالية) */
-  for (const a of I.annivs(y)) { if (!I.ENT_K[a.kind] || a.date >= t || I.entPaid(a, y)) continue;
+  for (const a of I.annivs(y)) { if (!I.ENT_K[a.kind] || a.date >= t || I.entPaid(a, y) || (I.entPending && I.entPending(a, y))) continue;
     const late = days(a.date, t); push({ key: `ent:${a.kind}:${a.emp.id}:${a.date}`, rule: 'ent', priority: late > 14 ? 'urgent' : 'warn', title: `${I.ENT_K[a.kind]} — ${a.emp.name}`, detail: `تجاوز موعده بـ ${late} يوم (${a.date}) ولم يُسجّل صرف`, due: a.date, go: { emp: a.emp.id } }); }
   /* الفعاليات */
   /* «اعتماد شراء»: طلب معتمد (قديم أو من مكتب المشتريات، مباشر أو مربوط من ملف الفعالية) أو صرف محتسب مرتبط */

@@ -278,3 +278,11 @@
 .fl-ul{margin:0;padding-inline-start:18px;max-height:160px;overflow:auto;font-size:13px}.fl-rec{padding:12px}.fl-back{margin:0 0 10px;display:flex;gap:8px;align-items:center}
 @media (max-width:1200px){.fl-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.fl-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fl-in{flex-wrap:wrap}.fl-in-a{flex-direction:row;width:100%;justify-content:space-between;align-items:center}.fl-menu{inset-inline-end:auto;inset-inline-start:0}.fl-tabs{flex-wrap:nowrap;overflow-x:auto}.fl-tabs button{white-space:nowrap;padding:10px;flex:0 0 auto}}
+/* الاستحقاقات (ic-ent.js) */
+.en-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.en-t{font:inherit;text-align:start;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px;color:inherit;transition:border-color .15s,box-shadow .15s}
+.en-t span{color:var(--muted);font-size:.85rem}.en-t b{font-size:1.4rem;color:var(--brand)}.en-t small{color:var(--muted);font-size:.78rem}
+.en-t:hover{border-color:var(--brand)}.en-t.on{border-color:var(--brand);box-shadow:0 0 0 2px rgba(68,33,130,.15)}
+.en-t:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.en-t.paid b{color:#18794E}.en-t.wait b{color:#9A5B00}.en-t.due b{color:#B42318}
+@media (max-width:640px){.en-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
