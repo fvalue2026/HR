@@ -128,7 +128,7 @@ PAGES['ic-dashboard'] = {
         else if (k === 'ent') { const a = I.annivs(y).find(x => I.ENT_K[x.kind] && !I.entPaid(x, y) && !I.entPending(x, y) && x.date <= addD(today(), 14)); I.setTab('ic-employees', a ? (a.kind === 'y5' || a.kind === 'y10' ? 'svc' : a.kind) : 'birthday'); X.setF('ic-employees', 'est', ''); location.hash = 'ic-employees'; }
         else { tab('ic-spend', 'in'); location.hash = 'ic-spend'; } },
       sp: id => { tab('ic-spend', id); location.hash = 'ic-spend'; },
-      cal: d => { S.calMonth = Number(String(d).slice(5, 7)) - 1; I.setTab('ic-events', 'cal'); location.hash = 'ic-events'; },
+      cal: d => { S.calMonth = String(d).slice(0, 7); I.setTab('ic-events', 'cal'); location.hash = 'ic-events'; },
       ln: id => { if (id && id !== '_nl') I.spendGo({ ln: id }); },
       mon: m => { P.setPer('M' + String(m).padStart(2, '0')); render(); },
       kpi: k => K.detail(k, K.compute(y, P.getPer())),
