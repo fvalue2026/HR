@@ -951,6 +951,8 @@ function platformNewToday() {
   const myUid = X && X.D && X.D.user ? X.D.user.uid : '';
   if (X && X.ready() && window.PROC) {
     PROC.newToday(X.D.prs || []).forEach(p => add('المشتريات', PROC.displayNo(p), p.dept || 'طلب شراء لم يُفتح', PROC.prLink(p.id), '', p.id, 'pr:' + p.id, !!myUid && p.requesterId === myUid));
+    (X.D.evals || []).filter(e => arrivedToday(e, 'at'))
+      .forEach(e => add('المشتريات', 'تقييم موظف وصل', [e.prNo, e.overall ? e.overall + '/5' : ''].filter(Boolean).join(' · '), PROC.prLink(e.prId || e.id), '', e.id, 'eval:' + e.id, false));
     (X.D.ctx || []).filter(t => arrivedToday(t) && (t.type === 'exp' || t.type === 'fin') && !t.icDupOf)
       .forEach(t => add('العهدة', t.desc || 'حركة عهدة', [t.cat, fmt(t.amount) + ' ريال'].filter(Boolean).join(' · '), '#cust', '', t.id, 'ctx:' + t.id, !!S.uid && t.createdBy === S.uid));
   }
@@ -1080,7 +1082,7 @@ function managementData(mm) {
   const events = (D.ic_events || []).filter(e => String(e.date || '').slice(0, 7) === mm)
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const evalsAll = ready ? (X.D.evals || []) : [];
-  const evalMonth = evalsAll.filter(e => PROC.dateKey(e.receiptDate || e.at).slice(0, 7) === mm);
+  const evalMonth = evalsAll.filter(e => PROC.dateKey(e.at || e.receiptDate).slice(0, 7) === mm);
   const evalEligible = prs.filter(p => p.evalReady && String(p.evalReady.receiptDate || '').slice(0, 7) === mm).length;
   const evalAvg = k => { const v = evalMonth.map(e => num(e[k])).filter(x => x >= 1 && x <= 5); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const onbResponses = (D.onb_responses || []).filter(r => PROC.dateKey(r.at).slice(0, 7) === mm);

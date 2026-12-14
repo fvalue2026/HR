@@ -643,8 +643,8 @@ function subscribe(){
   }, onErr));
   // بدون orderBy: الأوامر المنقولة من Google Sheets ما فيها createdAt وكانت تختفي من القائمة
   unsubs.push((S.admin ? S.db.collection('proc_eval') : S.db.collection('proc_eval').where('requesterId','==',S.uid)).onSnapshot(snap=>{
-    S.evals = snap.docs.map(d=>({id:d.id,...d.data()})); render();
-  }, ()=>{}));
+    S.evals = snap.docs.map(d=>({id:d.id,...d.data()})); S.evalErr=''; render();
+  }, e=>{ S.evalErr=(e&&e.code)||'error'; render(); }));
   if (S.admin) unsubs.push(S.db.collection('po').onSnapshot(snap=>{
     S.pos = snap.docs.map(d=>normDept({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0)); S.loaded.po = true; render(); openFromQuery();
   }, onErr));
@@ -732,9 +732,9 @@ function prTable(list, showReq){
 }
 function poTable(list){
   if (!list.length) return '<div class="empty">لا توجد أوامر شراء.</div>';
-  return `<div class="tw vc-wide-table" tabindex="0" aria-label="جدول قابل للتمرير أفقيًا"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>القسم</th><th>مرجع الطلب</th><th>الإجمالي</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th><th>المطابقة</th></tr>`+
+  return `<div class="tw vc-wide-table" tabindex="0" aria-label="جدول قابل للتمرير أفقيًا"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>القسم</th><th>مرجع الطلب</th><th>الإجمالي</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th><th>المطابقة</th><th>تقييم الموظف</th></tr>`+
    list.map(o=>{ const m=S.admin&&o.status!=='cancelled'?PROC.poMatch(o,S.pos):null;
-     return `<tr class="click" data-po="${esc(o.id)}"><td><b>${esc(PROC.displayNo(o))}</b></td><td>${fmtDate(o.date)}</td><td>${esc(o.vendorName)}</td><td>${esc(o.dept||'—')}</td><td>${esc(o.prNo||'—')}</td><td>${money(o.total)}</td><td>${stBadge(PO_ST,o.status)}</td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}</td><td class="nw">${m?`<span class="p2tag ${m.status==='review'?'late':m.status==='complete'?'':'hold'}">${esc(m.label)}</span>`:'—'}</td></tr>`; }).join('')+'</table></div>';
+     return `<tr class="click" data-po="${esc(o.id)}"><td><b>${esc(PROC.displayNo(o))}</b></td><td>${fmtDate(o.date)}</td><td>${esc(o.vendorName)}</td><td>${esc(o.dept||'—')}</td><td>${esc(o.prNo||'—')}</td><td>${money(o.total)}</td><td>${stBadge(PO_ST,o.status)}</td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}</td><td class="nw">${m?`<span class="p2tag ${m.status==='review'?'late':m.status==='complete'?'':'hold'}">${esc(m.label)}</span>`:'—'}</td><td class="nw">${(()=>{ const ev=evalOfPO(o); return ev?evalCell(ev):['received','closed'].includes(o.status)?'بانتظار التقييم':'—'; })()}</td></tr>`; }).join('')+'</table></div>';
 }
 function vReqs(){
   if (S.admin && typeof p2View==='function') return p2View('pr');   // الفلاتر المتقدمة (po-phase2.js)
@@ -914,12 +914,15 @@ function updateOverlay(){
 }
 
 /* ===== التقييم النهائي من الموظف بعد الاستلام ===== */
-const evalOf = prId => (S.evals||[]).find(e=>e.id===prId) || null;
+const evalOf = prId => (S.evals||[]).find(e=>e.id===prId || e.prId===prId) || null;
+const evalOfPO = o => (S.evals||[]).find(e=>e.poId===o.id || (o.prId && (e.id===o.prId || e.prId===o.prId)) || (o.prNo && e.prNo===o.prNo)) || null;
+const evalCell = ev => ev ? `<b>${ev.overall}/5</b>` : '—';
 const stars = (name,val) => `<span class="evstars" data-ev="${name}" role="radiogroup" aria-label="${name}">${[1,2,3,4,5].map(n=>`<button type="button" data-v="${n}" class="${val>=n?'on':''}" aria-label="${n} من 5">${val>=n?'★':'☆'}</button>`).join('')}</span>`;
 function evalSection(p){
   const ev = evalOf(p.id), mine = p.requesterId && p.requesterId===S.uid;
-  if (!p.evalReady && !ev) return '';
-  if (S.admin) return `<div class="rejbox nopr"><b>تقييم الموظف النهائي:</b> ${ev?`الرضا العام ${ev.overall}/5 · سرعة التنفيذ ${ev.speed}/5 · جودة المستلم ${ev.quality}/5${ev.note?` · ${esc(ev.note)}`:''} · انقفل الرابط بعد الإرسال`:'بانتظار تقييم الموظف'} ${ev?'':'<button type="button" class="sbtn sbtn-outline" id="ev-copy">نسخ رابط التقييم</button>'}</div>`;
+  const linkedDone = S.pos.some(o=>o.prId===p.id && ['received','closed'].includes(o.status));
+  if (!p.evalReady && !ev && !(S.admin && linkedDone)) return '';
+  if (S.admin) return `<div class="rejbox nopr"><b>تقييم الموظف النهائي:</b> ${ev?`الرضا العام ${ev.overall}/5 · سرعة التنفيذ ${ev.speed}/5 · جودة المستلم ${ev.quality}/5${ev.note?` · ${esc(ev.note)}`:''} · انقفل الرابط بعد الإرسال`:S.evalErr?'تعذّر قراءة التقييمات ('+esc(S.evalErr)+') — التحقق من نشر قواعد Firebase':'بانتظار تقييم الموظف'} ${ev?'':'<button type="button" class="sbtn sbtn-outline" id="ev-copy">نسخ رابط التقييم</button>'}</div>`;
   if (!mine) return '';
   if (ev) return `<div class="rejbox nopr"><b>التقييم النهائي لعملية الشراء:</b> الرضا العام ${ev.overall}/5 · سرعة التنفيذ ${ev.speed}/5 · جودة المستلم ${ev.quality}/5${ev.note?` · ${esc(ev.note)}`:''} · انحفظ التقييم وانقفل الرابط بعد الإرسال، شكرًا لك.</div>`;
   const v = {overall:0,speed:0,quality:0,note:''};
@@ -954,16 +957,16 @@ function bindEval(p){
       });
       toast('انحفظ التقييم وانقفل الرابط، شكرًا لك');
     }catch(e){
-      if(e&&(e.code==='eval-locked'||e.code==='permission-denied')){ box.innerHTML='<b>انحفظ التقييم وانقفل الرابط بعد الإرسال، شكرًا لك.</b>'; toast('انحفظ التقييم وانقفل الرابط، شكرًا لك'); }
-      else { btn.disabled=false; toast('تعذّر حفظ التقييم: '+(e&&e.code||'خطأ')); }
+      if(e&&e.code==='eval-locked'){ box.innerHTML='<b>انحفظ التقييم وانقفل الرابط بعد الإرسال، شكرًا لك.</b>'; toast('انحفظ التقييم وانقفل الرابط، شكرًا لك'); }
+      else { btn.disabled=false; toast(e&&e.code==='permission-denied'?'ما انحفظ التقييم: صلاحيات Firebase تمنع الحفظ، التواصل مع المشتريات':'تعذّر حفظ التقييم: '+(e&&e.code||'خطأ')); }
     }
   };
 }
 function evalBoxPO(o){
   const p=linkedPR(o);
   if(!S.admin || !(o.prId||(p&&p.id)) || !['received','closed'].includes(o.status)) return '';
-  const ev=evalOf(o.prId||p.id);
-  return `<div class="rejbox nopr"><b>تقييم الموظف النهائي:</b> ${ev?`الرضا العام ${ev.overall}/5 · سرعة التنفيذ ${ev.speed}/5 · جودة المستلم ${ev.quality}/5${ev.note?` · ${esc(ev.note)}`:''} · انقفل الرابط بعد الإرسال`:'بانتظار تقييم الموظف'} ${ev?'':'<button type="button" class="sbtn sbtn-outline" id="ev-copy-po">نسخ رابط التقييم</button>'}</div>`;
+  const ev=evalOfPO(o);
+  return `<div class="rejbox nopr"><b>تقييم الموظف النهائي:</b> ${ev?`الرضا العام ${ev.overall}/5 · سرعة التنفيذ ${ev.speed}/5 · جودة المستلم ${ev.quality}/5${ev.note?` · ${esc(ev.note)}`:''} · انقفل الرابط بعد الإرسال`:S.evalErr?'تعذّر قراءة التقييمات ('+esc(S.evalErr)+') — التحقق من نشر قواعد Firebase':'بانتظار تقييم الموظف'} ${ev?'':'<button type="button" class="sbtn sbtn-outline" id="ev-copy-po">نسخ رابط التقييم</button>'}</div>`;
 }
 const evalToken = () => { const a=new Uint8Array(24); (window.crypto||{}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_,i)=>a[i]=Math.floor(Math.random()*256)); return [...a].map(x=>x.toString(16).padStart(2,'0')).join(''); };
 const evalLinkUrl = token => location.origin+location.pathname+'?eval='+encodeURIComponent(token)+'#eval';
@@ -1068,8 +1071,8 @@ function bindEvalLink(){
       box.innerHTML='<b>انحفظ التقييم وانقفل الرابط، شكرًا لك.</b>';
       toast('انحفظ التقييم وانقفل الرابط، شكرًا لك');
     }catch(e){
-      if(e&&(e.code==='eval-locked'||e.code==='permission-denied')){ S.evalLink.submittedAt=S.evalLink.submittedAt||now; box.innerHTML='<b>انحفظ التقييم وانقفل الرابط بعد الإرسال، شكرًا لك.</b>'; toast('انحفظ التقييم وانقفل الرابط، شكرًا لك'); }
-      else { btn.disabled=false; toast('تعذّر حفظ التقييم: '+(e&&e.code||'خطأ')); }
+      if(e&&e.code==='eval-locked'){ S.evalLink.submittedAt=S.evalLink.submittedAt||now; box.innerHTML='<b>انحفظ التقييم وانقفل الرابط بعد الإرسال، شكرًا لك.</b>'; toast('انحفظ التقييم وانقفل الرابط، شكرًا لك'); }
+      else { btn.disabled=false; toast(e&&e.code==='permission-denied'?'ما انحفظ التقييم: صلاحيات Firebase تمنع الحفظ، التواصل مع المشتريات':'تعذّر حفظ التقييم: '+(e&&e.code||'خطأ')); }
     }
   };
 }
@@ -1579,6 +1582,6 @@ async function savePDF(btn,mode){
 }
 </script>
 <script src="po-docs.js?v=5"></script>
-<script src="po-phase2.js?v=8"></script>
+<script src="po-phase2.js?v=9"></script>
 </body>
 </html>
