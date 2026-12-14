@@ -1255,19 +1255,20 @@ PAGES.home = {
     alerts.unshift(...govHomeAlerts());
     if (X && X.ready()) alerts.unshift(...X.alerts());
     if (window.BEN && !ACC.isHidden('ben')) try { alerts.unshift(...window.BEN.alerts()); } catch (e) {}   // مزايا الموظفين
-    return heroHtml(feat) + head(`متابعة اليوم · ${y}`, 'التواصل الداخلي والمشتريات والعهدة في مكان واحد. كل تكلفة تُحتسب مرة واحدة.',
-      `<button class="btn" data-act="rep">${ico('download')}تصدير تقرير الإدارة</button><a class="btn" href="index.html#new">${ico('cart')}طلب شراء رسمي</a><button class="btn pri" data-act="newIC">${ico('plus')}حركة صرف</button>`) +
-      morningSummaryHtml() +
+    /* صف الملخص (الميزانية والتواصل والمشتريات والعهدة) فوق، بعد الاختصارات */
+    const sumRow = `<div class="grid g4 home-sum">
+        ${stat({ icon: 'wallet', val: avail == null ? '—' : fmt(avail), unit: avail == null ? '' : 'ريال', lbl: 'المتاح في ميزانية التواصل', delta: ap ? `من ${fmt(ap.amount)} · ${esc(ap.label || '')}` : 'لا توجد ميزانية معتمدة لهذه السنة', tone: avail != null && avail < 0 ? 'bad' : '', href: 'ic-dashboard' })}
+        ${stat({ icon: 'mega', val: fmt(icSpent), unit: 'ريال', lbl: `المصروف الفعلي للتواصل ${y}`, delta: `الملتزم به ${fmt(icCommitted)} ريال` + (icSpent + icCommitted - inAppr > 0.5 ? ` · منها قبل الاعتماد ${fmt(icSpent + icCommitted - inAppr)}` : ''), href: 'ic-spend' })}
+        ${homeProcStat()}
+        ${homeCustStat()}
+</div>`;
+    return heroHtml(feat) + head(`متابعة اليوم · ${y}`, 'التواصل الداخلي والمشتريات والعهدة في مكان واحد. كل تكلفة تُحتسب مرة واحدة.', '') +
+      homeQuick() + sumRow +
+      morningSummaryHtml() + todayTasks() +
       (empty ? `<div class="banner info">${ico('upload')}<span>بيانات التواصل الداخلي لم تُنقل بعد. انقليها من <a href="#sys-backup">النسخ الاحتياطي</a> بملف النسخة من النظام السابق.</span></div>` : '') +
       (alerts.length ? (() => { const sorted = topAlerts(alerts, Infinity), ban = ([t2, x, h]) => `<a class="banner ${t2}" href="#${h}" style="text-decoration:none">${ico(t2 === 'info' ? 'gift' : 'alert')}<span>${esc(x)}</span></a>`;
         return `<section class="card" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('bell')}</span>تنبيهات<small>${alerts.length} تحتاج متابعة</small></h3></div><div class="pad" style="padding-bottom:4px">${sorted.slice(0, HOME_AL_MAX).map(ban).join('')}${sorted.length > HOME_AL_MAX ? `<details class="al-more"><summary class="btn sm" style="margin:2px 0 10px">عرض الكل (${sorted.length})</summary>${sorted.slice(HOME_AL_MAX).map(ban).join('')}</details>` : ''}</div></section>`; })() : '') +
-      `<div class="grid g4">
-        ${stat({ icon: 'wallet', val: avail == null ? '—' : fmt(avail), unit: avail == null ? '' : 'ريال', lbl: 'المتاح في ميزانية التواصل', delta: ap ? `من ${fmt(ap.amount)} · ${esc(ap.label || '')}` : 'لا توجد ميزانية معتمدة لهذه السنة', tone: avail != null && avail < 0 ? 'bad' : '', href: 'ic-dashboard' })}
-        ${stat({ icon: 'mega', val: fmt(icSpent), unit: 'ريال', lbl: `المصروف الفعلي للتواصل ${y}`, delta: `الملتزم به ${fmt(icCommitted)} ريال` + (icSpent + icCommitted - inAppr > 0.5 ? ` · منها قبل الاعتماد ${fmt(icSpent + icCommitted - inAppr)}` : ''), href: 'ic-spend' })}
-        ${stat({ icon: 'cart', val: fmt(prs.length, 0), lbl: 'طلبات شراء التواصل', delta: prPend ? `${prPend} بانتظار الاعتماد` : 'لا توجد طلبات معلقة', tone: prPend ? 'bad' : '', href: 'ic-spend' })}
-        ${stat({ icon: 'users', val: fmt(emps.length, 0), lbl: 'الموظفون النشطون', delta: `${soon} مناسبات خلال 30 يومًا`, href: 'ic-employees' })}
-      </div>
-      <div class="grid g12 mt">
+      `<div class="grid g12 mt">
         <section class="card"><div class="card-h"><h3><span class="ico">${ico('cal')}</span><span>المناسبات القادمة<small>${upcoming(200).filter(i => yOf(i.date) === yOf(t)).length} حتى نهاية السنة</small></span></h3></div>
           ${feat ? featureCard(feat) : '<div class="empty">لا توجد مناسبات قادمة</div>'}
           ${up.length > 1 ? `<div style="padding:4px 18px 0" class="hint">التالي</div>${upList(up.slice(1))}` : ''}
@@ -1285,7 +1286,7 @@ PAGES.home = {
     if (el) lineChart(el, [{ v: monthly(M().entries.filter(e => e.year === S.year), S.year), c: '#5A35A8' }]);
     onAct(root, {
       tab: id => { S.homeTab = id; render(); }, rep: () => reportDlg(),
-      newIC: () => icReqForm({}),
+      newIC: () => icReqForm({}), newEv: () => { if (window.ICE && window.ICE.form) window.ICE.form({}); else location.hash = '#ic-events'; },
       qaIC: id => icReqForm({ eventId: id }), qaEv: id => evDetail(id)
     });
     const X = DASH(); if (X && X.ready()) { X.bind(); kicons(root, 'home'); }
@@ -1337,6 +1338,36 @@ function heroScene(fest) {
   </svg>`;
 }
 const HERO_DAILY = ['يوم جديد، وخطوات ثابتة نحو الأفضل.', 'في مدار قيمة، كل تفصيلة لها مكانها.', 'بداية هادئة تصنع يومًا منجزًا.', 'التعاون الجميل يختصر الطريق.', 'اليوم فرصة جديدة لصنع أثر جميل.', 'ترتيب صغير اليوم، راحة أكبر غدًا.', 'بخطوات واثقة، نمضي معًا.'];
+/* الرئيسية: اختصارات الإجراءات الأكثر استخدامًا (نفس أزرار النظام) */
+function homeQuick() {
+  const b = (icon, l, { href = '', act = '' } = {}) => act ? `<button type="button" class="btn hq" data-act="${act}">${ico(icon)}<span>${l}</span></button>` : `<a class="btn hq" href="${href}">${ico(icon)}<span>${l}</span></a>`;
+  return `<nav class="home-quick" aria-label="اختصارات">${[
+    b('cart', 'طلب شراء', { href: 'index.html#new' }),
+    can('proc') ? b('doc', 'إصدار أمر شراء', { href: 'index.html#requests' }) : '',
+    can('ic') ? b('wallet', 'حركة صرف', { act: 'newIC' }) : '',
+    can('cust') ? b('coin', 'حركة عهدة', { href: '#cust' }) : '',
+    can('ic') ? b('cal', 'فعالية جديدة', { act: 'newEv' }) : '',
+    b('download', 'تقرير الإدارة', { act: 'rep' })].join('')}</nav>`;
+}
+/* مهام اليوم: أهم 5 من «يحتاج متابعة» (العاجل ثم القريب من الهدف)، وكل سطر يفتح سجله */
+function todayTasks() {
+  const all = followItems(), top = all.filter(x => x.priority === 'urgent' || x.priority === 'warn').slice(0, 5);
+  if (!top.length) return '';
+  const go = x => x.href ? esc(x.href) : '#follow-up';
+  return `<section class="card home-tasks" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('check')}</span>مهام اليوم<small>${top.length} من ${all.length} في يحتاج متابعة</small></h3><a class="btn sm" href="#follow-up">عرض الكل ‹</a></div>
+    <ul class="ht-list">${top.map(x => `<li><a href="${go(x)}"><span class="chip ${FOLLOW_PRI[x.priority][1]}">${FOLLOW_PRI[x.priority][0]}</span><span class="chip mut">${esc(x.typeLabel)}</span><b>${esc(x.title)}</b><span class="hint">${esc(x.detail || '')}</span></a></li>`).join('')}</ul></section>`;
+}
+/* ملخص المشتريات المفتوحة والعهدة في صف الأرقام */
+function homeProcStat() {
+  const X = DASH(); if (!X || !X.ready()) return stat({ icon: 'cart', val: '—', lbl: 'المشتريات المفتوحة', delta: 'جارٍ التحميل', href: 'proc' });
+  const prO = (X.D.prs || []).filter(p => p.status === 'new' || p.status === 'approved').length;
+  const poO = (X.D.pos || []).filter(o => !['closed', 'cancelled'].includes(o.status)), com = poO.reduce((a, o) => a + num(o.total), 0);
+  return stat({ icon: 'cart', val: fmt(prO + poO.length, 0), lbl: 'المشتريات المفتوحة', delta: `${prO} طلب · ${poO.length} أمر · ملتزم ${fmt(com)} ريال`, href: 'proc' });
+}
+function homeCustStat() {
+  const X = DASH(), c = X && X.ready() && X.custody ? X.custody() : null;
+  return stat({ icon: 'coin', val: c ? fmt(c.balance) : '—', unit: c ? 'ريال' : '', lbl: 'رصيد العهدة', delta: c ? esc(c.name) : 'لا توجد عهدة مفتوحة', href: 'cust' });
+}
 function heroHtml(feat) {
   const t = today(), dow = DOW[new Date(t + 'T00:00:00').getDay()];
   /* موسمية اللوحة: احتفال كامل إذا المناسبة القادمة (من بيانات الفعاليات والميلاد وإكمال السنوات) خلال 7 أيام، وهدوء في غيرها */
