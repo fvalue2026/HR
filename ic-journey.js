@@ -68,7 +68,7 @@ function profile(e) {
   </div>`, `<span class="actions">${!ro ? `<button class="btn" id="jEd">${ico('edit')}تعديل البيانات</button><button class="btn" id="jSp">${ico('wallet')}صرف للموظف</button>` : `<button class="btn" id="jEd">عرض البيانات</button>`}</span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`, m => {
     $('.dlg', m).classList.add('wide');
     const upd = j => I.save('ic_employees', { ...e, journey: j }, e.name).then(() => profile(D.ic_employees.find(x => x.id === e.id) || e)).catch(() => {});
-    const a = $('#jA', m); if (a) a.onclick = () => { const d = $('#jD', m).value; if (!d) { toast('اختاري التاريخ.', 'bad'); return; } upd([...(e.journey || []), { date: d, kind: $('#jK', m).value, note: $('#jN', m).value.trim(), at: X.nowISO(), by: S.uid }]); };
+    const a = $('#jA', m); if (a) a.onclick = () => { const d = $('#jD', m).value; if (!d) { toast('اختيار التاريخ.', 'bad'); return; } upd([...(e.journey || []), { date: d, kind: $('#jK', m).value, note: $('#jN', m).value.trim(), at: X.nowISO(), by: S.uid }]); };
     $$('[data-jdel]', m).forEach(b => b.onclick = () => { const j = JSON.parse(b.dataset.jdel); upd((e.journey || []).filter(x => !(x.date === j.date && x.kind === j.kind && x.note === j.note && x.at === j.at))); });
     $('#jEd', m).onclick = () => raw(e);
     const s = $('#jSp', m); if (s) s.onclick = () => I.icReqForm({ empId: e.id, beneficiary: e.name });
@@ -103,7 +103,7 @@ PAGES['ic-employees'] = {
       ${tile('الالتزام بالمواعيد', q.onT && q.onT.v !== null ? Math.round(q.onT.v) + '%' : '—', q.onT && q.onT.v !== null ? `${q.onT.num} من ${q.onT.den} في موعدها` : 'لا توجد استحقاقات مستحقة')}
       ${tile('إجمالي تكلفة الاستحقاقات', fmt(q.cost), 'ريال')}
       ${tile('متوسط التكلفة لكل موظف', q.avg === null ? '—' : fmt(Math.round(q.avg)), q.avg === null ? '' : `ريال · ${q.emps} موظف`)}
-      ${tile('لم يشاركوا في الفعاليات', q.noPart === null ? '—' : q.noPart.length, q.noPart === null ? 'سجّلي الحضور بالأسماء في الفعاليات' : `من ${q.act.length} · حسب ${q.tracked.length} فعالية`, q.noPart && q.noPart.length ? 'warn' : '', q.noPart ? 'ejK' : '', 'nopart')}
+      ${tile('لم يشاركوا في الفعاليات', q.noPart === null ? '—' : q.noPart.length, q.noPart === null ? 'تسجيل الحضور بالأسماء في الفعاليات' : `من ${q.act.length} · حسب ${q.tracked.length} فعالية`, q.noPart && q.noPart.length ? 'warn' : '', q.noPart ? 'ejK' : '', 'nopart')}
       </div></section>`;
     let body = OLD.html();
     /* تبويب ثالث: رحلة الموظف */
@@ -121,7 +121,7 @@ PAGES['ic-employees'] = {
 };
 function journeyList() {
   const t = today(), rows = D.ic_employees.filter(e => e.status !== 'left' || (e.leaveDate && e.leaveDate >= `${S.year}-01-01`)).map(e => { const tl = timeline(e); return { e, n: tl.length, last: tl.find(i => i.date <= t), next: tl.filter(i => i.date > t).sort((a, b) => a.date.localeCompare(b.date))[0] }; });
-  return `<p class="hint">اضغطي الموظف لفتح رحلته كاملة. المحطات من الانضمام والاستحقاقات والمصروفات المرتبطة به والفعاليات اللي حضرها، وأي محطة تضيفينها يدويًا.</p>
+  return `<p class="hint">النقر على الموظف لفتح رحلته كاملة. المحطات من الانضمام والاستحقاقات والمصروفات المرتبطة به والفعاليات اللي حضرها، وأي محطة تُضاف يدويًا.</p>
     <section class="card">${X.table([{ h: 'الموظف', v: r => `<b>${esc(r.e.name)}</b><div class="hint">${esc(r.e.dept || '')}</div>` }, { h: 'آخر محطة', v: r => r.last ? `${chip(r.last.k)} <span class="num hint">${esc(r.last.date)}</span>` : '—' },
       { h: 'المحطة القادمة', v: r => r.next ? `${chip(r.next.k)} <span class="num hint">${esc(r.next.date)}</span>` : '—' }, { h: 'المحطات', n: 1, v: r => r.n }], rows, { click: r => r.e.id, empty: 'لا يوجد موظفون' })}</section>`;
 }

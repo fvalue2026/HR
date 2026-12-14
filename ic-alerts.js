@@ -106,7 +106,7 @@ PAGES['follow-up'] = {
     const chip = p => `<span class="chip ${PRI[p][1]}">${PRI[p][0]}</span>`;
     const stat = (l, v, tone, icon) => `<div class="card stat"><div class="row1"><span class="ico">${ico(icon)}</span></div><div class="val ${tone || ''}">${v}</div><div class="lbl">${esc(l)}</div></div>`;
     const ed = can('ic');
-    return head('يحتاج متابعة', 'مركز التنبيهات الذكية: قائمة عمل الفريق مرتبة بالأولوية. التنبيه يختفي تلقائيًا لما يتم إجراؤه، وتقدرين تأجلينه أو تحددين مسؤوله أو تكتبين ملاحظة.') +
+    return head('يحتاج متابعة', 'مركز التنبيهات الذكية: قائمة عمل الفريق مرتبة بالأولوية. التنبيه يختفي تلقائيًا لما يتم إجراؤه، ويمكن تأجيله أو تحديد مسؤوله أو كتابة ملاحظة.') +
       `<div class="grid g4">${stat('عاجل / متأخر', cnt('urgent'), cnt('urgent') ? 'bad' : '', 'alert')}${stat('قريب من الموعد', cnt('warn'), '', 'clock')}${stat('متابعة', cnt('normal'), '', 'list')}${stat('مؤجلة', all.filter(x => x.snoozed && !x.done).length, '', 'bell')}</div>
       ${window.ICH ? `<a class="banner info" href="#ic-dashboard" style="text-decoration:none;margin-top:14px">${ico('chart')}<span>متابعة التواصل الداخلي صارت في <b>لوحة القيادة</b> تحت «يحتاج إجراء منك».</span></a>` : ''}
       <div class="seg" role="tablist" style="margin:14px 0 8px">${[['open', `المفتوحة (${open.length})`], ['snz', 'المؤجلة'], ['done', 'المنجزة يدويًا']].map(([k, l]) => `<button role="tab" type="button" aria-selected="${k === view}" class="${k === view ? 'on' : ''}" data-act="v" data-id="${k}">${esc(l)}</button>`).join('')}</div>

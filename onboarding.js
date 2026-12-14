@@ -41,7 +41,7 @@ const pctS = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
 const dayW = n => n === 1 ? 'يوم' : n === 2 ? 'يومين' : (n >= 3 && n <= 10) ? n + ' أيام' : n + ' يوم';
 const write = async (fn, okMsg) => { try { await fn(); if (okMsg) toast(okMsg); return true; } catch (e) { console.warn(e); toast('ما انحفظ: ' + ((e && e.code) || 'خطأ'), 'bad'); return false; } };
 const rulesBanner = () => COLS.some(c => O.err[c] === 'permission-denied')
-  ? `<div class="banner warn">${ico('alert')}<span>قسم Onboarding يحتاج قواعد Firebase الجديدة. انشري ملف firestore.rules من المستودع في Firebase ثم حدّثي الصفحة.</span></div>` : '';
+  ? `<div class="banner warn">${ico('alert')}<span>قسم Onboarding يحتاج قواعد Firebase الجديدة. نشر ملف firestore.rules من المستودع في Firebase ثم تحديث الصفحة.</span></div>` : '';
 const pubOf = h => ({ hireId: h.id, name: h.name || '', open: true });
 async function saveHire(h) { const b = O.db.batch(); b.set(O.db.collection('onb_hires').doc(h.id), h); b.set(O.db.collection('onb_public').doc(h.token), pubOf(h)); await b.commit(); }
 
@@ -75,7 +75,7 @@ PAGES['ben-onboarding'] = {
     const imp = S.isOwner ? `<button class="btn" data-act="imp">${ico('upload')}استيراد الردود السابقة</button>` : '';
     const qRow = x => `<div class="bn-q ${s.weak[0] && x.k === s.weak[0].k ? 'lo' : ''}"><span>${esc(x.s)}${s.weak[0] && x.k === s.weak[0].k ? ' <span class="chip bad">الأقل</span>' : ''}<small class="hint">${esc(x.ar)}</small></span>
       ${stk(OA.map(([k, l]) => [x.c[k], A_C[k], l]), x.s + ': ' + OA.map(([k, l]) => l + ' ' + x.c[k]).join('، '))}<b class="num">${x.full == null ? '–' : Math.round(x.full * 100) + '%'}</b></div>`;
-    return head('Onboarding · ' + S.year, 'رضا الموظفين الجدد عن تجربة الانضمام. أضيفي الموظف الجديد، وأرسلي له رابط الاستبيان بعد مباشرته',
+    return head('Onboarding · ' + S.year, 'رضا الموظفين الجدد عن تجربة الانضمام. إضافة الموظف الجديد وإرسال رابط الاستبيان إليه بعد مباشرته',
       `${imp}<button class="btn pri" data-act="new">${ico('plus')}موظف جديد</button>`) + rulesBanner() +
       (emps.length ? `<div class="banner info"><span>${emps.length === 1 ? 'موظف انضم مؤخرًا وما انضاف هنا' : emps.length + ' موظفين انضموا مؤخرًا وما انضافوا هنا'}: ${emps.map(e => `<button class="btn sm" data-act="addEmp" data-id="${esc(e.id)}">${ico('plus')}${esc(e.name)}</button>`).join(' ')}</span></div>` : '') +
       strip([[hires.length, 'موظف جديد', late.length ? `${late.length} تجاوز ${DUE} يوم بدون رد` : ''], [pctS(done, hires.length), 'عبّوا الاستبيان', `${done} من ${hires.length}`],
@@ -90,12 +90,12 @@ PAGES['ben-onboarding'] = {
           : `<div class="empty">ما وصلت ردود في ${S.year} بعد.</div>`}</div></section>
       <section class="card mt"><div class="card-h"><h3>ملاحظات الموظفين</h3><small>بدون الأسماء</small></div><div class="pad">
         ${s.notes.length ? `<ul class="bn-notes">${s.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<div class="empty">ما فيه ملاحظات</div>'}</div></section>
-      <section class="card mt"><div class="card-h"><h3>الموظفون الجدد <span class="hint">(${hires.length})</span></h3><small>اضغطي على الموظف لإرسال الرابط أو عرض ردّه</small></div>
+      <section class="card mt"><div class="card-h"><h3>الموظفون الجدد <span class="hint">(${hires.length})</span></h3><small>النقر على الموظف لإرسال الرابط أو عرض ردّه</small></div>
       ${table([{ h: 'الاسم', v: h => `<b>${esc(h.name)}</b><div class="hint">${esc([h.title, h.dept].filter(Boolean).join(' · '))}</div>` },
         { h: 'المباشرة', v: h => h.startDate ? esc(C.dateAr(h.startDate)) + `<div class="hint">${daysFrom(h.startDate) >= 0 ? 'من ' + dayW(daysFrom(h.startDate)) : 'بعد ' + dayW(-daysFrom(h.startDate))}</div>` : '—', nw: 1 },
         { h: 'الاستبيان', v: h => { const r = respOf(h.id); return r ? `<span class="chip good">عبّى</span><div class="hint">${esc(C.dateAr(new Date(r.at).toLocaleDateString('en-CA')))}</div>` : isLate(h) ? '<span class="chip bad">متأخر</span>' : h.sentAt ? '<span class="chip warn">انرسل الرابط</span>' : '<span class="chip mut">ما انرسل</span>'; }, nw: 1 },
         { h: 'الرضا', v: h => { const r = respOf(h.id); return r && r.overall ? esc(OSAT[r.overall - 1]) : '—'; } }], hires,
-        { empty: 'ما فيه موظفين جدد في ' + S.year + '. أضيفي موظف جديد.', click: h => h.id })}</section>`;
+        { empty: 'ما فيه موظفين جدد في ' + S.year + '. إضافة موظف جديد.', click: h => h.id })}</section>`;
   },
   mount(root) {
     onAct(root, {
@@ -122,7 +122,7 @@ function hireForm(h, fromEmp) {
         [['name', e.name], ['email', e.email], ['dept', e.dept], ['title', e.title], ['startDate', e.joinDate]].forEach(([k, val]) => { if (val) $('#hf_' + k, m).value = val; }); };
       $('#hf_save', m).onclick = async () => {
         const g = k => $('#hf_' + k, m).value.trim();
-        if (!g('name')) { toast('اكتبي اسم الموظف', 'bad'); return; }
+        if (!g('name')) { toast('إدخال اسم الموظف', 'bad'); return; }
         const id = h ? h.id : X.newId('onb');
         const doc = { ...(h || {}), id, name: g('name'), email: g('email').toLowerCase(), dept: g('dept'), title: g('title'), startDate: g('startDate'), empId: (pick && pick.value) || v.empId || '',
           token: (h && h.token) || C.rid(18), updatedAt: nowISO(), updatedBy: S.uid, ...(h ? {} : { createdAt: nowISO(), createdBy: S.uid }) };
@@ -152,16 +152,16 @@ function hireDlg(h) {
     <label class="bn-f full"><span>${esc(OCOMMENT)}</span><textarea class="inp" id="oq_cm" rows="2">${esc(v.comment || '')}</textarea></label>`;
   openModal(h.name, `<div class="bn-kv">${[['الإدارة', h.dept], ['المسمى', h.title], ['المباشرة', h.startDate && C.dateAr(h.startDate)], ['البريد', h.email]].map(([l, x]) => `<div><small>${l}</small><b>${esc(x || '—')}</b></div>`).join('')}</div>
     ${r ? `<h4 class="bn-h4">الرد <span class="chip good">عبّى</span> <span class="hint">${esc(src[r.src] || '')}${r.at ? ' · ' + esc(C.stampAr(r.at)) : ''}</span></h4>`
-      : `<h4 class="bn-h4">رابط الاستبيان</h4><input class="inp" dir="ltr" readonly value="${esc(link)}" onfocus="this.select()"><p class="hint">الرابط خاص بالموظف واسمه معبّى فيه، ويستقبل ردّ واحد. إذا الموظف عبّى ورقيًا سجّلي الرد تحت.</p>
+      : `<h4 class="bn-h4">رابط الاستبيان</h4><input class="inp" dir="ltr" readonly value="${esc(link)}" onfocus="this.select()"><p class="hint">الرابط خاص بالموظف واسمه معبّى فيه، ويستقبل ردّ واحد. إذا الموظف عبّى ورقيًا تسجيل الرد تحت.</p>
          <h4 class="bn-h4">إدخال الرد يدويًا</h4>`}
     ${grid}`,
     `<button class="btn" id="oh_edit">${ico('edit')}تعديل البيانات</button>${r ? '<button class="btn danger" id="oh_rm">حذف الرد</button>' : `<button class="btn" id="oh_cp">${ico('link')}نسخ الرابط</button><button class="btn" id="oh_mail">${ico('mail')}إيميل جاهز</button>`}
      <button class="btn pri" id="oh_save">حفظ الرد</button>`,
     m => {
       $('#oh_edit', m).onclick = () => { closeModal(); setTimeout(() => hireForm(h), 120); };
-      if ($('#oh_cp', m)) $('#oh_cp', m).onclick = async () => { if (await C.copy(link)) toast('انسخ الرابط'); };
+      if ($('#oh_cp', m)) $('#oh_cp', m).onclick = async () => { if (await C.copy(link)) toast('تم نسخ الرابط'); };
       if ($('#oh_mail', m)) $('#oh_mail', m).onclick = async () => {
-        if (!h.email) { toast('أضيفي بريد الموظف من «تعديل البيانات»', 'bad'); return; }
+        if (!h.email) { toast('إضافة بريد الموظف من «تعديل البيانات»', 'bad'); return; }
         C.mail({ to: h.email, subject: 'استبيان الرضا عن تجربة الانضمام',
           body: `السلام عليكم ${String(h.name).split(' ')[0]}،\n\nأهلًا بك في قيمة المالية. يهمنا نعرف رأيك في تجربة انضمامك، ونرجو منك تعبئة الاستبيان من الرابط التالي، ولا يستغرق أكثر من ثلاث دقائق:\n\n${link}\n\nشاكرين لك،\nالموارد البشرية` });
         if (!h.sentAt) await write(() => O.db.collection('onb_hires').doc(h.id).update({ sentAt: nowISO() }));
@@ -180,7 +180,7 @@ function hireDlg(h) {
 
 /* استيراد ردود Microsoft Forms السابقة (ملف JSON جاهز) — يعيد الكتابة على نفس المعرفات لو تكرر */
 function importDlg() {
-  openModal('استيراد الردود السابقة', `<p style="margin-top:0">اختاري ملف البيانات اللي وصلك (.json). ينقل الموظفين وردودهم، وإذا استوردتيه مرتين ما يتكرر شي.</p>
+  openModal('استيراد الردود السابقة', `<p style="margin-top:0">اختيار ملف البيانات الوارد (.json). ينقل الموظفين وردودهم، وعند استيراده مرتين لا يتكرر شيء.</p>
     <input class="inp" type="file" id="oiF" accept=".json,application/json"><div class="hint" id="oiS" style="margin-top:8px"></div>`,
     '<button class="btn" data-close>إغلاق</button><button class="btn pri" id="oiGo" disabled>استيراد</button>', m => {
       let data = null;

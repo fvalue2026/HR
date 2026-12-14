@@ -26,26 +26,26 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=9"></script>
-<script src="hr-app.js?v=75"></script>
+<script src="proc-common.js?v=10"></script>
+<script src="hr-app.js?v=76"></script>
 <script src="ben-common.js?v=3"></script>
-<script src="benefits.js?v=4"></script>
-<script src="onboarding.js?v=3"></script>
+<script src="benefits.js?v=5"></script>
+<script src="onboarding.js?v=4"></script>
 <script src="deptcost.js?v=2"></script>
-<script src="ic-pro.js?v=7"></script>
-<script src="ic-flow.js?v=3"></script>
-<script src="ic-kpi.js?v=8"></script>
-<script src="ic-dash.js?v=7"></script>
-<script src="ic-events.js?v=8"></script>
-<script src="ic-journey.js?v=3"></script>
-<script src="ic-ent.js?v=2"></script>
-<script src="ic-surveys.js?v=3"></script>
-<script src="ic-alerts.js?v=4"></script>
-<script src="ic-archive.js?v=1"></script>
-<script src="ic-reports.js?v=6"></script>
-<script src="ic-bud.js?v=2"></script>
-<script src="ic-home.js?v=6"></script>
-<script src="ic-cal.js?v=3"></script>
+<script src="ic-pro.js?v=8"></script>
+<script src="ic-flow.js?v=4"></script>
+<script src="ic-kpi.js?v=9"></script>
+<script src="ic-dash.js?v=8"></script>
+<script src="ic-events.js?v=9"></script>
+<script src="ic-journey.js?v=4"></script>
+<script src="ic-ent.js?v=3"></script>
+<script src="ic-surveys.js?v=4"></script>
+<script src="ic-alerts.js?v=5"></script>
+<script src="ic-archive.js?v=2"></script>
+<script src="ic-reports.js?v=7"></script>
+<script src="ic-bud.js?v=3"></script>
+<script src="ic-home.js?v=7"></script>
+<script src="ic-cal.js?v=4"></script>
 <link rel="stylesheet" href="hr-system.css?v=12">
 <style>
 /* مكونات مدار قيمة بتصميم النظام */
@@ -187,7 +187,7 @@ const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:Number(
   D.auth.onAuthStateChanged(u => {
     D.unsub.forEach(f=>f()); D.unsub=[];
     if (!u || u.isAnonymous) { D.user=null; if (window.HR) HR.stop(); renderLogin(); return; }
-    if (window.VC_ACCESS && !VC_ACCESS.isTeam(u.email)) { D.user=null; if (window.HR) HR.stop(); D.auth.signOut(); renderLogin('هذا الحساب مو ضمن فريق القسم. لو تحتاجين دخول كلمي مالك النظام.'); return; }
+    if (window.VC_ACCESS && !VC_ACCESS.isTeam(u.email)) { D.user=null; if (window.HR) HR.stop(); D.auth.signOut(); renderLogin('هذا الحساب مو ضمن فريق القسم. عند الحاجة إلى الدخول، يتم التواصل مع إدارة النظام.'); return; }
     D.user=u; D.owner=OWNERS.includes((u.email||'').toLowerCase()); subscribe(); HR.start(D.db, u);
   });
 })();
@@ -195,10 +195,10 @@ const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:Number(
 /* تعيين كلمة المرور: Firebase يرسل رابط للإيميل، والمستخدم يختار كلمة المرور بنفسه */
 async function resetPw(auth, inp, show){
   const e = (inp.value||'').trim().toLowerCase();
-  if (!e) { show('اكتبي إيميلك في خانة البريد أول، وبعدها اضغطي «أول دخول أو نسيتي كلمة المرور؟»'); return; }
+  if (!e) { show('إدخال البريد في خانة البريد أولًا، ثم النقر على «أول دخول أو نسيان كلمة المرور؟»'); return; }
   if (window.VC_ACCESS && !VC_ACCESS.isTeam(e)) { show('هذا الإيميل مو ضمن فريق القسم.'); return; }
-  try { auth.languageCode = 'ar'; await auth.sendPasswordResetEmail(e); show('أرسلنا رابط تعيين كلمة المرور إلى '+e+'. افتحيه واختاري كلمة المرور، وبعدها ادخلي هنا. لو ما وصل، شيكي الرسائل غير المرغوبة (Junk).', true); }
-  catch(err){ show(err && err.code==='auth/user-not-found' ? 'ما فيه حساب بهذا الإيميل بعد. اطلبي من مالك النظام يضيفه في Firebase.' : 'تعذّر الإرسال ('+(err&&err.code||'خطأ')+'). جرّبي بعد شوي.'); }
+  try { auth.languageCode = 'ar'; await auth.sendPasswordResetEmail(e); show('أرسلنا رابط تعيين كلمة المرور إلى '+e+'. فتح الرابط واختيار كلمة المرور، ثم الدخول هنا. عند عدم الوصول، التحقق من الرسائل غير المرغوبة (Junk).', true); }
+  catch(err){ show(err && err.code==='auth/user-not-found' ? 'ما فيه حساب بهذا الإيميل بعد. يتم طلب إضافته في Firebase من إدارة النظام.' : 'تعذّر الإرسال ('+(err&&err.code||'خطأ')+'). إعادة المحاولة بعد قليل.'); }
 }
 function renderLogin(msg, okMsg){
   $('#app').innerHTML = `<form class="login" id="lg"><img src="logo.png" alt="قيمة المالية"><h2 style="margin:0">مدار قيمة</h2>
@@ -206,16 +206,16 @@ function renderLogin(msg, okMsg){
   <input type="email" id="lg-e" placeholder="البريد الإلكتروني" required autocomplete="username">
   <input type="password" id="lg-p" placeholder="كلمة المرور" required autocomplete="current-password">
   <button class="btn pri">دخول</button>${msg?`<div class="${okMsg?'okbox':'warnbox'}" role="alert">${esc(msg)}</div>`:''}
-  <button type="button" class="lg-forgot" id="lg-f">أول دخول أو نسيتي كلمة المرور؟</button>
+  <button type="button" class="lg-forgot" id="lg-f">أول دخول أو نسيان كلمة المرور؟</button>
   <a href="index.html" class="note">الرجوع لمكتب المشتريات</a></form>`;
   $('#lg-f').onclick = () => resetPw(D.auth, $('#lg-e'), (m,ok)=>{ const e=$('#lg-e').value; renderLogin(m, ok); $('#lg-e').value=e; });
   $('#lg').onsubmit = async e => { e.preventDefault();
     try { await D.auth.signInWithEmailAndPassword($('#lg-e').value.trim(), $('#lg-p').value); }
-    catch(err){ renderLogin('تعذّر الدخول: تأكدي من البريد وكلمة المرور'); } };
+    catch(err){ renderLogin('تعذّر الدخول: التأكد من البريد وكلمة المرور'); } };
 }
 
 function subscribe(){
-  const onErr = name => e => { D.err = 'ما عندك صلاحية على بيانات '+name+' ('+(e&&e.code||'خطأ')+'). تأكدي إن إيميلك مضاف في قواعد Firebase.'; render(); };
+  const onErr = name => e => { D.err = 'لا توجد صلاحية على بيانات '+name+' ('+(e&&e.code||'خطأ')+'). التأكد من إضافة البريد في قواعد Firebase.'; render(); };
   const sub = (name, ref, key, map) => D.unsub.push(ref.onSnapshot(s => { D[key]=s.docs.map(d=>map?map(d):({id:d.id,...d.data()})); D.loaded[key]=true; softRender(); }, onErr(name)));
   sub('طلبات الشراء', D.db.collection('pr'), 'prs', d=>normDept({id:d.id,...d.data()}));
   sub('أوامر الشراء', D.db.collection('po'), 'pos', d=>normDept({id:d.id,...d.data()}));
@@ -498,7 +498,7 @@ function vPrices(){
     <div><b class="num">${N(all.length)}</b><span>صنف له سعر مسجل</span><small>من ${plA(new Set(all.flatMap(x=>x.buys.map(b=>b.id))).size,'أمر شراء','أمرين','أوامر شراء')}</small></div>
     <div><b class="num">${N(all.filter(x=>x.n>1).length)}</b><span>صنف انشرى أكثر من مرة</span><small>عشان تقارنين السعر</small></div>
     <div><b class="num">${N(up.length)}</b><span>صنف ارتفع سعره أكثر من 10%</span><small>${up.length?esc(up.slice(0,2).map(x=>x.name).join('، ')):'آخر شراء مقارنة بالسابق'}</small></div>
-    <div><b class="num">${N(all.filter(x=>x.vendors.length>1).length)}</b><span>صنف من أكثر من مورد</span><small>تقدرين تقارنين بينهم</small></div></div>`;
+    <div><b class="num">${N(all.filter(x=>x.vendors.length>1).length)}</b><span>صنف من أكثر من مورد</span><small>يمكن المقارنة بينهم</small></div></div>`;
   const row = x => `<tr class="vd-row${sel&&sel.k===x.k?' on':''}" data-pitem="${esc(x.k)}" data-n="${esc(x.k+' '+vKey(x.vendors.join(' ')))}" tabindex="0">
     <td><b>${esc(x.name)}</b>${x.unit?`<div class="note">${esc(x.unit)}</div>`:''}</td>
     <td class="n"><b>${N(money(x.last.price))}</b><div class="note">${esc(x.last.vendor)} · ${N(x.last.date)}</div></td>
@@ -511,7 +511,7 @@ function vPrices(){
     ${sel.buys.map(b=>{ const d=sel.avg?(b.price-sel.avg)/sel.avg*100:0; return `<tr><td>${N(b.date)}</td><td><b>${esc(b.no)}</b></td><td>${esc(b.vendor)}</td><td class="n">${N(b.qty)} ${esc(b.unit)}</td><td class="n"><b>${N(money(b.price))}</b></td>
       <td>${sel.n<2||Math.abs(d)<0.5?'—':`<span class="chip ${d>10?'bad':d>0?'warn':'good'}">${d>0?'أعلى':'أقل'} ${N(Math.abs(Math.round(d))+'%')}</span>`}</td></tr>`; }).join('')}</table></div></div>` : '';
   return strip + `<div class="card pad" style="margin-top:14px"><div class="tools"><div><h2 style="margin:0">الأصناف</h2>
-      <p class="sub" style="margin:2px 0 0">سعر الوحدة من أوامر الشراء في الموقع. الصنف نفسه يتجمع لو اختلفت كتابته بالهمزات أو التاء المربوطة. اضغطي على الصنف لعرض كل مرات شرائه.</p></div>
+      <p class="sub" style="margin:2px 0 0">سعر الوحدة من أوامر الشراء في الموقع. الصنف نفسه يتجمع لو اختلفت كتابته بالهمزات أو التاء المربوطة. النقر على الصنف لعرض كل مرات شرائه.</p></div>
       <span class="right" style="display:flex;gap:8px;flex-wrap:wrap"><input id="pr-q" class="inp" type="search" placeholder="بحث بالصنف أو المورد" style="min-width:200px">
       <select id="pr-sort" class="inp">${[['last','الأحدث شراء'],['chg','الأكثر ارتفاعًا'],['n','الأكثر شراء'],['name','الاسم']].map(([k,l])=>`<option value="${k}" ${sort===k?'selected':''}>${l}</option>`).join('')}</select></span></div>
     ${list.length?`<div class="tw"><table class="vd"><tr><th>الصنف</th><th class="n">آخر سعر</th><th class="n">أقل سعر</th><th class="n">المتوسط</th><th class="n">مرات الشراء</th><th>التغير عن الشراء السابق</th></tr>${list.map(row).join('')}</table></div>`
@@ -541,7 +541,7 @@ window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), ve
     // ملخص المطابقة الثلاثية: فرق أو تكرار أو عيوب استلام أو سداد زائد أو غياب بيانات الاستلام، دون تكرار مرحلتي الفاتورة والسداد
     const matchBad=D.pos.filter(o=>PROC.matchFollowIssues(o,D.pos).length);
     if(matchBad.length) out.push(['bad',`${matchBad.length} أمر شراء فيه مشكلة مطابقة ثلاثية تحتاج مراجعة: ${matchBad.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'follow-up']);
-    // تنبيهات انتهاء اتفاقيات التوريد انشالت من كرت الرئيسية بطلب صاحبة النظام (ديسمبر 2026)؛ تبقى ظاهرة في «تجديدات الاتفاقيات القادمة» بلوحة المشتريات وصفحة المؤشرات
+    // تنبيهات انتهاء اتفاقيات التوريد انشالت من كرت الرئيسية بطلب إدارة النظام (ديسمبر 2026)؛ تبقى ظاهرة في «تجديدات الاتفاقيات القادمة» بلوحة المشتريات وصفحة المؤشرات
     return out; } };
 
 function vHome(){
@@ -803,7 +803,7 @@ function impactCard(y){
     <div class="pc-card"><h2>يحتاج متابعة</h2><div class="pc-sub">الأقرب لهدف مرحلته أولًا</div>
       <div class="pc-rows">${follow.length?follow.map(f=>`<a class="pc-row" href="#follow-up">
         <span class="ic" style="background:${f[2]}">${N(f[0])}</span>
-        <span><b>${f[1]}</b><span>افتحي صفحة المتابعة كاملة</span></span>
+        <span><b>${f[1]}</b><span>فتح صفحة المتابعة كاملة</span></span>
         <span class="pc-pill ${f[4]}">${f[5]}</span></a>`).join('')
         :'<div class="pc-empty">ما فيه شي ينتظر</div>'}
       ${s.soon.map(a=>`<div class="pc-row"><span class="ic" style="background:#6B48B8">◐</span>
@@ -856,7 +856,7 @@ function vProc(){
    ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th></tr>
    ${open.map(p=>{const st=PROC.prStage(p);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td>${esc(st?PROC.stageText(st):'—')}</td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
   </div><div class="gap"></div>
-  <div class="card pad"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${(window.BUDGET_2027_APPROVED&&y===2027)?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختاري تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط'}</p>
+  <div class="card pad"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${(window.BUDGET_2027_APPROVED&&y===2027)?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختيار تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط'}</p>
    ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الإدارة</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>المرحلة الحالية</th><th>تقييم الموظف</th></tr>
    ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.vendorName||'')}</td><td>${esc(o.dept||'')}</td>
      <td>${(window.BUDGET_2027_APPROVED&&y===2027)?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
@@ -872,8 +872,8 @@ function vCust(){
      <small>الرصيد ${N(money(k.closing))} · <span class="st ${x.status==='open'?'open':'closed'}">${x.status==='open'?'مفتوحة':'مقفلة'}</span></small></button>`;}).join('')}
      <button class="btn pri" id="c-new">＋ عهدة جديدة</button>
      ${D.owner?`<button class="btn" id="c-imp">استيراد من ملف العهدة</button><input type="file" id="c-file" accept=".xlsx" class="hidden">`:''}
-     <p class="note">العهدة محفوظة في النظام، وتشوفها أنتِ والفريق من أي جهاز.</p></div>`;
-  if (!c) return `<div class="split">${side}<div class="card pad empty">ما فيه عهد بعد. ابدئي بعهدة جديدة${D.owner?' أو استوردي من ملف العهدة':''}.</div></div>`;
+     <p class="note">العهدة محفوظة في النظام، وتظهر للفريق من أي جهاز.</p></div>`;
+  if (!c) return `<div class="split">${side}<div class="card pad empty">ما فيه عهد بعد. البدء بعهدة جديدة${D.owner?' أو استيراد من ملف العهدة':''}.</div></div>`;
   const k = cusCalc(c), isOpen = c.status==='open', canEdit = isOpen || D.owner;
   const e = D.edit && D.edit.id ? D.ctx.find(t=>t.id===D.edit.id) : null;
   const fv = e || {date:today(),type:'exp',cat:'أغراض بوفيه',desc:'',amount:'',invoice:''};
@@ -890,7 +890,7 @@ function vCust(){
      <div class="kpi"><span class="l">مستحق على المالية</span><span class="v">${N(money(k.owed))}</span><span class="s">بنود الشركة اللي ما استردت</span></div>
    </div><div class="gap"></div>
    ${icOldBox(c,k,isOpen)}
-   ${canEdit?`<div class="card pad"><h2>${e?'تعديل حركة':'إضافة حركة'}</h2><p class="sub">${e?'عدّلي وحفظي، أو ألغي التعديل':'مصروف من العهدة، أو مصروف على المالية، أو تعويض'}</p>
+   ${canEdit?`<div class="card pad"><h2>${e?'تعديل حركة':'إضافة حركة'}</h2><p class="sub">${e?'التعديل والحفظ، أو إلغاء التعديل':'مصروف من العهدة، أو مصروف على المالية، أو تعويض'}</p>
     <div class="dform" id="txf">
      <div class="df"><label>التاريخ</label><input type="date" id="t-date" value="${esc(ymd(fv.date))}"></div>
      <div class="df"><label>النوع</label><select id="t-type">${Object.entries(TYPES).map(([kk,l])=>`<option value="${kk}" ${fv.type===kk?'selected':''}>${l}</option>`).join('')}</select></div>
@@ -903,7 +903,7 @@ function vCust(){
      <div class="df"><label>رقم الفاتورة (اختياري)</label><input id="t-inv" value="${esc(fv.invoice||'')}"></div>
      <div class="df span2" style="flex-direction:row;gap:8px"><button class="btn pri" id="t-save">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn" id="t-cancel">إلغاء</button>':''}</div>
     </div></div><div class="gap"></div>`:''}
-   <div class="card pad"><h2>الحركات</h2><p class="sub keep">${N(k.tx.length)} حركة${!isOpen?' · العهدة مقفلة، التعديل لصاحبة النظام فقط':''}</p>
+   <div class="card pad"><h2>الحركات</h2><p class="sub keep">${N(k.tx.length)} حركة${!isOpen?' · العهدة مقفلة، التعديل لإدارة النظام فقط':''}</p>
     ${Object.keys(k.byCat).length?`<div class="cats" style="margin-bottom:12px">${Object.entries(k.byCat).sort((a,b)=>b[1]-a[1]).map(([x,v])=>`<span>${esc(x)}<b>${N(money(v))}</b></span>`).join('')}</div>`:''}
     ${k.tx.length?`<div class="tw"><table><tr><th>التاريخ</th><th>الوصف</th><th>النوع</th><th>التصنيف</th><th>الفاتورة</th><th class="n">المبلغ</th><th></th></tr>
     ${k.tx.map(t=>`<tr><td>${N(ymd(t.date))}</td><td>${esc(t.desc)}${t.empName?`<small style="display:block;color:var(--mut)">${esc(t.empName)}</small>`:''}</td><td>${TYPES[t.type]||esc(t.type)}</td><td>${t.type==='exp'||t.type==='fin'?esc(t.cat||''):'—'}${t.icLink&&t.cat===IC_CAT?(t.icDupOf?' <span class="chip mut" title="مربوطة كنسخة من حركة صرف أو أمر شراء، فلا تُحتسب مرتين في ميزانية التواصل">مربوطة · بلا ازدواج</span>':' <span class="chip occ" title="تطلع في مصروفات التواصل الداخلي وتنحسب في ميزانيتهم">مربوطة</span>'):''}</td><td>${esc(t.invoice||'')}</td>
@@ -915,7 +915,7 @@ function vBud(){
   if (!window.BUDGET_2027_APPROVED) return '';
   const bt = budgetTotals();
   const ownerTools = D.owner?`<button class="btn" id="b-imp">${bt?'تحديث الميزانية من ملف Excel':'رفع ميزانية 2027 من ملف Excel'}</button><input type="file" id="b-file" accept=".xlsx" class="hidden">`:'';
-  if (!bt) return `<div class="card pad empty">ما انرفعت ميزانية 2027 بعد.${D.owner?' ارفعي ملف «ميزانية المشتريات والتشغيل 2027 ومصروفات 2026.xlsx» من الزر.':' صاحبة النظام ترفعها.'}<div class="gap"></div>${ownerTools}</div>`;
+  if (!bt) return `<div class="card pad empty">ما انرفعت ميزانية 2027 بعد.${D.owner?' رفع ملف «ميزانية المشتريات والتشغيل 2027 ومصروفات 2026.xlsx» من الزر.':' يتم رفعها من إدارة النظام.'}<div class="gap"></div>${ownerTools}</div>`;
   const act = actuals(2027), now = new Date(), elapsed = now.getFullYear()<2027?0:now.getFullYear()>2027?12:now.getMonth()+now.getDate()/31;
   const rows = BUD_CATS.map(k=>{ const a=act[k]||{po:0,cus:0}, used=a.po+a.cus, b=bt.rec[k]||0; return {k,b,used,po:a.po,cus:a.cus,p:b?used/b*100:0}; });
   const used = rows.reduce((s,r)=>s+r.used,0), p = bt.total?used/bt.total*100:0, exp = bt.total*elapsed/12;
@@ -1029,7 +1029,7 @@ function vKpi(){
     <p class="note" style="margin:2px 0 0">${D.hist?`${N(histRows().length)} طلب من «${esc(D.hist.file||'ملف المتابعة')}» حتى ${N(D.hist.cutoff)}، والموقع يُحسب بعده · آخر استيراد ${N(ymd(D.hist.importedAt))}`:'ما انستورد بعد. المؤشرات الحين من الموقع فقط.'}</p></div>
     ${D.owner?`<span class="right"><button class="btn" id="h-imp">${D.hist?'تحديث السجل من ملف المتابعة':'استيراد السجل التاريخي من ملف المتابعة'}</button><input type="file" id="h-file" accept=".xlsx" class="hidden"></span>`:''}</div></div>
   <div class="grid k4">${cards}</div>${cycleCard(Y)}<div class="gap"></div>
-  ${(missDel||noRec)?`<div class="warnbox" style="margin-bottom:14px">${noRec?`${N(noRec)} أمر مستلم بدون بيانات استلام، ما يدخل في المؤشر 2 و3. تقدرين تسجلينها من «تسجيل بيانات الاستلام» داخل الأمر في مكتب المشتريات. `:''}${missDel?`${N(missDel)} أمر بدون تاريخ استلام مطلوب، ما يدخل في مؤشر دقة التسليم.`:''}</div>`:''}
+  ${(missDel||noRec)?`<div class="warnbox" style="margin-bottom:14px">${noRec?`${N(noRec)} أمر مستلم بدون بيانات استلام، ما يدخل في المؤشر 2 و3. يمكن تسجيلها من «تسجيل بيانات الاستلام» داخل الأمر في مكتب المشتريات. `:''}${missDel?`${N(missDel)} أمر بدون تاريخ استلام مطلوب، ما يدخل في مؤشر دقة التسليم.`:''}</div>`:''}
   <div class="card pad"><h2>تفصيل الأشهر · ${Y}</h2><p class="sub">نتيجة كل شهر لحاله، والشهر الحالي يظهر «جارٍ» حتى ينتهي. العدادات فوق تجمع السنة كاملة. الأخضر محقق والوردي غير محقق. الاتفاقيات تراكمية من بداية السنة</p>
    <div class="tw"><table><tr><th>الشهر</th>${K_DEF.map(d=>`<th style="text-align:center">${esc(d.name)}</th>`).join('')}</tr>
    ${trend.length?'':'<tr><td colspan="5" class="empty">ما بدأت السنة بعد</td></tr>'}${trend.slice().reverse().map(r=>`<tr><td><b>${monthLabel(r.x)}</b></td>${r.v.map((v,i)=>`<td class="kc ${kCellState(r.x,i,v)}">${N(kCell(r.x,i,v))}</td>`).join('')}</tr>`).join('')}</table></div></div><div class="gap"></div>
@@ -1048,7 +1048,7 @@ function vKpi(){
   <div class="card pad"><h2>طلبات ما مرّت بالدورة كاملة · ${Y}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء بعرض سعر ← توقيع المعتمد. الأمر المفتوح لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء</p>
    ${(k.bad1.length||k.h1bad.length)?`<div class="tw"><table><tr><th>رقم الأمر / الطلب</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(x.o.id)}">${esc(PROC.displayNo(x.o))}</a></b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:var(--pink)">${why(x.c)}</td></tr>`).join('')}${k.h1bad.map(r=>`<tr><td><b>${esc((r.desc||'').slice(0,40))}</b><small style="display:block;color:var(--mut)">من ملف المتابعة</small></td><td>${N(r.date)}</td><td>${esc(r.vendor||'')}</td><td style="color:var(--pink)">غير ممتثل حسب الملف</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.n1?'كل طلبات السنة مرّت بالدورة كاملة ✓':'ما فيه طلبات في هالسنة'}</div>`}</div><div class="gap"></div>
   <div class="card pad"><h2>سجل اتفاقيات التوريد</h2><p class="sub">أي اتفاقية توريد موقعة تنحسب في المؤشر الرابع حسب تاريخ توقيعها</p>
-   ${D.agErr?`<div class="warnbox">${esc(D.agErr)}. انسخي محتوى ملف firestore.rules الجديد إلى Firebase ثم Publish.</div>`:`
+   ${D.agErr?`<div class="warnbox">${esc(D.agErr)}. نسخ محتوى ملف firestore.rules الجديد إلى Firebase ثم Publish.</div>`:`
    <div class="dform" id="agf">
      <div class="df span2"><label>المورد</label><input id="a-vendor" value="${esc(fv.vendor)}"></div>
      <div class="df span2"><label>موضوع الاتفاقية</label><input id="a-subject" value="${esc(fv.subject)}" placeholder="مثال: توريد مستلزمات البوفيه"></div>
@@ -1100,8 +1100,8 @@ async function importHistory(f){
 }
 async function saveAg(){
   const vendor=$('#a-vendor').value.trim(), signDate=$('#a-sign').value;
-  if(!vendor){ toast('اكتبي اسم المورد'); return; }
-  if(!signDate){ toast('حددي تاريخ التوقيع'); return; }
+  if(!vendor){ toast('إدخال اسم المورد'); return; }
+  if(!signDate){ toast('تحديد تاريخ التوقيع'); return; }
   const doc={vendor,subject:$('#a-subject').value.trim(),signDate,endDate:$('#a-end').value,link:$('#a-link').value.trim(),note:$('#a-note').value.trim()};
   try{
     if(D.agEdit&&D.agEdit.id){ await D.db.doc('agreements/'+D.agEdit.id).update({...doc,editedAt:Date.now(),editedBy:actor()}); toast('انحفظ التعديل'); }
@@ -1210,8 +1210,8 @@ function empFromDesc(desc){
 }
 async function saveTx(){
   const amt = Number($('#t-amt').value), desc = $('#t-desc').value.trim(), type=$('#t-type').value;
-  if (!desc) { toast('اكتبي الوصف'); return; }
-  if (!(amt>0)) { toast('اكتبي المبلغ'); return; }
+  if (!desc) { toast('إدخال الوصف'); return; }
+  if (!(amt>0)) { toast('إدخال المبلغ'); return; }
   const doc = { custodyId:D.sel, date:$('#t-date').value||today(), type, cat:(type==='exp'||type==='fin')?$('#t-cat').value:'', desc, amount:Math.round(amt*100)/100, invoice:$('#t-inv').value.trim(), empName:'' };
   /* ربط بالتواصل الداخلي: الحركة تطلع في مصروفاتهم وتنحسب في ميزانيتهم (مرة وحدة، من هنا بس) */
   const prevTx = D.edit && D.edit.id ? (D.ctx.find(t=>t.id===D.edit.id)||{}) : {};
@@ -1265,7 +1265,7 @@ function cusDialog(c){
    <div class="dform" style="grid-template-columns:1fr 1fr"><div class="df span2"><label>اسم العهدة</label><input id="d-name" value="${esc(v.name)}"></div>
    <div class="df"><label>سقف العهدة</label><input id="d-ceil" type="number" step="0.01" value="${esc(v.ceiling)}"></div>
    <div class="df"><label>رصيد أول المدة</label><input id="d-open" type="number" step="0.01" value="${esc(v.opening)}"></div></div>
-   ${!c&&last?`<p class="note" style="margin:0">رصيد أول المدة مأخوذ من رصيد «${esc(last.name)}» الحالي، عدّليه إذا وصل تعويض.</p>`:''}
+   ${!c&&last?`<p class="note" style="margin:0">رصيد أول المدة مأخوذ من رصيد «${esc(last.name)}» الحالي، يتم تعديله عند وصول تعويض.</p>`:''}
    <div class="tools"><button class="btn pri" id="d-ok">حفظ</button><button class="btn" id="d-x">إلغاء</button></div></div></div>`;
   $('#d-x').onclick = () => $('#layer').innerHTML='';
   $('#d-ok').onclick = async () => {
@@ -1330,7 +1330,7 @@ async function importBudget(f){
 /* ===== تصدير نموذج الصندوق النثري ===== */
 async function exportForm(c){
   if (!c) return;
-  if (typeof ExcelJS==='undefined') { toast('مكتبة Excel ما تحملت، حدّثي الصفحة'); return; }
+  if (typeof ExcelJS==='undefined') { toast('مكتبة Excel ما تحملت، تحديث الصفحة'); return; }
   const k = cusCalc(c), wb = new ExcelJS.Workbook();
   const P='FF2B2350', LAV='FFEDE7FA', thin={style:'thin',color:{argb:'FFD9D2E9'}}, box={top:thin,bottom:thin,left:thin,right:thin};
   const sname = c.name.replace(/[\\/?*[\]:]/g,' ').slice(0,31);
@@ -1383,6 +1383,6 @@ async function exportForm(c){
   toast('انحفظ ملف النموذج');
 }
 </script>
-<script src="vc-motion.js?v=3" defer></script>
+<script src="vc-motion.js?v=4" defer></script>
 </body>
 </html>

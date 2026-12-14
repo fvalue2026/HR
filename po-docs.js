@@ -48,17 +48,17 @@ function docsSection(kind, x) {
   return `<div class="dxbox nopr" id="dx-${kind}">
    <div class="dxhead"><div><b>المستندات المرفقة</b><div class="dxsub">${ds.length ? ds.length + ' مستند' : 'لا توجد مستندات بعد'} · محفوظة في قاعدة البيانات المحمية، للفريق فقط</div></div>
     ${can ? `<div class="dxup"><select id="dx-type" aria-label="نوع المستند">${DOC_TYPES.map(t => `<option>${t}</option>`).join('')}</select><button class="sbtn sbtn-purple sm" data-dx="up" data-k="${kind}" data-id="${esc(x.id)}">＋ إرفاق ملف</button></div>` : ''}</div>
-   ${noQuote ? `<div class="dxwarn">ما فيه عرض سعر مرفق بهذا الأمر. أرفقيه قبل توقيع المعتمد.</div>` : ''}
+   ${noQuote ? `<div class="dxwarn">ما فيه عرض سعر مرفق بهذا الأمر. إرفاقه قبل توقيع المعتمد.</div>` : ''}
    ${ds.length ? `<div class="tbl-wrap"><table class="dxt"><thead><tr><th>النوع</th><th>الملف</th><th>الحجم</th><th>أُرفق</th><th></th></tr></thead><tbody>${ds.map(d => `<tr>
      <td class="nw"><span class="dxtag">${esc(d.type)}</span>${d.locked ? ' <span title="مقفل بعد اعتماد الأمر">🔒</span>' : ''}${kind === 'po' && d.prId && !d.poId ? ' <span class="dxsub">من الطلب</span>' : ''}</td>
      <td>${esc(d.name)}${S.viewed.has(d.id) ? ' <span class="dxseen">✓ تمت المعاينة</span>' : ''}</td><td class="nw">${kb(d.size)}</td><td class="nw">${esc(fmtDT(d.at))}<div class="dxsub">${esc(d.by || '')}</div></td>
      <td class="nw"><button class="sbtn sbtn-outline sm" data-dx="view" data-id="${esc(d.id)}">معاينة</button>${!d.locked ? ` <button class="sbtn sbtn-outline sm" data-dx="rep" data-id="${esc(d.id)}" data-k="${kind}" data-x="${esc(x.id)}">استبدال</button> <button class="sbtn sbtn-bad sm" data-dx="del" data-id="${esc(d.id)}" data-k="${kind}" data-x="${esc(x.id)}">حذف</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
-   ${kind === 'po' && x.signedAt ? '<div class="dxsub" style="margin-top:8px">🔒 المستندات اللي كانت مرفقة وقت التوقيع مقفلة ولا تُعدّل أو تُستبدل. تقدرين تضيفين مستندات جديدة مثل الفاتورة بعد الاستلام.</div>' : ''}</div>`;
+   ${kind === 'po' && x.signedAt ? '<div class="dxsub" style="margin-top:8px">🔒 المستندات اللي كانت مرفقة وقت التوقيع مقفلة ولا تُعدّل أو تُستبدل. يمكن إضافة مستندات جديدة مثل الفاتورة بعد الاستلام.</div>' : ''}</div>`;
 }
 
 async function dxUpload(kind, id, type, replace) {
   const f = await pickOne('application/pdf,image/*,.doc,.docx,.xls,.xlsx'); if (!f) return;
-  if (f.size > DOC_MAX) { toast('الملف أكبر من ٥ ميجابايت. صغّريه أو قسّميه ثم أعيدي المحاولة.'); return; }
+  if (f.size > DOC_MAX) { toast('الملف أكبر من ٥ ميجابايت. تصغيره أو تقسيمه ثم إعادة المحاولة.'); return; }
   const x = findX(kind, id); if (!x) return;
   const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
   const ref = S.db.collection('docs').doc(), n = Math.max(1, Math.ceil(b64.length / DOC_PART));
@@ -104,7 +104,7 @@ async function dxView(id) {
     const m = d.mime || '';
     w.querySelector('#dxv-b').innerHTML = m.startsWith('image/') ? `<img src="${url}" alt="${esc(d.name)}">`
       : m === 'application/pdf' ? `<iframe src="${url}" title="${esc(d.name)}"></iframe>`
-      : `<div class="dxsub" style="padding:40px;text-align:center">هذا النوع ما ينعرض داخل الصفحة. استخدمي «فتح في تبويب» أو «تنزيل».</div>`;
+      : `<div class="dxsub" style="padding:40px;text-align:center">هذا النوع ما ينعرض داخل الصفحة. استخدام «فتح في تبويب» أو «تنزيل».</div>`;
   } catch (e) { w.querySelector('#dxv-b').innerHTML = `<div class="dxwarn" style="margin:20px">تعذّر تحميل الملف (${esc(e && e.code || 'خطأ')})</div>`; }
 }
 
@@ -144,7 +144,7 @@ function invSection(o) {
   if (!S.admin || o.status === 'cancelled') return '';
   const inv = o.inv || [], tI = invSum(o), tP = invSum(o, true), total = Number(o.total) || 0;
   const invDocs = docsOf('po', o).filter(d => /فاتورة|عرض سعر/.test(d.type));
-  return `<div class="dxbox nopr"><div class="dxhead"><div><b>الفوترة والسداد</b><div class="dxsub">السداد عندكم على عرض السعر، فسجّلي هنا عرض السعر أو الفاتورة اللي انصرف عليها المبلغ</div></div></div>
+  return `<div class="dxbox nopr"><div class="dxhead"><div><b>الفوترة والسداد</b><div class="dxsub">السداد عندكم على عرض السعر، فيتم تسجيل عرض السعر أو الفاتورة هنا اللي انصرف عليها المبلغ</div></div></div>
    <div class="invk"><div><span>ملتزم به (قيمة الأمر)</span><b>${money(total)}</b></div><div><span>مفوتر</span><b>${money(tI)}</b></div><div><span>مدفوع</span><b>${money(tP)}</b></div><div class="${total - tP > 0.5 ? 'due' : ''}"><span>المتبقي للسداد</span><b>${money(Math.max(0, total - tP))}</b></div></div>
    ${inv.length ? `<div class="tbl-wrap"><table class="dxt"><thead><tr><th>الرقم</th><th>التاريخ</th><th>المبلغ</th><th>المستند</th><th>السداد</th><th></th></tr></thead><tbody>${inv.map(x => {
       const d = x.docId && S.docs.find(y => y.id === x.docId);
@@ -195,15 +195,15 @@ function openProcSign(o) {
    <div class="signsum"><div><span>المورد</span><b>${esc(o.vendorName)}</b></div><div><span>الإجمالي شامل الضريبة</span><b>${money(o.total)} ر.س</b></div></div>
    <label class="signlbl">اسم مسؤول المشتريات</label><input id="ps-name" class="signname" placeholder="الاسم الكامل" autocomplete="off" value="${esc(cur.name || o.buyer || '')}">
    <label class="signlbl">التوقيع بالإصبع أو القلم أو الماوس</label>
-   <div class="signpad"><canvas id="ps-cv"></canvas><span class="sig-hint" id="ps-hint">وقّع هنا</span><button type="button" class="sig-clear" id="ps-clr">مسح</button></div>
+   <div class="signpad"><canvas id="ps-cv"></canvas><span class="sig-hint" id="ps-hint">التوقيع هنا</span><button type="button" class="sig-clear" id="ps-clr">مسح</button></div>
    <div class="signact"><button class="sbtn sbtn-purple" id="ps-ok">حفظ التوقيع</button><button class="sbtn sbtn-outline" id="ps-x">إلغاء</button></div></div>`;
   document.body.appendChild(w);
   const pad = bindSignPad(document.getElementById('ps-cv'), document.getElementById('ps-hint'), document.getElementById('ps-clr'));
   document.getElementById('ps-x').onclick = closeSign;
   document.getElementById('ps-ok').onclick = async () => {
     const name = document.getElementById('ps-name').value.trim();
-    if (!name) { toast('اكتب اسم مسؤول المشتريات'); document.getElementById('ps-name').focus(); return; }
-    if (!pad.inked()) { toast('وقّع في المربع أولاً'); return; }
+    if (!name) { toast('إدخال اسم مسؤول المشتريات'); document.getElementById('ps-name').focus(); return; }
+    if (!pad.inked()) { toast('التوقيع في المربع أولًا'); return; }
     const btn = document.getElementById('ps-ok'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
     const now = Date.now();
     const sigs = [...(o.sigs || [{ name: '', date: '', img: '' }, { name: '', date: '', img: '' }])];
@@ -228,11 +228,11 @@ function openSign(o) {
       ${o.discAmt ? `<tr class="s"><td colspan="3">الخصم ${esc(o.discountPct)}%</td><td class="n">− ${money(o.discAmt)}</td></tr>` : ''}
       <tr class="s"><td colspan="3">قبل الضريبة</td><td class="n">${money(o.afterDisc != null ? o.afterDisc : o.sub)}</td></tr><tr class="s"><td colspan="3">ضريبة القيمة المضافة</td><td class="n">${money(o.vat)}</td></tr>
       <tr class="g"><td colspan="3">الإجمالي شامل الضريبة</td><td class="n">${money(o.total)} ر.س</td></tr></tbody></table></div>
-   </div><div><div class="aph">المستندات — عايني عرض السعر قبل التوقيع</div><div id="sg-docs"></div></div></div>
+   </div><div><div class="aph">المستندات — معاينة عرض السعر قبل التوقيع</div><div id="sg-docs"></div></div></div>
    <label class="ack"><input type="checkbox" id="sg-ack"> اطّلعت على تفاصيل أمر الشراء وعرض السعر والمستندات المرفقة، وأعتمد الأمر بناءً عليها.</label>
    <label class="signlbl">اسم المعتمد</label><input id="sg-name" class="signname" placeholder="الاسم الكامل" autocomplete="off" value="${esc(((o.sigs || [])[1] || {}).name || '')}">
    <label class="signlbl">التوقيع بالإصبع أو القلم أو الماوس</label>
-   <div class="signpad"><canvas id="sg-cv"></canvas><span class="sig-hint" id="sg-hint">وقّع هنا</span><button type="button" class="sig-clear" id="sg-clr">مسح</button></div>
+   <div class="signpad"><canvas id="sg-cv"></canvas><span class="sig-hint" id="sg-hint">التوقيع هنا</span><button type="button" class="sig-clear" id="sg-clr">مسح</button></div>
    <p class="signnote">بعد التوقيع يُقفل الأمر والمستندات المعروضة أعلاه، فلا تُعدّل ولا تُستبدل، ويُسجّل وقت الاعتماد والحساب المستخدم في سجل الأمر.</p>
    <div class="signact"><button class="sbtn sbtn-purple" id="sg-ok">اعتماد وتوقيع</button><button class="sbtn sbtn-outline" id="sg-x">إلغاء</button></div></div>`;
   document.body.appendChild(w); renderSignDocs();
@@ -249,11 +249,11 @@ function openSign(o) {
   document.getElementById('sg-ok').onclick = async () => {
     if (!PROC.poProcSigned(o)) { toast('يلزم توقيع مسؤول المشتريات قبل توقيع الاعتماد'); return; }
     const ds = docsOf('po', o), quotes = ds.filter(d => d.type === 'عرض سعر');
-    if (quotes.length && !quotes.some(d => S.viewed.has(d.id))) { toast('عايني عرض السعر قبل التوقيع'); return; }
-    if (!document.getElementById('sg-ack').checked) { toast('أكّدي الاطلاع على المستندات قبل الاعتماد'); return; }
+    if (quotes.length && !quotes.some(d => S.viewed.has(d.id))) { toast('معاينة عرض السعر قبل التوقيع'); return; }
+    if (!document.getElementById('sg-ack').checked) { toast('تأكيد الاطلاع على المستندات قبل الاعتماد'); return; }
     const name = document.getElementById('sg-name').value.trim();
-    if (!name) { toast('اكتب اسم المعتمد'); document.getElementById('sg-name').focus(); return; }
-    if (!inked) { toast('وقّع في المربع أولاً'); return; }
+    if (!name) { toast('إدخال اسم المعتمد'); document.getElementById('sg-name').focus(); return; }
+    if (!inked) { toast('التوقيع في المربع أولًا'); return; }
     const btn = document.getElementById('sg-ok'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
     const now = Date.now(), img = cv.toDataURL('image/png'), viewed = ds.filter(d => S.viewed.has(d.id)).map(d => d.id);
     const sigs = [...(o.sigs || [{ name: '', date: '', img: '' }, { name: '', date: '', img: '' }])]; sigs[1] = { name, date: today(), img, at: now };
@@ -281,7 +281,7 @@ document.addEventListener('click', async e => {
     const inv = [...(o.inv || [])];
     if (a === 'inv-add') {
       const no = document.getElementById('iv-no').value.trim(), amount = Number(String(document.getElementById('iv-amt').value).replace(/[,،\s]/g, '')) || 0;
-      if (!no || !amount) { toast('اكتبي الرقم والمبلغ'); return; }
+      if (!no || !amount) { toast('إدخال الرقم والمبلغ'); return; }
       const paid = document.getElementById('iv-paid').value === '1';
       inv.push({ id: 'i' + Date.now().toString(36), no, date: document.getElementById('iv-date').value, amount, docId: document.getElementById('iv-doc').value, paid, paidDate: paid ? today() : '', at: Date.now(), by: acct() });
       await invSave(o, inv, `سجّل ${no} بمبلغ ${money(amount)}${paid ? ' (مدفوع)' : ''}`);

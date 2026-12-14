@@ -89,7 +89,7 @@ function dupMap(rows) {
 /* تحتاج معالجة — تعريف موحد في كل الصفحات. ما يدخل فيها: المقفل والتاريخي والمرفوض */
 const ISS = {
   nodate: ['بدون تاريخ', 'الحركة بدون تاريخ، فما تظهر في الشهور والفترات.'],
-  yearout: ['تاريخ خارج سنة الميزانية', 'تاريخ الحركة في سنة غير سنة الميزانية المربوطة فيها، فتُحتسب على سنة الميزانية. راجعي التاريخ أو الميزانية (ما يتغير شي تلقائيًا).'],
+  yearout: ['تاريخ خارج سنة الميزانية', 'تاريخ الحركة في سنة غير سنة الميزانية المربوطة فيها، فتُحتسب على سنة الميزانية. مراجعة التاريخ أو الميزانية (ما يتغير شي تلقائيًا).'],
   noline: ['على ميزانية بدون بند', 'الحركة على ميزانية بدون بند، فما تظهر في استهلاك البنود.'],
   noemp: ['صرف فردي بدون موظف', 'البند خاص بالموظفين (ميلاد، تكريم…) والحركة بدون موظف.'],
   noev: ['صرف جماعي بدون فعالية', 'البند للفعاليات والمناسبات والحركة غير مربوطة بفعالية.'],
@@ -295,7 +295,7 @@ function fixPanel(base, all, y) {
   const src = s => nl.filter(r => r.src === s), SRC = { ic: 'حركات صرف', po: 'أوامر شراء', cust: 'عهدة', pr: 'طلبات شراء' };
   return `<section class="card sp-fix"><div class="sp-fix-grid">${Object.keys(ISS).map(k => { const rs = by(k); return `<button type="button" class="sp-fix-i ${cur === k ? 'on' : ''} ${rs.length ? '' : 'zero'}" data-act="fIss" data-id="${k}" aria-pressed="${cur === k}" title="${esc(ISS[k][1])}"><b class="num">${rs.length}</b><span>${esc(ISS[k][0])}</span><small class="num">${fmt(sumC(rs))} ريال</small></button>`; }).join('')}</div>
     <details class="sp-why"><summary>ليش تظهر هذه الحركات؟ (شرح الملاحظات)</summary><ul>
-      <li><b>تاريخ خارج سنة الميزانية:</b> الحركة تُحتسب على سنة <u>الميزانية</u> المربوطة فيها، مو على تاريخها؛ فحركة بتاريخ ${y + 1} مربوطة بميزانية ${y} تظهر في ${y}. راجعي التاريخ أو الميزانية من الحركة نفسها.</li>
+      <li><b>تاريخ خارج سنة الميزانية:</b> الحركة تُحتسب على سنة <u>الميزانية</u> المربوطة فيها، مو على تاريخها؛ فحركة بتاريخ ${y + 1} مربوطة بميزانية ${y} تظهر في ${y}. مراجعة التاريخ أو الميزانية من الحركة نفسها.</li>
       <li><b>المبلغ غير المربوط ببند (${fmt(sumC(nl))} ريال):</b> ${['ic', 'po', 'cust', 'pr'].filter(s => src(s).length).map(s => `${SRC[s]} <span class="num">${fmt(sumC(src(s)))}</span> ريال (${src(s).length})`).join('، ') || 'لا يوجد'}. أوامر الشراء والعهدة تنحسب تلقائيًا من مصدرها وبندها يجي من الفعالية، فتُربط من زر «ربط بالموظف والبند» داخل الحركة.</li>
       <li><b>تعريف موحّد:</b> «تحتاج معالجة» = الحركات المفتوحة غير المرفوضة وغير التاريخية اللي فيها ملاحظة من القائمة فوق، من كل المصادر. سابقًا كان العداد في العنوان يحسب حركات الصرف فقط (حتى المسودات) والكرت يحسب المحتسب فقط، فيختلف الرقمان.</li>
       <li><b>التاريخية مو ناقصة:</b> المصروف قبل اعتماد الميزانية يُعتمد تصنيفه من «المصروفات التاريخية» فيطلع من هذا التبويب ويبقى في إنفاق السنة.</li>
@@ -352,7 +352,7 @@ async function doClose(p) {
   ops.push({ col: 'ic_archive', data: { id: cid, kind: 'closure', scope: p.scope, label: p.label, year: S.year, keys: c.ok.map(r => r.key), count: c.ok.length, total, at, by, createdAt: at, createdBy: by } });
   const res = await I.writeMany(ops, 'جارٍ الإقفال');
   await I.audit('ic', 'الإقفال المالي', 'إقفال', p.label, `${c.ok.length} حركة · ${fmt(total)} ريال${res.failed ? ` · فشل ${res.failed}` : ''}`);
-  SEL().clear(); toast(res.failed ? `تم مع ${res.failed} فشل — أعيدي المحاولة للباقي` : `تم إقفال ${c.ok.length} حركة`, res.failed ? 'bad' : undefined);
+  SEL().clear(); toast(res.failed ? `تم مع ${res.failed} فشل — إعادة المحاولة للباقي` : `تم إقفال ${c.ok.length} حركة`, res.failed ? 'bad' : undefined);
 }
 /* سجل الحالة لكل حركة (ic_archive بنوع spmeta): يحفظ القديم ويضيف الجديد */
 function metaRec(r, patch) {
@@ -365,15 +365,15 @@ function closeFlow({ scope, rows, label }) {
     `<span></span><span class="actions"><button class="btn" data-close type="button">إلغاء</button><button class="btn pri" id="clGo1" type="button" ${c.ok.length ? '' : 'disabled'}>${c.ok.length ? `اعتماد الإقفال (${c.ok.length} · ${fmt(sumC(c.ok))} ريال)` : 'لا توجد حركات قابلة للإقفال'}</button></span>`,
     m => { $('#clGo1', m).onclick = () => doClose({ scope, rows, label }); });
 }
-/* إعادة الفتح: لمالك النظام فقط، مع ذكر السبب */
+/* إعادة الفتح: لإدارة النظام فقط، مع ذكر السبب */
 function reopenFlow(rows) {
-  if (!isOwnerEd()) { toast('إعادة الفتح لمالك النظام فقط.', 'bad'); return; }
+  if (!isOwnerEd()) { toast('إعادة الفتح لإدارة النظام فقط.', 'bad'); return; }
   rows = rows.filter(r => r.closed); if (!rows.length) return;
   openModal('إعادة فتح مصروفات مقفلة', `<p style="margin:0 0 8px">${rows.length} حركة بمبلغ <b class="num">${fmt(sumC(rows))}</b> ريال ترجع للمتابعة ويصير تعديلها ممكن.</p>
     <label class="f full" for="roR"><span>سبب إعادة الفتح *</span><textarea class="inp" id="roR" rows="3"></textarea></label>`,
     `<span></span><span class="actions"><button class="btn" data-close type="button">إلغاء</button><button class="btn danger" id="roGo" type="button">إعادة الفتح</button></span>`, m => {
       $('#roGo', m).onclick = async () => {
-        const reason = $('#roR', m).value.trim(); if (!reason) { toast('اكتبي سبب إعادة الفتح.', 'bad'); return; }
+        const reason = $('#roR', m).value.trim(); if (!reason) { toast('إدخال سبب إعادة الفتح.', 'bad'); return; }
         const at = nowISO(), by = S.uid || '';
         const ops = rows.map(r => { const ex = r.meta || {}; return { col: 'ic_archive', data: metaRec(r, { closed: false, closedAt: '', closedBy: '', closureId: '', reopenLog: [...(ex.reopenLog || []), { at, by, reason, closedAt: ex.closedAt || '', closedBy: ex.closedBy || '', closureId: ex.closureId || '' }] }) }; });
         const res = await I.writeMany(ops, 'جارٍ إعادة الفتح');
@@ -426,7 +426,7 @@ function histDlg(pre) {
 function dupDlg(k) {
   const { all, dm } = spData(), r = all.find(x => x.key === k), ds = dm[k] || []; if (!r) return;
   const card = x => `<div class="sp-dup"><b>${esc(x.title)}</b><span class="hint">${esc({ ic: 'حركة صرف', po: 'أمر شراء', cust: 'عهدة', pr: 'طلب شراء' }[x.src])} · <span class="num">${esc(x.date || '—')}</span> · ${esc(x.vendor || '—')} · فاتورة ${esc(x.invRaw || '—')}</span><b class="num">${fmt(x.amount)} ريال</b><button class="btn sm" type="button" data-o="${esc(x.key)}">فتح</button></div>`;
-  openModal('احتمال تكرار', `<p class="hint" style="margin:0 0 10px">${esc(ISS.dup[1])} إذا كانت فعلًا نفس المصروف: افتحي حركة الصرف واربطيها بأمر الشراء أو العهدة (يُحتسب مرة واحدة)، أو غيّري حالتها. ما يُحذف شي تلقائيًا.</p>${card(r)}<p class="hint">مشابهة لـ:</p>${ds.map(card).join('')}`,
+  openModal('احتمال تكرار', `<p class="hint" style="margin:0 0 10px">${esc(ISS.dup[1])} إذا كانت فعلًا نفس المصروف: فتح حركة الصرف وربطها بأمر الشراء أو العهدة (يُحتسب مرة واحدة)، أو تغيير حالتها. ما يُحذف شي تلقائيًا.</p>${card(r)}<p class="hint">مشابهة لـ:</p>${ds.map(card).join('')}`,
     `<span></span><span class="actions"><button class="btn" data-close type="button">إغلاق</button>${can('ic') ? '<button class="btn" id="ndGo" type="button">ليست تكرارًا</button>' : ''}</span>`, m => {
       $$('[data-o]', m).forEach(b => b.onclick = () => { const key = b.dataset.o, i = key.indexOf(':'), s = key.slice(0, i), id = key.slice(i + 1); closeModal(); if (s === 'ic') I.icReqForm(D.ic_requests.find(q => q.id === id)); else if (s === 'po') I.poView(id); else if (s === 'cust') I.custView(id); else I.prView(id); });
       const b = $('#ndGo', m); if (b) b.onclick = async () => {
@@ -442,7 +442,7 @@ function colsDlg() {
   const draw = m => { $('#colL', m).innerHTML = c.order.map((k, i) => { const col = COLS.find(x => x.k === k); return `<li><label><input type="checkbox" data-ck="${k}" ${c.hidden.includes(k) ? '' : 'checked'} ${col.fixed ? 'disabled checked' : ''}> ${esc(col.h)}</label><span><button type="button" class="btn sm" data-mv="${i}:-1" aria-label="أعلى" ${i ? '' : 'disabled'}>${ic2('up')}</button><button type="button" class="btn sm" data-mv="${i}:1" aria-label="أسفل" ${i < c.order.length - 1 ? '' : 'disabled'}>${ic2('down')}</button></span></li>`; }).join('');
     $$('[data-ck]', m).forEach(b => b.onchange = () => { const k = b.dataset.ck; c.hidden = b.checked ? c.hidden.filter(x => x !== k) : [...c.hidden, k]; });
     $$('[data-mv]', m).forEach(b => b.onclick = () => { const [i, d] = b.dataset.mv.split(':').map(Number), j = i + d; [c.order[i], c.order[j]] = [c.order[j], c.order[i]]; draw(m); }); };
-  openModal('أعمدة الجدول', `<p class="hint" style="margin:0 0 8px">اختاري الأعمدة الظاهرة ورتبيها. يُحفظ على هذا المتصفح.</p><ul class="sp-cols" id="colL"></ul>`,
+  openModal('أعمدة الجدول', `<p class="hint" style="margin:0 0 8px">اختيار الأعمدة الظاهرة وترتيبها. يُحفظ على هذا المتصفح.</p><ul class="sp-cols" id="colL"></ul>`,
     `<span><button class="btn" type="button" id="colR">الافتراضي</button></span><span class="actions"><button class="btn" data-close type="button">إلغاء</button><button class="btn pri" type="button" id="colS">حفظ</button></span>`, m => {
       draw(m);
       $('#colS', m).onclick = () => { lsSet('vc-ic-spcols', JSON.stringify(c)); closeModal(); render(); };
@@ -467,7 +467,7 @@ function exportRows({ rows, title, sub }, kind) {
 /* نافذة طباعة/PDF بهوية قيمة المالية (مشتركة لكل تقارير التواصل) */
 function printDoc({ title, sub = '', body, landscape }) {
   const w = window.open('', '_blank');
-  if (!w) { toast('المتصفح منع نافذة الطباعة. اسمحي بالنوافذ المنبثقة وأعيدي المحاولة.', 'bad'); return null; }
+  if (!w) { toast('المتصفح منع نافذة الطباعة. السماح بالنوافذ المنبثقة وإعادة المحاولة.', 'bad'); return null; }
   w.document.open();
   w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap">

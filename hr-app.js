@@ -85,7 +85,7 @@ const EV_ST = { planned: 'مخطط لها', prep: 'تحت التجهيز', pendi
 const evIsDone = e => !!e && (e.status === 'done' || e.status === 'closed');
 const EV_TYPES = ['مناسبة وطنية', 'مناسبة إسلامية', 'يوم عالمي', 'مناسبة مؤسسية', 'مناسبة موظفين'];
 const PRIOS = ['عالية', 'متوسطة', 'منخفضة'];
-const ROLES = { admin: 'مالك النظام', all: 'الفريق' };
+const ROLES = { admin: 'إدارة النظام', all: 'الفريق' };
 /* الصلاحيات من access.js (نفسها في firestore.rules) */
 const ACC = window.VC_ACCESS || { team: [], owners: [], edit: {}, hidden: [], names: {}, can: () => false, isHidden: () => false, editorsOf: () => [] };
 const OWNERS = ACC.owners;
@@ -125,7 +125,7 @@ const F = (page, k, d = '') => (S.f[page] && S.f[page][k] != null ? S.f[page][k]
 const setF = (page, k, v) => { (S.f[page] ||= {})[k] = v; };
 const set = () => ({ ...DEF_SETTINGS, ...S.settings });
 
-/* ---------- الصلاحيات: الفريق يعدّل، والإعدادات والاستعادة لصاحبة النظام ---------- */
+/* ---------- الصلاحيات: الفريق يعدّل، والإعدادات والاستعادة لإدارة النظام ---------- */
 const role = () => S.isOwner ? 'admin' : 'all';
 /* القسم في الصلاحيات: طلبات شراء التواصل والموردين جزء من التواصل الداخلي */
 const areaOfSec = sec => sec === 'pr' ? 'ic' : sec === 'gov' ? 'sys' : sec;
@@ -159,11 +159,11 @@ async function audit(sec, entity, action, label, changes = '') {
 }
 function dbErr(e) {
   const c = e && e.code;
-  if (c === 'permission-denied') return 'ما عندك صلاحية التعديل في هذا القسم. لو تحتاجينها كلمي مالك النظام.';
+  if (c === 'permission-denied') return 'لا توجد صلاحية التعديل في هذا القسم. عند الحاجة، يتم التواصل مع إدارة النظام.';
   if (c === 'invalid-argument') return 'البيانات غير صالحة للحفظ.';
-  if (c === 'resource-exhausted') return 'عمليات كثيرة في وقت قصير. انتظري قليلًا ثم أعيدي المحاولة.';
-  if (c === 'unavailable') return 'انقطع الاتصال. تحققي من الإنترنت وأعيدي المحاولة.';
-  return 'تعذّر الحفظ. تحققي من الاتصال وأعيدي المحاولة.';
+  if (c === 'resource-exhausted') return 'عمليات كثيرة في وقت قصير. الانتظار قليلًا ثم إعادة المحاولة.';
+  if (c === 'unavailable') return 'انقطع الاتصال. التحقق من الإنترنت وإعادة المحاولة.';
+  return 'تعذّر الحفظ. الالتحقق من الاتصال وإعادة المحاولة.';
 }
 /* توحيد اسم إدارة الموارد البشرية (رأس المال البشري، الموارد البشريه، HR...) */
 const HR_DEPT = 'إدارة الموارد البشرية';
@@ -195,7 +195,7 @@ async function remove(col, rec, label) {
   toast('تم الحذف');
 }
 async function saveConfig(doc, data, label) {
-  if (!can('sys')) { toast('هذه الإعدادات لصاحبة النظام فقط.', 'bad'); throw new Error('denied'); }
+  if (!can('sys')) { toast('هذه الإعدادات لإدارة النظام فقط.', 'bad'); throw new Error('denied'); }
   try { await S.db.doc('hrConfig/' + doc).set(JSON.parse(JSON.stringify(data))); } catch (e) { toast(dbErr(e), 'bad'); throw e; }
   audit('sys', 'الإعدادات', 'تعديل', label || '');
   toast('حُفظت الإعدادات');
@@ -489,7 +489,7 @@ function openForm({ title, fields, value = {}, onSave, onDelete, readonly, note,
     if (sb) sb.onclick = async () => {
       read();
       const miss = fields.filter(f => f.req && (v[f.k] === '' || v[f.k] == null));
-      if (miss.length) { toast('أكملي الحقول المطلوبة: ' + miss.map(f => f.l).join('، '), 'bad'); return; }
+      if (miss.length) { toast('إكمال الحقول المطلوبة: ' + miss.map(f => f.l).join('، '), 'bad'); return; }
       sb.disabled = true;
       try { await onSave(v); closeModal(); } catch (e) { sb.disabled = false; }
     };
@@ -555,7 +555,7 @@ async function exportXlsx(filename, sheets) {
 function pickFile(accept, multiple) {
   return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; if (multiple) i.multiple = true; i.onchange = () => res(multiple ? [...i.files] : (i.files[0] || null)); i.click(); });
 }
-async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('نُسخ النص'); } catch (e) { toast('تعذّر النسخ — حدّدي النص وانسخيه يدويًا.', 'bad'); } }
+async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('نُسخ النص'); } catch (e) { toast('تعذّر النسخ — تحديد النص ونسخه يدويًا.', 'bad'); } }
 
 /* كتابة دفعات إلى قاعدة البيانات مع شريط تقدم */
 async function writeMany(ops, title = 'جارٍ الحفظ') {
@@ -731,8 +731,8 @@ function render() {
   renderNav(); renderTop();
   const p = PAGES[S.route] || PAGES.home;
   let html;
-  try { html = p.html(); } catch (e) { console.error(e); html = `<div class="banner bad">حدث خطأ في عرض هذه الصفحة. جرّبي صفحة أخرى أو حدّثي الصفحة.</div>`; }
-  const slow = S.slow ? `<div class="banner warn">${ico('alert')}<span>تعذّر الوصول إلى بعض بيانات التواصل الداخلي. تأكدي من تحديث قواعد Firebase.</span></div>` : '';
+  try { html = p.html(); } catch (e) { console.error(e); html = `<div class="banner bad">حدث خطأ في عرض هذه الصفحة. تجربة صفحة أخرى أو تحديث الصفحة.</div>`; }
+  const slow = S.slow ? `<div class="banner warn">${ico('alert')}<span>تعذّر الوصول إلى بعض بيانات التواصل الداخلي. التأكد من تحديث قواعد Firebase.</span></div>` : '';
   const ar = areaOfRoute(S.route), ro = !!ar && ar !== 'sys' && !ACC.can(S.uid, ar);
   document.body.classList.toggle('vc-ro', ro);
   const roBar = ro ? `<div class="banner info vc-ro-bar">${ico('shield')}<span><b>عرض فقط.</b> التعديل في قسم ${esc(ACC.names[ar] || '')} لـ ${esc(ACC.editorsOf(ar).join('، ') || '—')}.</span></div>` : '';
@@ -775,7 +775,7 @@ const KICO = { home: ['cart', 'list', 'clock', 'chart', 'wallet', 'coin'], proc:
 function kicons(root, k) { const ks = KICO[k] || ['chart']; $$('.kpi', root).forEach((el, i) => { if (!el.querySelector('.ico')) el.insertAdjacentHTML('afterbegin', `<span class="ico">${ico(ks[i % ks.length])}</span>`); }); }
 const DPAGE = {
   proc: ['لوحة المشتريات', 'الطلبات والأوامر والصرف حسب الشهر والإدارة', 1],
-  prices: ['سجل أسعار الأصناف', 'آخر سعر وأقل سعر والمورد لكل صنف، من أوامر الشراء · تستفيدين منه في التفاوض', 0],
+  prices: ['سجل أسعار الأصناف', 'آخر سعر وأقل سعر والمورد لكل صنف، من أوامر الشراء · يفيد في التفاوض', 0],
   vend: ['أداء الموردين', 'التسليم في الموعد والعيوب وحجم التعامل لكل مورد، من أوامر الموقع وسجل ملف المتابعة', 1],
   kpi: ['مؤشرات الأداء', 'قياس سنوي تراكمي يتحدث مع كل طلب أو استلام أو اتفاقية · مشتريات العهدة خارج المؤشرات', 1],
   cust: ['العهدة', 'الرصيد والحركات وتصدير نموذج الصندوق النثري', 0],
@@ -785,7 +785,7 @@ const dashBody = k => { const X = DASH(); if (!X) return ''; X.D.year = X.D.ky =
   return (X.D.err ? `<div class="warnbox" style="margin-bottom:14px">${esc(X.D.err)}</div>` : '') + (X.ready() ? X.views[k]() : '<div class="empty">جارٍ تحميل البيانات…</div>'); };
 for (const [k, [t, sub, yr]] of Object.entries(DPAGE)) PAGES[k] = {
   html() { const rb = (k === 'proc' || k === 'cust') ? `<button class="btn keep" id="mrep">${ico('file')}${k === 'cust' ? 'تقرير العهدة الشهري' : 'التقرير الشهري'}</button>` : '';
-    /* لوحة المشتريات تاخذ نفس فلتر الفترة المستخدم في صفحات التواصل (السنة، النصف، الربع، الشهر)، وينحفظ وأنتِ تتنقلين */
+    /* لوحة المشتريات تاخذ نفس فلتر الفترة المستخدم في صفحات التواصل (السنة، النصف، الربع، الشهر)، وينحفظ أثناء التنقل */
     const P = window.ICP, per = k === 'proc' && P ? P.getPer() : '';
     const psel = k === 'proc' && P ? P.perSel(per, 'f_proc_per') : '';
     return head(t + (yr ? ' · ' + (per && P ? P.perLabel(S.year, per) : S.year) : ''), sub, psel + rb + (k === 'proc' ? `<a class="btn" href="index.html#requests">${ico('cart')}فتح مكتب المشتريات</a>` : '')) + dashBody(k); },
@@ -1275,7 +1275,7 @@ PAGES.home = {
     return heroHtml(feat) + head(`متابعة اليوم · ${y}`, 'التواصل الداخلي والمشتريات والعهدة في مكان واحد. كل تكلفة تُحتسب مرة واحدة.', '') +
       homeQuick() + sumRow +
       morningSummaryHtml() + todayTasks() +
-      (empty ? `<div class="banner info">${ico('upload')}<span>بيانات التواصل الداخلي لم تُنقل بعد. انقليها من <a href="#sys-backup">النسخ الاحتياطي</a> بملف النسخة من النظام السابق.</span></div>` : '') +
+      (empty ? `<div class="banner info">${ico('upload')}<span>بيانات التواصل الداخلي لم تُنقل بعد. نقلها من <a href="#sys-backup">النسخ الاحتياطي</a> بملف النسخة من النظام السابق.</span></div>` : '') +
       (alerts.length ? (() => { const sorted = topAlerts(alerts, Infinity), ban = ([t2, x, h]) => `<a class="banner ${t2}" href="#${h}" style="text-decoration:none">${ico(t2 === 'info' ? 'gift' : 'alert')}<span>${esc(x)}</span></a>`;
         return `<section class="card" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('bell')}</span>تنبيهات<small>${alerts.length} تحتاج متابعة</small></h3></div><div class="pad" style="padding-bottom:4px">${sorted.slice(0, HOME_AL_MAX).map(ban).join('')}${sorted.length > HOME_AL_MAX ? `<details class="al-more"><summary class="btn sm" style="margin:2px 0 10px">عرض الكل (${sorted.length})</summary>${sorted.slice(HOME_AL_MAX).map(ban).join('')}</details>` : ''}</div></section>`; })() : '') +
       `<div class="grid g12 mt">
@@ -1425,7 +1425,7 @@ const isEmpLine = id => { const l = D.ic_lines.find(x => x.id === id); if (!l) r
 const subList = v => (Array.isArray(v) ? v : String(v || '').split(/\n|،|,/)).map(s => String(s).trim()).filter(Boolean);
 /* خيارات التفصيل: المحفوظة في البند + المستخدمة سابقًا في حركاته */
 const lineSubs = id => { const l = D.ic_lines.find(x => x.id === id); return [...new Set([...subList(l && l.subItems), ...D.ic_requests.filter(r => r.lineId === id && r.subItem).map(r => r.subItem)])]; };
-const empOpts = () => [['', '— اختاري الموظف —'], ...[...D.ic_employees].sort((a, b) => (a.status === 'left') - (b.status === 'left') || String(a.name).localeCompare(String(b.name), 'ar'))
+const empOpts = () => [['', '— اختيار الموظف —'], ...[...D.ic_employees].sort((a, b) => (a.status === 'left') - (b.status === 'left') || String(a.name).localeCompare(String(b.name), 'ar'))
   .map(e => [e.id, `${e.name}${e.empNo ? ' · ' + e.empNo : ''}${e.status === 'left' ? ' (غادر)' : ''}`])];
 const empById = id => D.ic_employees.find(e => e.id === id) || null;
 /* تطبيع النص العربي للمطابقة: الهمزات والتاء المربوطة والمسافات */
@@ -1448,13 +1448,13 @@ function icReqForm(rec) {
   if (isNew && v.eventId && !v.title) v.title = evName(v.eventId);
   openForm({
     title: isNew ? 'حركة صرف جديدة' : 'حركة صرف' + (!isNew && spClosed('ic', v.id) ? ' (مقفلة)' : ''), value: { ...v, type: spType(v) }, readonly: !can('ic') || (!isNew && spClosed('ic', v.id)),
-    note: (!isNew && spClosed('ic', v.id) ? '<b>هذه الحركة مقفلة ماليًا:</b> للعرض فقط، والتعديل بعد إعادة فتحها من صفحة المصروفات (لمالك النظام مع ذكر السبب).<br>' : '') + 'الربط بالميزانية اختياري: اختاري «خارج الميزانية» وتنحفظ الحركة بدون بند وما تُخصم من أي ميزانية، وتظهر في «صرف بدون ميزانية معتمدة». إذا ارتبطت بطلب شراء، تُحتسب تكلفتها مرة واحدة من هنا.',
+    note: (!isNew && spClosed('ic', v.id) ? '<b>هذه الحركة مقفلة ماليًا:</b> للعرض فقط، والتعديل بعد إعادة فتحها من صفحة المصروفات (لإدارة النظام مع ذكر السبب).<br>' : '') + 'الربط بالميزانية اختياري: اختيار «خارج الميزانية» وتنحفظ الحركة بدون بند وما تُخصم من أي ميزانية، وتظهر في «صرف بدون ميزانية معتمدة». إذا ارتبطت بطلب شراء، تُحتسب تكلفتها مرة واحدة من هنا.',
     fields: [
       { k: 'type', l: 'نوع الحركة', t: 'select', o: Object.entries(SP_TYPES), req: 1 },
       { k: 'title', l: 'البيان', req: 1, full: 1 },
       { k: 'budgetId', l: 'الميزانية', t: 'select', o: () => [['', '— خارج الميزانية / بدون ربط —'], ...yBudgetOpts(0, false)] },
       { k: 'lineId', l: 'البند', t: 'select', o: x => x.budgetId ? lineOpts(x.budgetId) : [['', 'خارج الميزانية']] },
-      { k: 'subItem', l: 'تفصيل الصرف', t: 'list', o: x => lineSubs(x.lineId), show: x => !!x.lineId || !!x.subItem, hint: 'اختاري من القائمة أو اكتبي تفصيلًا جديدًا (مثل: المكافأة، الدرع، الضيافة) ويُحفظ في البند.' },
+      { k: 'subItem', l: 'تفصيل الصرف', t: 'list', o: x => lineSubs(x.lineId), show: x => !!x.lineId || !!x.subItem, hint: 'اختيار من القائمة أو إدخال تفصيل جديد (مثل: المكافأة، الدرع، الضيافة) ويُحفظ في البند.' },
       { k: 'empId', l: 'الموظف', t: 'select', o: () => empOpts(), show: x => isEmpLine(x.lineId) || !!x.empId, hint: x => { const e = empById(x.empId); return e ? [e.dept, e.empNo ? 'الرقم ' + e.empNo : ''].filter(Boolean).join(' · ') : 'يرتبط الصرف بالموظف ويظهر عنده «تم الصرف».'; } },
       { k: 'date', l: 'التاريخ', t: 'date' },
       { k: 'amount', l: 'المبلغ (ريال)', t: 'number', req: 1 },
@@ -1464,8 +1464,8 @@ function icReqForm(rec) {
       { k: 'vendor', l: 'المورد', t: 'list', o: () => D.vendors.map(x => x.name) },
       { k: 'eventId', l: 'الفعالية المرتبطة', t: 'select', o: () => eventOpts(0) },
       { k: 'procId', l: 'طلب الشراء المرتبط', t: 'select', o: () => prOpts(0), hint: x => x.procId ? 'يُحتسب مرة واحدة: طلب الشراء المرتبط لن يُضاف مرة أخرى للإنفاق.' : '' },
-      { k: 'poId', l: 'أمر الشراء الرسمي المرتبط', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? DASH().D.pos.filter(o => o.cat === 'التواصل الداخلي' && o.status !== 'cancelled').map(o => [o.id, `${PROC.displayNo(o)} · ${o.vendorName || ''} (${fmt(o.total)})`]) : [])], hint: x => x.poId ? 'أمر الشراء المرتبط لن يُحتسب مرة ثانية.' : 'أوامر الشراء المصنفة «التواصل الداخلي» تُحتسب تلقائيًا؛ اربطيها هنا فقط إذا سجلتِ نفس المبلغ في هذا الطلب.' },
-      { k: 'custId', l: 'حركة العهدة المرتبطة', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? (DASH().D.ctx || []).filter(t => t.cat === 'التواصل الداخلي' && t.icLink && (t.type === 'exp' || t.type === 'fin')).map(t => [t.id, `${t.date || ''} · ${t.desc || 'مصروف عهدة'} (${fmt(num(t.amount))})`]) : [])], hint: x => x.custId ? 'حركة العهدة المرتبطة لن تُحتسب مرة ثانية.' : 'حركات العهدة بتصنيف «التواصل الداخلي» تُحتسب تلقائيًا؛ اربطيها هنا فقط إذا سجلتِ نفس المبلغ في هذا الطلب.' },
+      { k: 'poId', l: 'أمر الشراء الرسمي المرتبط', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? DASH().D.pos.filter(o => o.cat === 'التواصل الداخلي' && o.status !== 'cancelled').map(o => [o.id, `${PROC.displayNo(o)} · ${o.vendorName || ''} (${fmt(o.total)})`]) : [])], hint: x => x.poId ? 'أمر الشراء المرتبط لن يُحتسب مرة ثانية.' : 'أوامر الشراء المصنفة «التواصل الداخلي» تُحتسب تلقائيًا؛ الربط هنا فقط عند تسجيل نفس المبلغ في هذا الطلب.' },
+      { k: 'custId', l: 'حركة العهدة المرتبطة', t: 'select', o: () => [['', '— غير مرتبط —'], ...(DASH() ? (DASH().D.ctx || []).filter(t => t.cat === 'التواصل الداخلي' && t.icLink && (t.type === 'exp' || t.type === 'fin')).map(t => [t.id, `${t.date || ''} · ${t.desc || 'مصروف عهدة'} (${fmt(num(t.amount))})`]) : [])], hint: x => x.custId ? 'حركة العهدة المرتبطة لن تُحتسب مرة ثانية.' : 'حركات العهدة بتصنيف «التواصل الداخلي» تُحتسب تلقائيًا؛ الربط هنا فقط عند تسجيل نفس المبلغ في هذا الطلب.' },
       { k: 'number', l: 'رقم الطلب' }, { k: 'invoiceNo', l: 'رقم الفاتورة' }, { k: 'paidDate', l: 'تاريخ السداد', t: 'date' }, { k: 'dueDate', l: 'موعد استحقاق السداد', t: 'date', hint: 'اختياري: للتنبيه قبل موعد السداد' },
       { k: 'payMethod', l: 'طريقة الدفع', t: 'select', o: [['', '—'], ...Object.entries(PAY_M)] },
       { k: 'links', l: 'روابط المرفقات (اختياري)', t: 'textarea', full: 1, rows: 2, hint: 'رابط في كل سطر: الفاتورة أو عرض السعر في OneDrive أو SharePoint. الروابط تبقى خاصة بحساب الشركة.' },
@@ -1544,7 +1544,7 @@ function budgetForm(rec) {
       { k: 'start', l: 'بداية الفترة', t: 'date' }, { k: 'end', l: 'نهاية الفترة', t: 'date' }, { k: 'amount', l: 'المبلغ المعتمد/المقترح', t: 'number', hint: 'اتركيه فارغًا ليُحسب من مجموع البنود' }, { k: 'approvedOn', l: 'تاريخ الاعتماد', t: 'date' },
       { k: 'source', l: 'المصدر', full: 1 }, { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }, { k: 'letterIntro', l: 'مقدمة خطاب طلب الاعتماد (اختياري)', t: 'textarea', full: 1, rows: 4 }],
     onSave: x => save('ic_budgets', { ...x, year: num(x.year), amount: x.amount === '' ? D.ic_lines.filter(l => l.budgetId === x.id).reduce((a, l) => a + num(l.amount), 0) : num(x.amount) }, x.label),
-    onDelete: isNew ? null : async x => { if (D.ic_lines.some(l => l.budgetId === x.id)) { toast('احذفي بنود الميزانية أولًا.', 'bad'); return; } await remove('ic_budgets', x, x.label); closeModal(); }
+    onDelete: isNew ? null : async x => { if (D.ic_lines.some(l => l.budgetId === x.id)) { toast('حذف بنود الميزانية أولًا.', 'bad'); return; } await remove('ic_budgets', x, x.label); closeModal(); }
   });
 }
 function lineForm(rec) {
@@ -1631,7 +1631,7 @@ PAGES['ic-dashboard'] = {
       { empty: 'لا توجد بنود لهذه الميزانية', click: l => 'ln:' + l.id, total: ['الإجمالي', fmt0(ls.reduce((a, l) => a + num(l.amount), 0)), fmt0(ic.byB[b.id].spent), fmt0(ic.byB[b.id].committed), fmt0(num(b.amount) - ic.byB[b.id].spent - ic.byB[b.id].committed), '', ''] });
     const budSec = b => { const u = ic.byB[b.id], ls = ic.lines.filter(l => l.budgetId === b.id), ub = u.spent + u.committed;
       const un = ic.ent.filter(e => e.budgetId === b.id && !ic.byL[e.lineId] && !e.hist);
-      return `<section class="card mt"><div class="card-h"><h3>${esc(b.label)} ${stChip(B_ST, b.status, ['approved'], ['closed'])}<small>${esc(dateAr(b.start))} – ${esc(dateAr(b.end))}${b.approvedOn ? ' · اعتماد ' + esc(dateAr(b.approvedOn)) : ''} · اضغطي البند لعرض حركاته</small></h3>
+      return `<section class="card mt"><div class="card-h"><h3>${esc(b.label)} ${stChip(B_ST, b.status, ['approved'], ['closed'])}<small>${esc(dateAr(b.start))} – ${esc(dateAr(b.end))}${b.approvedOn ? ' · اعتماد ' + esc(dateAr(b.approvedOn)) : ''} · النقر على البند لعرض حركاته</small></h3>
         <div style="min-width:220px">${pbar(ub, num(b.amount))}<div class="hint num">${fmt0(ub)} من ${fmt0(b.amount)} ريال</div></div></div>
         ${lineTable(b, ls)}
         ${un.length ? `<div class="pad hint">صرف غير مربوط ببند: <b class="num">${fmt0(un.reduce((a, e) => a + e.amount, 0))} ريال</b> (${un.map(e => esc(e.title)).slice(0, 4).join('، ')}) · <a href="#ic-spend" data-act="needLink">ربطها ‹</a></div>` : ''}</section>`; };
@@ -1648,7 +1648,7 @@ PAGES['ic-dashboard'] = {
         ${stat({ icon: 'clock', val: fmt0(cm), unit: 'ريال', lbl: 'الملتزم به', delta: outside ? (histSum ? `خارج المعتمد ${fmt0(outside)} ريال (منها تاريخية ${fmt0(histSum)})` : `بدون ميزانية ${fmt0(outside)} ريال`) : 'ينقص المتاح' })}
         ${stat({ icon: 'chart', val: fmt0(avail), unit: 'ريال', lbl: 'المتاح', tone: avail < 0 ? 'bad' : '', delta: avail < 0 ? 'تجاوز للميزانية' : A ? `${pct(avail, A).toFixed(0)}% من المعتمد` : '' })}</div>`, body = `
       ${icPace(appr, used, A)}
-      ${appr.map(budSec).join('') || (ic.budgets.length ? `<div class="card mt empty">لا توجد ميزانية معتمدة لسنة ${y}.</div>` : `<div class="card mt empty">لا توجد ميزانيات لسنة ${y}. <a href="#ic-setup">أضيفي ميزانية</a></div>`)}
+      ${appr.map(budSec).join('') || (ic.budgets.length ? `<div class="card mt empty">لا توجد ميزانية معتمدة لسنة ${y}.</div>` : `<div class="card mt empty">لا توجد ميزانيات لسنة ${y}. <a href="#ic-setup">إضافة ميزانية</a></div>`)}
       ${unkSec}${propSec}
       <div class="grid g21 mt"><section class="card"><div class="card-h"><h3>الإنفاق الشهري ${y}</h3></div><div class="pad"><div class="fig" id="icChart"></div></div></section>
         <section class="card"><div class="card-h"><h3>الفعاليات المنفذة<small>${done.length} من ${evs.length} فعالية</small></h3><a class="more" href="#ic-events" style="text-decoration:none">كل الفعاليات ‹</a></div>${table([{ h: 'التاريخ', v: e => esc(e.date), nw: 1 }, { h: 'الفعالية', v: e => esc(e.name) }, { h: 'التكلفة', n: 1, v: e => fmt0(eventCost(e.id).filter(x => x.paid).reduce((a, x) => a + x.amount, 0) || e.costSpent) }], done, { empty: 'لا توجد فعاليات منفذة' })}</section></div>
@@ -1845,10 +1845,10 @@ function linkForm(src, id) {
   const v = { id: lid, kind: 'link', src, srcId: id, budgetId: e.budgetId || '', lineId: e.lineId || '', subItem: e.subItem || '', empId: e.empId || '', empName: e.empName || (empById(e.empId) || {}).name || '', dept: e.dept || '', eventId: e.eventId || '', note: (ex && ex.note) || '' };
   openForm({
     title: 'ربط الصرف بالتواصل الداخلي', value: v, readonly: !can('ic') || spClosed(src, id),
-    note: `<span><b>${esc(e.title)}</b> · <span class="num">${fmt(e.amount)}</span> ريال${e.date ? ' · <span class="num">' + esc(e.date) + '</span>' : ''}<br>من ${LNK_SRC[src]}: المبلغ والفاتورة يتعدلون من هناك. هنا تحددين الموظف والبند والتفصيل، والمبلغ يُحتسب مرة واحدة.${ex ? ' زر «حذف» يلغي الربط فقط.' : ''}</span>`,
+    note: `<span><b>${esc(e.title)}</b> · <span class="num">${fmt(e.amount)}</span> ريال${e.date ? ' · <span class="num">' + esc(e.date) + '</span>' : ''}<br>من ${LNK_SRC[src]}: المبلغ والفاتورة يتعدلون من هناك. هنا يتم تحديد الموظف والبند والتفصيل، والمبلغ يُحتسب مرة واحدة.${ex ? ' زر «حذف» يلغي الربط فقط.' : ''}</span>`,
     fields: [
       { k: 'budgetId', l: 'الميزانية', t: 'select', o: () => [['', '— حسب تاريخ الحركة —'], ...yBudgetOpts(0, false)] },
-      { k: 'lineId', l: 'البند', t: 'select', o: x => x.budgetId ? lineOpts(x.budgetId) : [['', '— اختاري الميزانية أولًا —']] },
+      { k: 'lineId', l: 'البند', t: 'select', o: x => x.budgetId ? lineOpts(x.budgetId) : [['', '— اختيار الميزانية أولًا —']] },
       { k: 'subItem', l: 'تفصيل الصرف', t: 'list', o: x => lineSubs(x.lineId), show: x => !!x.lineId || !!x.subItem },
       src === 'cust'
         ? { k: 'empName', l: 'اسم الموظف (اختياري)', t: 'text' }
@@ -1882,7 +1882,7 @@ function prView(id) {
 /* عرض للقراءة فقط: أمر شراء رسمي من مكتب المشتريات، مع رابط لمصدره */
 function poView(id) {
   const X = DASH(), o = X ? X.D.pos.find(x => x.id === id) : null, e = M().entries.find(x => x.src === 'po' && x.id === id); if (!o || !e) return;
-  openModal(`أمر شراء ${PROC.displayNo(o)}`, `<div class="banner info">${ico('link')}<span>من مكتب المشتريات، مصنف «التواصل الداخلي». ${e.paid ? 'مقفل ومحتسب مصروفًا فعليًا مرة واحدة.' : 'ملتزم به وينقص المتاح، ويُحتسب فعليًا عند الإقفال.'} للتعديل افتحيه من مصدره.</span></div>
+  openModal(`أمر شراء ${PROC.displayNo(o)}`, `<div class="banner info">${ico('link')}<span>من مكتب المشتريات، مصنف «التواصل الداخلي». ${e.paid ? 'مقفل ومحتسب مصروفًا فعليًا مرة واحدة.' : 'ملتزم به وينقص المتاح، ويُحتسب فعليًا عند الإقفال.'} للتعديل فتحه من مصدره.</span></div>
     <dl class="kv"><dt>المورد</dt><dd>${esc(o.vendorName || '—')}</dd><dt>التاريخ</dt><dd>${esc(dateAr(e.date))}</dd><dt>المبلغ</dt><dd class="num"><b>${fmt(e.amount)} ريال</b></dd>
       <dt>الحالة</dt><dd>${esc((X.PO_ST || {})[o.status] || o.status || '—')}</dd><dt>الفعالية</dt><dd>${e.eventId ? `<span class="chip occ">${esc(evName(e.eventId))}</span>` : '—'}</dd>
       <dt>الميزانية</dt><dd>${e.budgetId ? esc(budName(e.budgetId)) + (e.lineId ? ' · ' + esc(lineName(e.lineId)) : '') : 'خارج الميزانية'}</dd></dl>`,
@@ -1992,7 +1992,7 @@ function empListHtml() {
     const rows = D.ic_employees.filter(e => (!dp || e.dept === dp) && (!st || (e.status || 'active') === st) && match(q, e.name, e.empNo, e.dept, e.title)).sort((a, b) => num(a.empNo) - num(b.empNo));
     const depts = [...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))].sort();
     const nextBd = e => { const bd = e.birthDate ? e.birthDate.slice(5) : e.birthday; if (!bd) return ''; let d = `${yOf(t)}-${bd}`; if (d < t) d = `${yOf(t) + 1}-${bd}`; return daysBetween(t, d); };
-    return `<p class="hint" style="margin:0 0 10px">${rows.length} موظف · الميلاد والانضمام ومناسبات الخدمة. اضغطي الموظف لعرض بياناته واستحقاقاته.</p>
+    return `<p class="hint" style="margin:0 0 10px">${rows.length} موظف · الميلاد والانضمام ومناسبات الخدمة. النقر على الموظف لعرض بياناته واستحقاقاته.</p>
       <div class="filters">${search(pg, 'بحث بالاسم أو الرقم')}${sel(pg, 'dp', depts.map(d => [d, d]), 'كل الإدارات')}${sel(pg, 'st', [['active', 'على رأس العمل'], ['left', 'غادر']], 'كل الحالات')}</div>
       <section class="card">${table([{ h: '#', v: e => esc(e.empNo ?? ''), n: 1 }, { h: 'الاسم', v: e => `<b>${esc(e.name)}</b>${e.needsReview ? ' <span class="chip warn">للمراجعة</span>' : ''}<div class="hint">${esc(e.title || '')}</div>` },
         { h: 'الإدارة', v: e => esc(e.dept || '—') }, { h: 'الانضمام', v: e => e.joinDate ? `${esc(e.joinDate)}<div class="hint">${Math.max(0, Math.floor(daysBetween(e.joinDate, t) / 365.25))} سنة خدمة</div>` : '—', nw: 1 },
@@ -2083,7 +2083,7 @@ function govForm(rec) {
       { k: 'startDate', l: 'تاريخ الإصدار / البداية', t: 'date' },
       { k: 'expiryDate', l: 'تاريخ الانتهاء', t: 'date', req: 1 },
       { k: 'renewalDate', l: 'تاريخ التجديد المستهدف', t: 'date' },
-      { k: 'alertDays', l: 'مهلة تنبيه أبكر (أيام، اختياري)', t: 'number', hint: 'التنبيه الأساسي قبل 90 و60 و30 يومًا. أدخلي رقمًا أكبر من 90 لتنبيه أبكر.' },
+      { k: 'alertDays', l: 'مهلة تنبيه أبكر (أيام، اختياري)', t: 'number', hint: 'التنبيه الأساسي قبل 90 و60 و30 يومًا. إدخال رقم أكبر من 90 لتنبيه أبكر.' },
       { k: 'ownerText', l: 'المسؤول (نص اختياري)' },
       { k: 'status', l: 'الحالة', t: 'select', o: Object.entries(GOV_ST) },
       { k: 'value', l: 'القيمة / الرسوم (ريال، اختياري)', t: 'number' },
@@ -2163,7 +2163,7 @@ PAGES['ic-plan'] = {
     const y = S.year, ic = icYear(y), all = annivs(y), ed = can('ic');
     const elig = l => { for (const [k, re] of Object.entries(ENT_LINE)) if (re.test(l.name)) { const r = all.filter(a => a.kind === k); return { k, n: r.length, exp: r.reduce((s, a) => s + a.amount, 0) }; } return null; };
     const inp = (l, k, w, n) => ed ? `<input class="inp pl-inp${n ? ' num' : ''}" id="pl_${esc(k)}_${esc(l.id)}" data-pl="${k}" data-id="${esc(l.id)}" value="${esc(l[k] ?? '')}" aria-label="${esc({ name: 'اسم البند', qty: 'العدد', unit: 'تكلفة الوحدة', amount: 'المبلغ' }[k])} — ${esc(l.name)}" style="min-width:${w}px" ${n ? 'inputmode="decimal"' : ''}>` : esc(k === 'amount' ? fmt(l[k]) : l[k] || '');
-    return head(`تخطيط الميزانية ${y}`, ed ? 'عدّلي العدد والوحدة والمبلغ مباشرة في الجدول، ويُحفظ عند الخروج من الخانة. إذا كان العدد والوحدة أرقامًا يُحسب المبلغ تلقائيًا، وخطاب طلب الاعتماد يتحدث فورًا.' : 'مقارنة مبالغ البنود بعدد المستحقين الفعلي من سجل الموظفين.', `<a class="btn" href="#ic-request">${ico('file')}خطاب طلب الاعتماد</a>`) +
+    return head(`تخطيط الميزانية ${y}`, ed ? 'تعديل العدد والوحدة والمبلغ مباشرة في الجدول، ويُحفظ عند الخروج من الخانة. إذا كان العدد والوحدة أرقامًا يُحسب المبلغ تلقائيًا، وخطاب طلب الاعتماد يتحدث فورًا.' : 'مقارنة مبالغ البنود بعدد المستحقين الفعلي من سجل الموظفين.', `<a class="btn" href="#ic-request">${ico('file')}خطاب طلب الاعتماد</a>`) +
       (ic.budgets.map(b => { const ls = ic.lines.filter(l => l.budgetId === b.id);
         return `<section class="card mt"><div class="card-h"><h3>${esc(b.label)} ${stChip(B_ST, b.status, ['approved'], ['closed'])}</h3><span class="num">${fmt(b.amount)} ريال</span></div>${apWarn(b)}
         ${table([{ h: 'البند', v: l => ed ? inp(l, 'name', 170) : `<b>${esc(l.name)}</b>` }, { h: 'العدد', v: l => inp(l, 'qty', 80) }, { h: 'تكلفة الوحدة', v: l => inp(l, 'unit', 90) }, { h: 'المبلغ', n: 1, v: l => inp(l, 'amount', 100, 1) },
@@ -2200,7 +2200,7 @@ PAGES['ic-plan'] = {
       del: async id => {
         const l = D.ic_lines.find(x => x.id === id); if (!l) return;
         const n = D.ic_requests.filter(r => r.lineId === id).length + D.pr_requests.filter(p => p.icLineId === id).length;
-        if (n) { toast(`ما يمكن حذف «${l.name}»: عليه ${n} حركة صرف. انقليها لبند آخر أولًا من صفحة المصروفات.`, 'bad'); return; }
+        if (n) { toast(`ما يمكن حذف «${l.name}»: عليه ${n} حركة صرف. نقلها لبند آخر أولًا من صفحة المصروفات.`, 'bad'); return; }
         if (await confirmBox(`حذف البند «${l.name}» (${fmt(l.amount)} ريال) من الميزانية؟`, 'حذف')) { await remove('ic_lines', l, l.name); await syncBudget(l.budgetId); }
       }
     });
@@ -2220,14 +2220,14 @@ function letterData(b) {
 function introNote(b, total) {
   if (!b.letterIntro || b.approval) return '';
   const nums = (String(b.letterIntro).match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => num(x)).filter(n => n >= 1000);
-  return nums.length && !nums.some(n => Math.abs(n - total) < .005) ? `<div class="banner warn" style="margin-bottom:12px">${ico('alert')}<span>المقدمة المخصصة فيها مبلغ (${nums.map(n => fmt(n)).join('، ')}) يختلف عن الإجمالي الحالي ${fmt(total)} ريال. راجعيها من «تعديل المقدمة».</span></div>` : '';
+  return nums.length && !nums.some(n => Math.abs(n - total) < .005) ? `<div class="banner warn" style="margin-bottom:12px">${ico('alert')}<span>المقدمة المخصصة فيها مبلغ (${nums.map(n => fmt(n)).join('، ')}) يختلف عن الإجمالي الحالي ${fmt(total)} ريال. مراجعتها من «تعديل المقدمة».</span></div>` : '';
 }
 PAGES['ic-request'] = {
   html() {
     const y = S.year, bs = D.ic_budgets.filter(b => Number(b.year) === y);
     const bid = F('ic-request', 'b') || (bs.find(b => b.status === 'proposed') || bs.find(b => b.status === 'approved') || bs[0] || {}).id;
     const b = bs.find(x => x.id === bid);
-    if (!b) return head('طلب اعتماد الميزانية') + `<div class="card empty">لا توجد ميزانية لسنة ${y}. <a href="#ic-setup">أضيفي ميزانية مقترحة</a></div>`;
+    if (!b) return head('طلب اعتماد الميزانية') + `<div class="card empty">لا توجد ميزانية لسنة ${y}. <a href="#ic-setup">إضافة ميزانية مقترحة</a></div>`;
     const { st, ls, total, intro, ap } = letterData(b), ed = can('ic');
     const signBtn = ed && !ap && b.status !== 'closed' ? `<button class="btn pri" data-act="sign">${ico('edit')}اعتماد وتوقيع</button>` : '';
     const unBtn = ap && S.isOwner && ed ? `<button class="btn danger" data-act="unsign">إلغاء الاعتماد</button>` : '';
@@ -2254,7 +2254,7 @@ PAGES['ic-request'] = {
 function signDlg(b) {
   if (!b || !can('ic')) return;
   const BC = window.BC;
-  if (!BC || !BC.sigPad) { toast('تعذّر تحميل أداة التوقيع. حدّثي الصفحة وأعيدي المحاولة.', 'bad'); return; }
+  if (!BC || !BC.sigPad) { toast('تعذّر تحميل أداة التوقيع. تحديث الصفحة وإعادة المحاولة.', 'bad'); return; }
   const { total } = letterData(b);
   openModal('اعتماد وتوقيع الميزانية', `<p style="margin:0 0 10px">اعتماد «${esc(b.label)}» بإجمالي <b class="num">${fmt(total)}</b> ريال. يُحفظ الخطاب كما هو الآن مع التوقيع، وتصير حالة الميزانية «معتمدة».</p>
     <form class="form" id="sgF" novalidate><label class="f" for="sgN"><span>اسم المعتمد *</span><input class="inp" id="sgN" value="${esc(b.signName || '')}" autocomplete="off"></label>
@@ -2266,7 +2266,7 @@ function signDlg(b) {
       $('#sgX', m).onclick = () => pad && pad.clear();
       $('#sgOk', m).onclick = async () => {
         const name = $('#sgN', m).value.trim(), title = $('#sgT', m).value.trim();
-        if (!name) { toast('اكتبي اسم المعتمد.', 'bad'); return; }
+        if (!name) { toast('إدخال اسم المعتمد.', 'bad'); return; }
         if (!pad || pad.isEmpty()) { toast('التوقيع مطلوب.', 'bad'); return; }
         const btn = $('#sgOk', m); btn.disabled = true;
         const cur = D.ic_budgets.find(x => x.id === b.id) || b, d = letterData({ ...cur, approval: null }), at = nowISO();
@@ -2280,7 +2280,7 @@ function signDlg(b) {
       };
     });
 }
-/* إلغاء الاعتماد: لمالك النظام فقط. الاعتماد القديم ينحفظ في approvalHistory والحالة ترجع «مقترحة» */
+/* إلغاء الاعتماد: لإدارة النظام فقط. الاعتماد القديم ينحفظ في approvalHistory والحالة ترجع «مقترحة» */
 async function unsignBudget(b) {
   if (!b || !b.approval || !S.isOwner) return;
   if (!await confirmBox(`إلغاء اعتماد «${b.label}»؟ يرجع الخطاب قابلًا للتعديل وتصير الحالة «مقترحة»، ويبقى الاعتماد السابق محفوظًا في السجل.`, 'إلغاء الاعتماد')) return;
@@ -2297,7 +2297,7 @@ const LETTER_CSS = `.pdfl p{margin:0 0 10px}.pdfl table{width:100%;border-collap
 function letterPrint(b) {
   if (!b) return;
   const { st, ls, total, intro, ap } = letterData(b), w = window.open('', '_blank');
-  if (!w) { toast('المتصفح منع نافذة الطباعة. اسمحي بالنوافذ المنبثقة أو استخدمي «تنزيل PDF».', 'bad'); return; }
+  if (!w) { toast('المتصفح منع نافذة الطباعة. السماح بالنوافذ المنبثقة أو استخدام «تنزيل PDF».', 'bad'); return; }
   w.document.open();
   w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc('طلب اعتماد ' + (b.label || ''))}</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap">
@@ -2342,7 +2342,7 @@ async function letterPdf(b, btn) {
     });
     const name = `طلب-اعتماد-${String(b.label || b.year || '').replace(/[\\/:*?"<>|]+/g, '-').trim()}`;
     pdf.setProperties({ title: name }); pdf.save(name + '.pdf'); toast('تم تجهيز ملف PDF');
-  } catch (e) { console.error(e); toast('تعذّر إنشاء ملف PDF. تحققي من الاتصال وأعيدي المحاولة.', 'bad'); }
+  } catch (e) { console.error(e); toast('تعذّر إنشاء ملف PDF. الالتحقق من الاتصال وإعادة المحاولة.', 'bad'); }
   finally { host.remove(); if (btn) { btn.disabled = false; btn.innerHTML = old; } }
 }
 /* ختم «معتمد» بالبنفسجي مع التاريخ والاسم (أنماط مضمّنة عشان يطلع في PDF والطباعة) */
@@ -2369,7 +2369,7 @@ PAGES['ic-setup'] = {
       <section class="card">${b ? `<div class="card-h"><h3>${esc(b.label)}<small>${esc(b.source || '')}</small></h3><span class="actions"><button class="btn sm" data-act="editB">${ico('edit')}الميزانية</button><button class="btn sm pri" data-act="newL">${ico('plus')}بند</button></span></div>
         ${b.note ? `<div class="pad hint" style="padding-bottom:0">${esc(b.note)}</div>` : ''}
         ${table([{ h: '#', v: l => esc(l.order ?? '') }, { h: 'البند', v: l => `<b>${esc(l.name)}</b>${subList(l.subItems).length ? `<div class="hint">التفصيل: ${subList(l.subItems).map(esc).join('، ')}</div>` : ''}${isEmpLine(l.id) ? ' <span class="chip co">بالموظف</span>' : ''}` }, { h: 'العدد', v: l => esc(l.qty || '') }, { h: 'الوحدة', v: l => esc(l.unit || '') }, { h: 'المبلغ', n: 1, v: l => fmt(l.amount) }], ls,
-          { empty: 'لا توجد بنود', click: l => 'l:' + l.id, total: ['', 'الإجمالي', '', '', fmt(ls.reduce((s, l) => s + num(l.amount), 0))] })}` : '<div class="empty">اختاري ميزانية</div>'}</section></div>`;
+          { empty: 'لا توجد بنود', click: l => 'l:' + l.id, total: ['', 'الإجمالي', '', '', fmt(ls.reduce((s, l) => s + num(l.amount), 0))] })}` : '<div class="empty">اختيار ميزانية</div>'}</section></div>`;
   },
   mount(root) {
     const cur = () => F('ic-setup', 'b') || (D.ic_budgets.find(b => Number(b.year) === S.year) || {}).id;
@@ -2438,7 +2438,7 @@ async function importSpendXlsx(file, replace) {
   if (!raw.length) { toast('الملف فارغ', 'bad'); return; }
   const keys = Object.keys(raw[0]), col = name => keys.find(k => normAr(k) === normAr(name));
   const K = Object.fromEntries(SPEND_COLS.map(c => [c, col(c)]));
-  if (!K['المبلغ'] || !K['البند'] && !K['البيان']) { toast('لازم يكون في الملف عمود «المبلغ» وعمود «البند» أو «البيان». نزّلي القالب من نفس الصفحة.', 'bad'); return; }
+  if (!K['المبلغ'] || !K['البند'] && !K['البيان']) { toast('لازم يكون في الملف عمود «المبلغ» وعمود «البند» أو «البيان». تنزيل القالب من نفس الصفحة.', 'bad'); return; }
   const g = (r, c) => K[c] ? r[K[c]] : '';
   const dt = v => v instanceof Date ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}` : /^\d{4}-\d\d-\d\d/.test(String(v)) ? String(v).slice(0, 10) : /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(v).trim()) ? String(v).trim().split('/').reverse().map(x => x.padStart(2, '0')).join('-') : '';
   const budFor = (label, d) => { const n = normAr(label); if (n) { const b = D.ic_budgets.find(x => normAr(x.label) === n); if (b) return b; }
@@ -2487,7 +2487,7 @@ async function importSpendXlsx(file, replace) {
       ${warn.noLine.size ? li(`<span style="color:var(--warn)">بنود غير موجودة في الميزانية المعتمدة (تنحفظ بدون بند): ${[...warn.noLine].map(esc).join('، ')}</span>`) : ''}
       ${warn.noEmp.size ? li(`<span style="color:var(--warn)">موظفون ما لقيتهم في السجل (ينحفظ الاسم كمستفيد فقط): ${[...warn.noEmp].map(esc).join('، ')}</span>`) : ''}
       ${warn.noDate ? li(`<span style="color:var(--warn)">حركات بدون تاريخ: ${warn.noDate}</span>`) : ''}${warn.noBudget ? li(`<span style="color:var(--warn)">حركات بدون ميزانية: ${warn.noBudget}</span>`) : ''}
-      ${other.length ? li(`تبقى محتسبة من المشتريات والعهدة لسنة ${y}: <span class="num">${other.length}</span> حركة بمبلغ <span class="num">${fmt(other.reduce((a, x) => a + x.amount, 0))}</span> ريال. تأكدي إنها مو مكررة مع الملف.`) : ''}
+      ${other.length ? li(`تبقى محتسبة من المشتريات والعهدة لسنة ${y}: <span class="num">${other.length}</span> حركة بمبلغ <span class="num">${fmt(other.reduce((a, x) => a + x.amount, 0))}</span> ريال. التأكد إنها مو مكررة مع الملف.`) : ''}
       ${dupRows.length ? li(`<span style="color:var(--warn)">تشابه قوي مع سجلات محتسبة من العهدة/المشتريات: <b class="num">${dupRows.length}</b> حركة بمبلغ <b class="num">${fmt(dupRows.reduce((a, r) => a + r.amount, 0))}</b> ريال (${dupRows.slice(0, 3).map(r => `صف ${r.row}: ${esc(simLabel(dupMap[r.id]))}`).join('؛ ')}${dupRows.length > 3 ? '…' : ''}).</span>`) : ''}</ul>
     ${dupRows.length ? '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="spDup" checked> ربط الحركات المتشابهة بسجلات العهدة/أوامر الشراء كنسخة منها، فلا تُحتسب مرتين</label>' : ''}`;
   openModal('استيراد المصروفات من Excel', html, `<span></span><span class="actions"><button class="btn" data-close type="button">إلغاء</button><button class="btn ${replace ? 'danger' : 'pri'}" id="spGo" type="button">${replace ? 'حذف واستيراد' : 'استيراد'}</button></span>`, m => {
@@ -2521,9 +2521,9 @@ async function importFile(mode) {
 }
 PAGES['ic-import'] = {
   html() {
-    return head('الاستيراد', 'انقلي بيانات نظام التواصل الداخلي، أو حدّثي الموظفين من Excel.') +
+    return head('الاستيراد', 'نقل بيانات نظام التواصل الداخلي، أو تحديث الموظفين من Excel.') +
       `<div class="grid g2"><section class="card pad"><h3 style="margin-top:0">من نسخة احتياطية</h3>
-        <ol style="margin:0 0 12px;padding-inline-start:20px;color:var(--muted);font-size:14px"><li>افتحي النظام السابق ← «النسخ الاحتياطي» ← تنزيل JSON.</li><li>اختاري الملف هنا. تُنقل الميزانيات والبنود والفعاليات وطلبات الصرف والموظفون والقوالب والملاحظات وطلبات الشراء والموردون.</li></ol>
+        <ol style="margin:0 0 12px;padding-inline-start:20px;color:var(--muted);font-size:14px"><li>فتح النظام السابق ← «النسخ الاحتياطي» ← تنزيل JSON.</li><li>اختيار الملف هنا. تُنقل الميزانيات والبنود والفعاليات وطلبات الصرف والموظفون والقوالب والملاحظات وطلبات الشراء والموردون.</li></ol>
         <button class="btn pri" data-act="oldFile">${ico('upload')}اختيار ملف النسخة</button>
         <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="impRep"> استبدال بيانات التواصل الحالية بالكامل (بدل الدمج)</label>
         <p class="hint">الدمج يحدّث السجلات بنفس المعرّف ويضيف الجديد دون حذف شيء.</p></section>
@@ -2575,7 +2575,7 @@ PAGES['sys-config'] = {
   html() {
     const s = set(), ok = can('sys'), dis = ok ? '' : 'disabled';
     const f = (k, l, t = 'text', v = s[k]) => `<label class="f">${esc(l)}<input class="inp" data-c="${k}" type="${t === 'number' ? 'text' : t}" ${t === 'number' ? 'inputmode="decimal"' : ''} value="${esc(v)}" ${dis}></label>`;
-    return head('الإعدادات', ok ? 'تنطبق على كل المستخدمين.' : 'الإعدادات لصاحبة النظام فقط.', ok ? `<button class="btn pri" data-act="save">حفظ الإعدادات</button>` : '') +
+    return head('الإعدادات', ok ? 'تنطبق على كل المستخدمين.' : 'الإعدادات لإدارة النظام فقط.', ok ? `<button class="btn pri" data-act="save">حفظ الإعدادات</button>` : '') +
       `<div class="grid g2"><section class="card pad"><h3 style="margin-top:0">مبالغ الاستحقاقات (التواصل الداخلي)</h3><div class="form">${f('amtBirthday', 'هدية عيد الميلاد', 'number')}${f('amtYear1', 'مكافأة الاستقرار (سنة)', 'number')}${f('amtYear5', 'تكريم 5 سنوات', 'number')}${f('amtYear10', 'تكريم 10 سنوات', 'number')}</div>
         <h3>خطاب طلب الاعتماد</h3><div class="form">${f('letterTo', 'المرسل إليه')}${f('letterFrom', 'الجهة المرسلة')}</div>
         <h3>أوامر الشراء الرسمية</h3><div class="form">${f('poFrom', 'تُحتسب أوامر «التواصل الداخلي» على الميزانية من تاريخ', 'date')}</div><p class="hint">الأوامر الأقدم من هذا التاريخ مسجلة أصلًا كطلبات صرف، فلا تُحتسب مرتين.</p></section>
@@ -2642,19 +2642,19 @@ async function fullBackup(kind) {
     else await exportXlsx(`نسخة-مدار-قيمة-كاملة-${today()}.xlsx`, [['ملخص', [...Object.keys(out).map(c => ({ 'المجموعة': FULL_COLS[c] || 'عدادات الترقيم', 'الاسم في Firebase': c, 'عدد السجلات': out[c].length })), ...skipped.map(c => ({ 'المجموعة': FULL_COLS[c], 'الاسم في Firebase': c, 'عدد السجلات': 'ما انقرت (صلاحيات)' }))]],
       ...Object.keys(out).filter(c => out[c].length).map(c => [c, out[c].map(r => Object.fromEntries(Object.entries(r).filter(([k]) => k !== '__parts').map(([k, v]) => [k, cellVal(v)])))])]);
     toast(`انحفظت النسخة: ${fmt(n)} سجل${skipped.length ? ` · ما انقرت: ${skipped.length} مجموعة` : ''}`);
-  } catch (e) { console.warn(e); toast('تعذّر تجهيز النسخة الكاملة. جرّبي مرة ثانية.', 'bad'); }
+  } catch (e) { console.warn(e); toast('تعذّر تجهيز النسخة الكاملة. إعادة المحاولة.', 'bad'); }
   fullBusy = false;
 }
 
 PAGES['sys-backup'] = {
   html() {
     const n = Object.keys(COLS).reduce((a, c) => a + D[c].length, 0);
-    return head('النسخ الاحتياطي', 'Firebase المجاني ما يسوي نسخ احتياطية تلقائية. نزّلي نسخة كاملة مرة بالشهر واحفظيها في مكان آمن.') +
+    return head('النسخ الاحتياطي', 'Firebase المجاني ما يسوي نسخ احتياطية تلقائية. تنزيل نسخة كاملة مرة بالشهر وحفظها في مكان آمن.') +
       (can('sys') ? `<section class="card pad" id="full-backup"><h3 style="margin-top:0">نسخة كاملة للمنصة</h3><p class="hint keep">كل البيانات: المشتريات ومستنداتها والاتفاقيات والتقييمات، والعهدة وحركاتها، والتواصل الداخلي، والالتزامات الحكومية، والإعدادات. ملف JSON فيه كل شي حتى ملفات المستندات، وExcel للقراءة.</p>
         <div class="actions"><button class="btn pri keep" data-act="fullJson">${ico('download')}نسخة كاملة JSON</button><button class="btn keep" data-act="fullXl">${ico('download')}نسخة كاملة Excel</button></div></section><div class="gap"></div>` : '') +
       `<div class="grid g2"><section class="card pad"><h3 style="margin-top:0">نسخة التواصل الداخلي</h3><p class="hint">${n} سجل في ${Object.keys(COLS).length} مجموعة، مع الإعدادات. ملف JSON يمكن استعادته هنا.</p>
         <div class="actions"><button class="btn pri" data-act="json">${ico('download')}تنزيل JSON</button><button class="btn" data-act="xl">${ico('download')}Excel لكل البيانات</button></div></section>
-      <section class="card pad"><h3 style="margin-top:0">نقل من النظام السابق أو استعادة نسخة</h3><p class="hint">اختاري ملف النسخة المنزّل من «النسخ الاحتياطي» في نظام الموارد البشرية السابق. تُدمج البيانات مع الموجود. لصاحبة النظام فقط.</p>
+      <section class="card pad"><h3 style="margin-top:0">نقل من النظام السابق أو استعادة نسخة</h3><p class="hint">اختيار ملف النسخة المنزّل من «النسخ الاحتياطي» في نظام الموارد البشرية السابق. تُدمج البيانات مع الموجود. لإدارة النظام فقط.</p>
         <button class="btn pri" data-act="restore" ${can('sys') ? '' : 'disabled'}>${ico('upload')}اختيار ملف النسخة</button></section></div>`;
   },
   mount(root) {
@@ -2710,7 +2710,7 @@ function globalSearch(q) {
   D.vendors.filter(v => hit(v.name, v.contact, v.category)).slice(0, 6).forEach(v => add('مورد', v.name, v.category || '', 'v:' + v.id));
   (D.hr_gov_expiry || []).filter(r => hit(r.title, r.agency, r.referenceNo, GOV_CAT[r.category])).slice(0, 6)
     .forEach(r => add('التزام حكومي', r.title || 'بند حكومي', `${r.agency || ''}${r.expiryDate ? ' · ينتهي ' + r.expiryDate : ''}`, 'gov:' + r.id));
-  openModal(`نتائج البحث: ${q}`, R.length ? `<p class="hint" style="margin-top:0">${R.length} نتيجة. اضغطي النتيجة لفتحها.</p><div class="tw"><table><tbody>${R.map(([k, t, s, go]) => `<tr class="click" data-go="${esc(go)}" tabindex="0"><td class="nw"><span class="chip co">${esc(k)}</span></td><td><b>${esc(t)}</b></td><td class="hint">${esc(s)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">لا توجد نتائج</div>', '', m => {
+  openModal(`نتائج البحث: ${q}`, R.length ? `<p class="hint" style="margin-top:0">${R.length} نتيجة. النقر على النتيجة لفتحها.</p><div class="tw"><table><tbody>${R.map(([k, t, s, go]) => `<tr class="click" data-go="${esc(go)}" tabindex="0"><td class="nw"><span class="chip co">${esc(k)}</span></td><td><b>${esc(t)}</b></td><td class="hint">${esc(s)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">لا توجد نتائج</div>', '', m => {
     m.addEventListener('click', e => {
       const r = e.target.closest('[data-go]'); if (!r) return;
       const g = r.dataset.go, k = g.slice(0, g.indexOf(':')), id = g.slice(g.indexOf(':') + 1); closeModal();
@@ -2774,7 +2774,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{bord
 td.ok{color:#1B6E45;font-weight:700}td.bad{color:#C8327A;font-weight:700}.mut{color:#6E6787}
 @media print{body{margin:0}h2{break-after:avoid}table,.boxes{break-inside:avoid}.noprint{display:none}}</style></head><body>
 <div class="hd"><div><h1>تقرير مدار قيمة — ${esc(label)}</h1><div class="mut">قيمة المالية · المشتريات والعهدة والتواصل الداخلي · أُعدّ ${esc(dateAr(today()))}</div></div><img src="${LOGO}" alt="قيمة المالية"></div>
-${body}<p class="mut noprint" style="margin-top:30px">للحفظ PDF: اطبعي الصفحة (Ctrl+P) واختاري «حفظ كـ PDF».</p></body></html>`;
+${body}<p class="mut noprint" style="margin-top:30px">للحفظ PDF: طباعة الصفحة (Ctrl+P) واختيار «حفظ كـ PDF».</p></body></html>`;
 }
 
 /* =====================================================================

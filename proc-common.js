@@ -309,7 +309,7 @@
       if ((inSame || other) && !duplicates.includes(no)) {
         duplicates.push(no);
         add('duplicate-invoice', 'bad', 'رقم الفاتورة ' + no + ' مكرر' +
-          (other ? ' على الأمر ' + displayNo(other) + ' لنفس المورد' : ' أكثر من مرة على هذا الأمر') + '. تأكدي إنها مو فاتورة مكررة.');
+          (other ? ' على الأمر ' + displayNo(other) + ' لنفس المورد' : ' أكثر من مرة على هذا الأمر') + '. التأكد من أنها ليست فاتورة مكررة.');
       }
     });
     if (!inv.length && ['received', 'closed'].includes(po.status) && fresh) {

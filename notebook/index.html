@@ -69,14 +69,14 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin-top:28px;line-he
 
 <main class="wrap">
   <div class="rec">
-    <button class="mic" id="mic" aria-label="ابدأ التسجيل"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
-    <div class="st" id="st">اضغط وسجّل فكرتك</div>
+    <button class="mic" id="mic" aria-label="بدء التسجيل"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
+    <div class="st" id="st">النقر وتسجيل الفكرة</div>
     <div class="bar" id="bar"><i id="barI"></i></div>
   </div>
 
   <section class="card">
     <label class="l" for="txt">الملاحظة</label>
-    <textarea id="txt" placeholder="سجّل بصوتك أو اكتب هنا…"></textarea>
+    <textarea id="txt" placeholder="التسجيل الصوتي أو الكتابة هنا…"></textarea>
     <div class="row">
       <button class="btn pri" id="save">حفظ الملاحظة</button>
       <button class="btn" id="toTasks">حوّلها لمهام</button>
@@ -104,7 +104,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=t=>new Date(t).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{dateStyle:'medium',timeStyle:'short'});
 async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg||'انتسخ')}catch(e){const a=document.createElement('textarea');a.value=text;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast(msg||'انتسخ')}catch(_){toast('ما قدرت أنسخ')}a.remove()}}
-async function share(text){if(navigator.share){try{await navigator.share({text})}catch(e){}}else copy(text,'انتسخ، الصقيه وين ما تبين')}
+async function share(text){if(navigator.share){try{await navigator.share({text})}catch(e){}}else copy(text,'تم النسخ، اللصق في المكان المطلوب')}
 
 /* تحويل الملاحظة لمهام: كل سطر أو جملة مستقلة مهمة */
 function splitTasks(text){
@@ -117,8 +117,8 @@ function render(){
   $('#notesBox').classList.toggle('hide',tab!=='notes'); $('#tasksBox').classList.toggle('hide',tab!=='tasks');
   $('#notesBox').innerHTML = notes.length ? notes.map((n,i)=>`<div class="note"><div class="d">${fmt(n.t)}</div><div class="t">${esc(n.text)}</div>
     <div class="row"><button class="btn" data-a="copy" data-i="${i}">نسخ</button><button class="btn" data-a="share" data-i="${i}">مشاركة</button><button class="btn" data-a="tasks" data-i="${i}">مهام</button>
-    <button class="btn" data-a="sum" data-i="${i}">انسخ للتلخيص</button><button class="btn" data-a="mail" data-i="${i}">انسخ لصياغة إيميل</button><button class="btn ghost" data-a="del" data-i="${i}" aria-label="حذف">حذف</button></div></div>`).join('')
-    : '<div class="empty">ما فيه ملاحظات بعد. سجّل أول فكرة.</div>';
+    <button class="btn" data-a="sum" data-i="${i}">نسخ للتلخيص</button><button class="btn" data-a="mail" data-i="${i}">نسخ لصياغة إيميل</button><button class="btn ghost" data-a="del" data-i="${i}" aria-label="حذف">حذف</button></div></div>`).join('')
+    : '<div class="empty">ما فيه ملاحظات بعد. تسجيل أول فكرة.</div>';
   $('#tasksBox').innerHTML = tasks.length ? tasks.map((k,i)=>`<label class="task ${k.done?'done':''}"><input type="checkbox" data-k="${i}" ${k.done?'checked':''}><span>${esc(k.text)}</span></label>`).join('')+
     `<div class="row"><button class="btn" id="copyTasks">نسخ القائمة</button><button class="btn ghost" id="clearDone">مسح المنجز</button></div>` : '<div class="empty">ما فيه مهام. حوّل أي ملاحظة لمهام.</div>';
 }
@@ -131,17 +131,17 @@ document.addEventListener('click',e=>{
     case 'copy': copy(n.text); break;
     case 'share': share(n.text); break;
     case 'tasks': addTasks(n.text); break;
-    case 'sum': copy(PROMPTS.sum+n.text,'انتسخ، الصقيه في أداة الذكاء الاصطناعي المعتمدة'); break;
-    case 'mail': copy(PROMPTS.mail+n.text,'انتسخ، الصقيه في أداة الذكاء الاصطناعي المعتمدة'); break;
+    case 'sum': copy(PROMPTS.sum+n.text,'تم النسخ، اللصق في أداة الذكاء الاصطناعي المعتمدة'); break;
+    case 'mail': copy(PROMPTS.mail+n.text,'تم النسخ، اللصق في أداة الذكاء الاصطناعي المعتمدة'); break;
     case 'del': if(confirm('حذف الملاحظة؟')){notes.splice(i,1);store.set('vn_notes',notes);render()} break;
   }
   if(b.id==='copyTasks') copy(tasks.map(k=>(k.done?'✓ ':'- ')+k.text).join('\n'));
   if(b.id==='clearDone'){tasks=tasks.filter(k=>!k.done);store.set('vn_tasks',tasks);render()}
 });
 document.addEventListener('change',e=>{if(e.target.dataset.k!=null){tasks[+e.target.dataset.k].done=e.target.checked;store.set('vn_tasks',tasks);render()}});
-$('#save').onclick=()=>{const t=$('#txt').value.trim(); if(!t){toast('اكتب أو سجّل ملاحظة أول');return} notes.unshift({t:Date.now(),text:t}); store.set('vn_notes',notes); $('#txt').value=''; tab='notes'; render(); toast('انحفظت في جهازك')};
-$('#toTasks').onclick=()=>{const t=$('#txt').value.trim(); if(!t){toast('اكتب أو سجّل ملاحظة أول');return} addTasks(t)};
-$('#demo').onclick=()=>{$('#txt').value='اجتماع الصباح مع إدارة الأصول عن المنصة الجديدة. لازم نرسل لهم ملاحظات الالتزام قبل الخميس. أراجع عرض السعر من المورد وأرد عليه. أحجز قاعة الاجتماعات للأسبوع الجاي. أتابع مع المالية سداد الدفعة الثانية.';toast('نص تجريبي، جرّب «حوّلها لمهام»')};
+$('#save').onclick=()=>{const t=$('#txt').value.trim(); if(!t){toast('كتابة أو تسجيل ملاحظة أولًا');return} notes.unshift({t:Date.now(),text:t}); store.set('vn_notes',notes); $('#txt').value=''; tab='notes'; render(); toast('تم الحفظ على الجهاز')};
+$('#toTasks').onclick=()=>{const t=$('#txt').value.trim(); if(!t){toast('كتابة أو تسجيل ملاحظة أولًا');return} addTasks(t)};
+$('#demo').onclick=()=>{$('#txt').value='اجتماع الصباح مع إدارة الأصول عن المنصة الجديدة. لازم نرسل لهم ملاحظات الالتزام قبل الخميس. أراجع عرض السعر من المورد وأرد عليه. أحجز قاعة الاجتماعات للأسبوع الجاي. أتابع مع المالية سداد الدفعة الثانية.';toast('نص تجريبي، تجربة «حوّلها لمهام»')};
 
 /* ===== تحويل الصوت لنص داخل الجهاز (Whisper عبر Transformers.js) ===== */
 let asr=null, loading=null, rec=null, chunks=[], t0=0, timer=null;
@@ -169,16 +169,16 @@ async function startRec(){
   let stream; try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('اسمح باستخدام المايك');return}
   loadModel().catch(()=>{});            // يبدأ التنزيل بالتوازي مع التسجيل
   chunks=[]; rec=new MediaRecorder(stream); rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
-  rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop()); clearInterval(timer); $('#mic').classList.remove('on'); $('#mic').setAttribute('aria-label','ابدأ التسجيل');
+  rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop()); clearInterval(timer); $('#mic').classList.remove('on'); $('#mic').setAttribute('aria-label','بدء التسجيل');
     try{
       const pcm=await toPCM(new Blob(chunks,{type:rec.mimeType})); const m=await loadModel();
       st('يحوّل الصوت لنص داخل جهازك…');
       const out=await m(pcm,{language:'arabic',task:'transcribe',chunk_length_s:30,stride_length_s:5});
-      const txt=(out.text||'').trim(); const ta=$('#txt'); ta.value=(ta.value?ta.value+'\n':'')+txt; st(txt?'جاهز. راجع النص واحفظه':'ما التقط كلام، جرّب مرة ثانية');
-    }catch(e){console.error(e); st('تعذّر التحويل. تأكد من الاتصال أول مرة، أو اكتب الملاحظة'); }
+      const txt=(out.text||'').trim(); const ta=$('#txt'); ta.value=(ta.value?ta.value+'\n':'')+txt; st(txt?'جاهز. مراجعة النص وحفظه':'لم يتم التقاط كلام، إعادة المحاولة');
+    }catch(e){console.error(e); st('تعذّر التحويل. التأكد من الاتصال أول مرة، أو كتابة الملاحظة'); }
   };
-  rec.start(); t0=Date.now(); $('#mic').classList.add('on'); $('#mic').setAttribute('aria-label','أوقف التسجيل');
-  timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);st('يسجّل… '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' · اضغط للإيقاف')},250);
+  rec.start(); t0=Date.now(); $('#mic').classList.add('on'); $('#mic').setAttribute('aria-label','إيقاف التسجيل');
+  timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);st('يسجّل… '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' · النقر للإيقاف')},250);
 }
 $('#mic').onclick=()=>{ if(rec&&rec.state==='recording') rec.stop(); else startRec(); };
 render();

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>طلبات الشراء — قيمة المالية</title>
-<meta name="description" content="قدّم طلب الشراء إلكترونيًا وتابع حالته · مدار قيمة في قيمة المالية.">
+<meta name="description" content="تقديم طلب الشراء إلكترونيًا ومتابعة حالته · مدار قيمة في قيمة المالية.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="قيمة المالية">
 <meta property="og:title" content="طلبات الشراء — قيمة المالية">
-<meta property="og:description" content="قدّم طلب الشراء إلكترونيًا وتابع حالته · مدار قيمة في قيمة المالية.">
+<meta property="og:description" content="تقديم طلب الشراء إلكترونيًا ومتابعة حالته · مدار قيمة في قيمة المالية.">
 <meta property="og:url" content="https://fvalue2026.github.io/HR/index.html">
 <meta property="og:image" content="https://fvalue2026.github.io/HR/og-image.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -26,7 +26,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=9"></script>
+<script src="proc-common.js?v=10"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -593,7 +593,7 @@ let unsubs = [];
     firebase.initializeApp(FIREBASE_CONFIG);
     S.db = firebase.firestore(); S.auth = firebase.auth();
   } catch(e) {
-    S.err = 'لم يُضبط الربط بقاعدة البيانات بعد. أكملي خطوات ملف التعليمات ثم الصقي إعدادات Firebase في ملف firebase-config.js.';
+    S.err = 'لم يُضبط الربط بقاعدة البيانات بعد. إكمال خطوات ملف التعليمات ثم لصق إعدادات Firebase في ملف firebase-config.js.';
     $('#who').textContent = 'غير متصل'; route(); return;
   }
   S.auth.onAuthStateChanged(async u => {
@@ -614,14 +614,14 @@ function loginDlg(){
   $('#layer').innerHTML = `<div class="ov"><form class="login" id="lg"><h2 style="margin:0 0 14px;color:var(--purple)">دخول المسؤول</h2>
   <input type="email" id="lg-e" placeholder="البريد الإلكتروني" required><input type="password" id="lg-p" placeholder="كلمة المرور" required>
   <div class="row"><button class="sbtn sbtn-purple">دخول</button><button type="button" class="sbtn sbtn-outline" id="lg-x">إلغاء</button></div>
-  <button type="button" class="lg-forgot" id="lg-f">أول دخول أو نسيتي كلمة المرور؟</button><div id="lg-m" role="alert"></div></form></div>`;
+  <button type="button" class="lg-forgot" id="lg-f">أول دخول أو نسيان كلمة المرور؟</button><div id="lg-m" role="alert"></div></form></div>`;
   $('#lg-x').onclick = () => $('#layer').innerHTML='';
   $('#lg-f').onclick = async () => { const inp=$('#lg-e'), e=(inp.value||'').trim().toLowerCase(), m=$('#lg-m');
     const show=(t,ok)=>{ m.className=ok?'lg-ok':'lg-bad'; m.textContent=t; };
-    if (!e) { show('اكتبي إيميلك أول، وبعدها اضغطي الرابط.'); inp.focus(); return; }
+    if (!e) { show('إدخال البريد الإلكتروني أولًا، ثم النقر على الرابط.'); inp.focus(); return; }
     if (window.VC_ACCESS && !VC_ACCESS.isTeam(e)) { show('هذا الإيميل مو ضمن فريق القسم.'); return; }
-    try { S.auth.languageCode='ar'; await S.auth.sendPasswordResetEmail(e); show('أرسلنا رابط تعيين كلمة المرور إلى '+e+'. افتحيه واختاري كلمة المرور. لو ما وصل، شيكي الرسائل غير المرغوبة (Junk).', true); }
-    catch(err){ show(err && err.code==='auth/user-not-found' ? 'ما فيه حساب بهذا الإيميل بعد. اطلبي من مالك النظام يضيفه في Firebase.' : 'تعذّر الإرسال ('+(err&&err.code||'خطأ')+').'); } };
+    try { S.auth.languageCode='ar'; await S.auth.sendPasswordResetEmail(e); show('أرسلنا رابط تعيين كلمة المرور إلى '+e+'. فتح الرابط واختيار كلمة المرور. عند عدم الوصول، التحقق من الرسائل غير المرغوبة (Junk).', true); }
+    catch(err){ show(err && err.code==='auth/user-not-found' ? 'ما فيه حساب بهذا الإيميل بعد. يتم طلب إضافته في Firebase من إدارة النظام.' : 'تعذّر الإرسال ('+(err&&err.code||'خطأ')+').'); } };
   $('#lg').onsubmit = async e => { e.preventDefault();
     try { await S.auth.signInWithEmailAndPassword($('#lg-e').value.trim(), $('#lg-p').value); $('#layer').innerHTML=''; location.href='dashboard.html'; }
     catch(err){ toast('تعذّر الدخول: بيانات غير صحيحة'); } };
@@ -749,7 +749,7 @@ function vOrders(){
 
 /* ===== تصدير Excel ===== */
 function saveXlsx(sheets, name){
-  if (typeof XLSX==='undefined'){ toast('تعذّر تحميل مكتبة Excel، تحقق من الاتصال'); return; }
+  if (typeof XLSX==='undefined'){ toast('تعذّر تحميل مكتبة Excel، التحقق من الاتصال'); return; }
   const wb = XLSX.utils.book_new();
   sheets.forEach(([title, rows, widths])=>{
     const ws = XLSX.utils.json_to_sheet(rows);
@@ -791,7 +791,7 @@ function prItemRows(items){
   return items.map((it,i)=>`<tr data-i="${i}">
     <td><input type="text" data-f="name" placeholder="اسم المنتج" value="${esc(it.name)}"></td>
     <td><input type="number" data-f="qty" placeholder="1" min="1" value="${esc(it.qty)}"></td>
-    <td><select data-f="unit"><option value="">اختر الوحدة</option>${UNITS_PR.map(u=>`<option ${it.unit===u?'selected':''}>${u}</option>`).join('')}</select></td>
+    <td><select data-f="unit"><option value="">اختيار الوحدة</option>${UNITS_PR.map(u=>`<option ${it.unit===u?'selected':''}>${u}</option>`).join('')}</select></td>
     <td><input type="text" data-f="note" placeholder="ملاحظات (اختياري)" value="${esc(it.note)}"></td>
     <td><button type="button" class="del-btn" data-del="${i}" aria-label="حذف الصنف" title="حذف الصنف">×</button></td></tr>`).join('');
 }
@@ -817,7 +817,7 @@ function vNew(){
       <div class="tbl-wrap mt8"><table><colgroup><col style="width:38%"><col style="width:12%"><col style="width:18%"><col style="width:26%"><col style="width:6%"></colgroup>
        <thead><tr><th>اسم المنتج <span class="rq">*</span></th><th>الكمية</th><th>الوحدة</th><th>ملاحظات</th><th></th></tr></thead><tbody id="tbody">${prItemRows(d.items)}</tbody></table></div>
       <div class="tbl-add"><button class="sbtn sbtn-outline" id="pr-add" style="border-style:dashed">+ إضافة صنف آخر</button></div></div></div>
-    <div class="help-note"><span class="help-ico" aria-hidden="true">☎</span><span>في حال رغبتِ بالمساعدة في تعبئة النموذج، يمكنكِ التواصل مع <strong>قسم المشتريات</strong> على تحويلة <strong>121 / 117</strong></span></div>
+    <div class="help-note"><span class="help-ico" aria-hidden="true">☎</span><span>للمساعدة في تعبئة النموذج، يمكن التواصل مع <strong>قسم المشتريات</strong> على تحويلة <strong>121 / 117</strong></span></div>
     <div class="smsg" id="smsg"></div><div class="pr-sendbar nopr"><button class="sbtn sbtn-purple" id="pr-send-bottom" ${S.db?'':'disabled'}>إرسال الطلب</button></div></div>
    <div class="sheet-footer"><span class="footer-text">نموذج طلب شراء داخلي — قيمة المالية</span><span class="footer-silver">Value Capital · Internal Use Only</span></div>
   </div></div>`;
@@ -871,7 +871,7 @@ async function submitPR(){
     S.prSent = true; setMsg('✅ تم إرسال الطلب بنجاح برقم '+no+'! سيتم التواصل معك عند مراجعته.','success');
     const m = $('.meta-value'); if (m) m.textContent='تم الإرسال ✓';
     setTimeout(()=>{ S.draft=newDraft(); S.prSent=false; if(S.view==='new') render(); }, 3500);
-  } catch(err){ if (sendBtn) sendBtn.disabled = false; if (sendBtnB) sendBtnB.disabled = false; setMsg(err&&err.code==='permission-denied' ? '❌ فشل الإرسال: رفضت صلاحيات قاعدة البيانات العملية (permission-denied)، وليست مشكلة إنترنت. أبلغي قسم المشتريات.' : '❌ فشل الإرسال ('+(err&&err.code||'خطأ')+'). تحقق من الإنترنت وحاولي مجدداً','error'); }
+  } catch(err){ if (sendBtn) sendBtn.disabled = false; if (sendBtnB) sendBtnB.disabled = false; setMsg(err&&err.code==='permission-denied' ? '❌ فشل الإرسال: رفضت صلاحيات قاعدة البيانات العملية (permission-denied)، وليست مشكلة إنترنت. إبلاغ قسم المشتريات.' : '❌ فشل الإرسال ('+(err&&err.code||'خطأ')+'). التحقق من الإنترنت وإعادة المحاولة','error'); }
 }
 
 /* ===== عرض الطلب (قراءة فقط، بنفس شكل النموذج) ===== */
@@ -938,7 +938,7 @@ function bindEval(p){
     g.querySelectorAll('button').forEach(x=>{ const on=Number(x.dataset.v)<=val[g.dataset.ev]; x.className=on?'on':''; x.textContent=on?'★':'☆'; });
   }));
   document.getElementById('ev-save').onclick=async()=>{
-    if(!val.overall||!val.speed||!val.quality){ toast('اختاري التقييم في البنود الثلاثة'); return; }
+    if(!val.overall||!val.speed||!val.quality){ toast('اختيار التقييم في البنود الثلاثة'); return; }
     const btn=document.getElementById('ev-save'); btn.disabled=true;
     const now=Date.now(), r=p.evalReady||{};
     try{
@@ -968,9 +968,9 @@ const evalToken = () => { const a=new Uint8Array(24); (window.crypto||{}).getRan
 const evalLinkUrl = token => location.origin+location.pathname+'?eval='+encodeURIComponent(token)+'#eval';
 function evalReadyMsg(){
   const c = S.evalReadyErr || '';
-  if(c==='permission-denied') return 'تعذّر تجهيز رابط التقييم: صلاحيات Firebase تمنع الحفظ. انشري قواعد Firebase الكاملة في Firebase Console ثم حاولي مجددًا';
+  if(c==='permission-denied') return 'تعذّر تجهيز رابط التقييم: صلاحيات Firebase تمنع الحفظ. نشر قواعد Firebase الكاملة في Firebase Console ثم إعادة المحاولة';
   if(c==='no-pr' || c==='not-found') return 'تعذّر تجهيز رابط التقييم: لا يوجد طلب شراء مرتبط بهذا الأمر';
-  if(c==='unavailable' || c==='deadline-exceeded') return 'تعذّر تجهيز رابط التقييم: تحققي من الإنترنت وحاولي مجددًا';
+  if(c==='unavailable' || c==='deadline-exceeded') return 'تعذّر تجهيز رابط التقييم: التحقق من الإنترنت وإعادة المحاولة';
   return 'تعذّر تجهيز رابط التقييم' + (c ? ' ('+c+')' : '');
 }
 async function markEvalReady(o, receiptDate){
@@ -999,11 +999,11 @@ async function copyText(t){
 function showEvalLink(url, copied){
   closeSign();
   const w=document.createElement('div'); w.id='signov'; w.className='signov';
-  w.innerHTML=`<div class="signcard"><h2>رابط تقييم الموظف</h2><p class="signnote">${copied?'اننسخ الرابط.':'انسخي الرابط من الخانة.'}</p><input id="ev-url" class="signname" dir="ltr" readonly value="${esc(url)}"><div class="signact"><button class="sbtn sbtn-purple" id="ev-url-copy">نسخ رابط التقييم</button><button class="sbtn sbtn-outline" id="ev-url-x">إغلاق</button></div></div>`;
+  w.innerHTML=`<div class="signcard"><h2>رابط تقييم الموظف</h2><p class="signnote">${copied?'اننسخ الرابط.':'نسخ الرابط من الخانة.'}</p><input id="ev-url" class="signname" dir="ltr" readonly value="${esc(url)}"><div class="signact"><button class="sbtn sbtn-purple" id="ev-url-copy">نسخ رابط التقييم</button><button class="sbtn sbtn-outline" id="ev-url-x">إغلاق</button></div></div>`;
   document.body.appendChild(w);
   const inp=document.getElementById('ev-url'); inp.focus(); inp.select();
   document.getElementById('ev-url-x').onclick=closeSign;
-  document.getElementById('ev-url-copy').onclick=async()=>{ const ok=await copyText(url); toast(ok?'اننسخ رابط التقييم':'تعذّر النسخ، انسخيه يدويًا من الخانة'); if(ok) closeSign(); };
+  document.getElementById('ev-url-copy').onclick=async()=>{ const ok=await copyText(url); toast(ok?'اننسخ رابط التقييم':'تعذّر النسخ، النسخ يدويًا من الخانة'); if(ok) closeSign(); };
 }
 async function copyEvalLink(o){
   const ready = await markEvalReady(o,(o.receipt&&o.receipt.date)||today());
@@ -1049,7 +1049,7 @@ function bindEvalLink(){
     g.querySelectorAll('button').forEach(x=>{ const on=Number(x.dataset.v)<=val[g.dataset.ev]; x.className=on?'on':''; x.textContent=on?'★':'☆'; });
   }));
   document.getElementById('ev-save').onclick=async()=>{
-    if(!val.overall||!val.speed||!val.quality){ toast('اختاري التقييم في البنود الثلاثة'); return; }
+    if(!val.overall||!val.speed||!val.quality){ toast('اختيار التقييم في البنود الثلاثة'); return; }
     const btn=document.getElementById('ev-save'); btn.disabled=true;
     const l=S.evalLink, now=Date.now();
     try{
@@ -1104,7 +1104,7 @@ function bindDetail(){
     const p = S.prs.find(z=>z.id===S.ov.id);
     if (b('a-ok')) b('a-ok').onclick = ()=>prAct(p,{status:'approved',decidedAt:Date.now()},'اعتمد الطلب');
     if (b('a-no')) b('a-no').onclick = ()=>{ b('rej').style.display=''; b('rej-t').focus(); };
-    if (b('rej-go')) b('rej-go').onclick = ()=>{ const r=b('rej-t').value.trim(); if(!r){toast('اكتبي سبب الرفض');return;} prAct(p,{status:'rejected',reason:r,decidedAt:Date.now()},'رفض الطلب'); };
+    if (b('rej-go')) b('rej-go').onclick = ()=>{ const r=b('rej-t').value.trim(); if(!r){toast('إدخال سبب الرفض');return;} prAct(p,{status:'rejected',reason:r,decidedAt:Date.now()},'رفض الطلب'); };
     if (b('a-re')) b('a-re').onclick = ()=>prAct(p,{status:'new',reason:''},'أعاد الطلب إلى «جديد»');
     if (b('a-po')) b('a-po').onclick = ()=>{ S.ov=null; startPO(p); };
     bindEval(p);
@@ -1171,7 +1171,7 @@ function openReplace(o){
   document.getElementById('rp-x').onclick=closeSign;
   document.getElementById('rp-ok').onclick=async()=>{
     const to=document.getElementById('rp-to').value, note=document.getElementById('rp-note').value.trim();
-    if(!to){toast('اختاري الأمر البديل');return;}
+    if(!to){toast('اختيار الأمر البديل');return;}
     const btn=document.getElementById('rp-ok'); btn.disabled=true;
     try{ await S.db.doc('po/'+o.id).update({status:'cancelled',replacedBy:to,replacedNote:note,log:[...(o.log||[]),{t:Date.now(),by:actor(),a:'استُبدل بالأمر '+to+(note?' — '+note:'')}]});
       closeSign(); toast('انحفظ: الأمر مستبدل بـ '+to); }
@@ -1203,7 +1203,7 @@ async function openSurveyEmail(o){
    <label class="signlbl">رابط التقييم الخاص بهذا الطلب</label><input id="sv-url" dir="ltr" class="signname" readonly value="${esc(ready.url)}">
    <label class="signlbl">اسم الموظف</label><input id="sv-name" class="signname" value="${esc(name)}" placeholder="اسم الموظف">
    <label class="signlbl">بريد الموظف</label><input id="sv-email" type="email" dir="ltr" class="signname" value="${esc(email)}" placeholder="name@valuecapital.sa">
-   <p class="signnote">${email?'لقينا بريد الموظف، وتقدرين تعدلينه قبل فتح الإيميل.':'ما لقينا بريد الموظف في الطلب، دخّليه هنا قبل فتح الإيميل.'} بيفتح برنامج البريد برسالة جاهزة فيها رابط التقييم الداخلي الخاص بهذا الطلب ورقمه، وراجعيها واضغطي إرسال بنفسك.</p>
+   <p class="signnote">${email?'لقينا بريد الموظف، ويمكن تعديله قبل فتح الإيميل.':'ما لقينا بريد الموظف في الطلب، إدخاله هنا قبل فتح الإيميل.'} بيفتح برنامج البريد برسالة جاهزة فيها رابط التقييم الداخلي الخاص بهذا الطلب ورقمه، ومراجعتها ثم النقر على إرسال.</p>
    <div class="signact"><button class="sbtn sbtn-purple" id="sv-ok">فتح الإيميل الجاهز</button><button class="sbtn sbtn-outline" id="sv-x">إلغاء</button></div></div>`;
   document.body.appendChild(w);
   document.getElementById('sv-x').onclick=closeSign;
@@ -1216,7 +1216,7 @@ async function openSurveyEmail(o){
     if(!mail){ toast('تعذّر تجهيز رابط التقييم الداخلي لهذا الطلب'); return; }
     closeSign();
     location.href=mail.href;
-    toast('انفتح الإيميل الجاهز، راجعيه واضغطي إرسال');
+    toast('انفتح الإيميل الجاهز، مراجعته ثم النقر على إرسال');
   };
   setTimeout(()=>document.getElementById(email?'sv-ok':'sv-email').focus(),50);
 }
@@ -1224,7 +1224,7 @@ function openSurveyAfterClose(o){
   closeSign();
   const w=document.createElement('div'); w.id='signov'; w.className='signov';
   w.innerHTML=`<div class="signcard"><h2>انغلق الأمر</h2>
-   <p class="signnote">رابط التقييم جاهز برقم الطلب المقصود. انسخيه وأرسليه للموظف، أو أرسلي إيميل التقييم النهائي.</p>
+   <p class="signnote">رابط التقييم جاهز برقم الطلب المقصود. نسخه وإرساله للموظف، أو إرسال إيميل التقييم النهائي.</p>
    <div class="signact"><button class="sbtn sbtn-purple" id="ev-after">نسخ رابط التقييم</button><button class="sbtn sbtn-outline" id="sv-after">✉ إرسال إيميل التقييم</button><button class="sbtn sbtn-outline" id="sv-later">لاحقًا</button></div></div>`;
   document.body.appendChild(w);
   document.getElementById('sv-later').onclick=closeSign;
@@ -1247,7 +1247,7 @@ function openClosePO(o){
    ${warns.length?`<p class="signnote" style="color:#B42318;font-weight:700">فيه مشكلات مطابقة قبل الإغلاق:</p>
      <ul style="margin:0 0 12px;padding-inline-start:20px;line-height:1.9">${warns.map(i=>`<li>${esc(i.text)}</li>`).join('')}</ul>
      <label class="signlbl">سبب الإغلاق رغم التحذير (اختياري)</label><textarea id="cl-r" class="signname" style="min-height:64px;font-size:15px" placeholder="مثال: فرق سعر معتمد، أو الفاتورة النهائية عند المالية"></textarea>
-     <p class="signnote">تقدرين تلغين وتكملين الناقص أول، أو تغلقين رغم التحذير. سبب التجاوز وحالة المطابقة ينسجلون على الأمر.</p>`
+     <p class="signnote">يمكن الإلغاء وإكمال الناقص أولًا، أو الإغلاق رغم التحذير. سبب التجاوز وحالة المطابقة ينسجلون على الأمر.</p>`
     : infos.length?`<p class="signnote">${infos.map(i=>esc(i.text)).join(' ')}</p>`
     : `<p class="signnote">المطابقة مكتملة: الاستلام والفاتورة والسداد مطابقة لأمر الشراء ضمن هامش ريال.</p>`}
    <div class="signact"><button class="sbtn ${warns.length?'sbtn-bad':'sbtn-purple'}" id="cl-ok">${warns.length?'إغلاق رغم التحذير':'تأكيد إغلاق الأمر'}</button><button class="sbtn sbtn-outline" id="cl-x">إلغاء</button></div></div>`;
@@ -1295,8 +1295,8 @@ function openReceipt(o){
   document.getElementById('rc-x').onclick=closeSign;
   document.getElementById('rc-ok').onclick=async()=>{
     const date=document.getElementById('rc-date').value;
-    if(!date){toast('حددي تاريخ الاستلام');return;}
-    if(val.qty===null||val.spec===null){toast('جاوبي على سؤال الكمية والمواصفات');return;}
+    if(!date){toast('تحديد تاريخ الاستلام');return;}
+    if(val.qty===null||val.spec===null){toast('الإجابة عن سؤال الكمية والمواصفات');return;}
     const btn=document.getElementById('rc-ok'); btn.disabled=true; btn.textContent='جارٍ الحفظ…';
     const now=Date.now(), note=document.getElementById('rc-note').value.trim();
     const receipt={date,qtyOk:val.qty,specOk:val.spec,note,by:actor(),at:now};
@@ -1341,7 +1341,7 @@ function startPO(p){
     sigs:[{name:'',date:'',img:''},{name:'',date:'',img:''}] };
   updateOverlay();
 }
-const opts = (list,sel,withBlank=true) => (withBlank?'<option value="">اختر...</option>':'')+list.map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('');
+const opts = (list,sel,withBlank=true) => (withBlank?'<option value="">اختيار...</option>':'')+list.map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('');
 /* سجل الأسعار داخل أمر الشراء: آخر سعر وأقل سعر للصنف من الأوامر السابقة، وتنبيه لو السعر أعلى بأكثر من 10% */
 const pKey = d => String(d||'').split(/\s[—–-]\s/)[0].toLowerCase().replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\([^)]*\)/g,'').replace(/[^\p{L}\p{N}]+/gu,'');
 function priceHint(it){
@@ -1409,10 +1409,10 @@ function poForm(){
     <div class="tbl-add"><button class="sbtn sbtn-outline" id="po-add2" style="font-size:11px;padding:6px 12px;border-style:dashed">＋ إضافة صنف</button></div>
     <div class="totals-wrap" id="totals">${totalsBox(t,`<input class="disc-in" type="number" min="0" max="100" step="0.1" data-k="discountPct" value="${esc(d.discountPct)}"><span style="font-size:10px;color:var(--muted)">%</span>`)}</div></div></div>
    <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>الشروط والأحكام</h2></div><div class="section-body"><div class="terms-box">
-    <div class="field" style="margin-bottom:8px"><label>ملاحظات خاصة</label><textarea data-k="notes" placeholder="أضف أي شروط أو ملاحظات خاصة بهذا الأمر..." style="min-height:44px">${esc(d.notes)}</textarea></div>${TERMS_HTML}</div></div></div>
+    <div class="field" style="margin-bottom:8px"><label>ملاحظات خاصة</label><textarea data-k="notes" placeholder="إضافة أي شروط أو ملاحظات خاصة بهذا الأمر..." style="min-height:44px">${esc(d.notes)}</textarea></div>${TERMS_HTML}</div></div></div>
    <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>الاعتماد والتوقيعات</h2></div><div class="section-body"><div class="sig-row">
     ${SIG_ROLES.map((r,i)=>`<div class="sig-box"><h3>${r[0]}</h3><p>${r[1]}</p><div class="sig-fields"><input type="text" data-sn="${i}" placeholder="الاسم" value="${esc(d.sigs[i].name)}"><input type="date" data-sd="${i}" value="${esc(d.sigs[i].date)}"></div>
-     <div class="sig-canvas-wrap"><canvas class="sig-canvas" data-sig="${i}"></canvas><span class="sig-hint">✍️ وقّع هنا</span><button type="button" class="sig-clear" data-sc="${i}">مسح</button></div></div>`).join('')}</div></div></div>
+     <div class="sig-canvas-wrap"><canvas class="sig-canvas" data-sig="${i}"></canvas><span class="sig-hint">✍️ التوقيع هنا</span><button type="button" class="sig-clear" data-sc="${i}">مسح</button></div></div>`).join('')}</div></div></div>
    <div class="smsg" id="smsg"></div></div>${poFooter}</div></div></div>`;
 }
 function refreshPOTotals(){
@@ -1464,7 +1464,7 @@ async function submitPO(){
   const procSig = (d.sigs || [])[0] || {};
   if (!String(procSig.name || '').trim() || !procSig.img) { setMsg('❌ يلزم اسم وتوقيع مسؤول المشتريات قبل إصدار الأمر','error'); return; }
   const apprSig = (d.sigs || [])[1] || {};
-  if (apprSig.img && !String(apprSig.name || '').trim()) { setMsg('❌ اكتبي اسم المعتمد مع توقيعه','error'); return; }
+  if (apprSig.img && !String(apprSig.name || '').trim()) { setMsg('❌ إدخال اسم المعتمد مع توقيعه','error'); return; }
   const issuedAt = Date.now();
   const sigs = [{ name: String(procSig.name).trim(), date: procSig.date || today(), img: procSig.img, at: issuedAt }, (d.sigs || [])[1] || { name: '', date: '', img: '' }];
   setMsg('⏳ جاري إصدار أمر الشراء...','loading');
@@ -1554,7 +1554,7 @@ async function savePDF(btn,mode){
   let win=null; if (mode==='print'){ try{ win=window.open('','_blank'); if(win) win.document.write('<p style="font-family:sans-serif;direction:rtl;padding:24px">جارٍ تجهيز الملف…</p>'); }catch(e){} }
   const el = document.querySelector('#layer .sheet') || document.querySelector('main .sheet');
   if (!el){ toast('لا يوجد نموذج لحفظه'); return; }
-  if (typeof html2canvas==='undefined' || !(window.jspdf&&window.jspdf.jsPDF)){ toast('تعذّر تحميل مكتبة PDF، تحقق من الاتصال'); return; }
+  if (typeof html2canvas==='undefined' || !(window.jspdf&&window.jspdf.jsPDF)){ toast('تعذّر تحميل مكتبة PDF، التحقق من الاتصال'); return; }
   const old = btn ? btn.textContent : ''; if (btn){ btn.disabled = true; btn.textContent = 'جارٍ التجهيز…'; }
   document.body.classList.add('capturing');
   try{
@@ -1577,7 +1577,7 @@ async function savePDF(btn,mode){
   finally{ document.body.classList.remove('capturing'); if (btn){ btn.disabled=false; btn.textContent=old; } }
 }
 </script>
-<script src="po-docs.js?v=4"></script>
-<script src="po-phase2.js?v=7"></script>
+<script src="po-docs.js?v=5"></script>
+<script src="po-phase2.js?v=8"></script>
 </body>
 </html>

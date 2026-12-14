@@ -95,7 +95,7 @@ function matchDlg() {
   if (!can('ic')) return;
   const y = S.year, list = candidates(y);
   const tot = list.reduce((s, c) => s + c.amount, 0);
-  openModal('مطابقة الصرف السابق بالاستحقاقات', `<p class="hint">حركات صرف مسددة ومحتسبة في ${y} وما هي مربوطة بموظف، وبيانها أو بندها يطابق استحقاق مستحق لنفس الموظف. راجعي وحددي المطلوب؛ الربط يحفظ الموظف فقط وما يغير المبلغ أو الميزانية، والحركة ما تُربط مرتين. الاستحقاق يقبل أكثر من فاتورة.</p>
+  openModal('مطابقة الصرف السابق بالاستحقاقات', `<p class="hint">حركات صرف مسددة ومحتسبة في ${y} وما هي مربوطة بموظف، وبيانها أو بندها يطابق استحقاق مستحق لنفس الموظف. مراجعة وتحديد المطلوب؛ الربط يحفظ الموظف فقط وما يغير المبلغ أو الميزانية، والحركة ما تُربط مرتين. الاستحقاق يقبل أكثر من فاتورة.</p>
     ${list.length ? X.table([
       { h: '<input type="checkbox" id="mtAll" checked aria-label="تحديد الكل">', v: c => `<input type="checkbox" class="mtC" value="${esc(c.key)}" checked aria-label="تحديد">` },
       { h: 'الاستحقاق', v: c => `<b>${esc(I.ENT_K[c.a.kind])}</b><div class="hint"><span class="num">${esc(c.a.date)}</span></div>` },
@@ -107,7 +107,7 @@ function matchDlg() {
       const go = $('#mtGo', m); if (!go) return;
       go.onclick = async () => {
         const keys = new Set($$('.mtC:checked', m).map(c => c.value)), sel = list.filter(c => keys.has(c.key));
-        if (!sel.length) { toast('حددي حركة واحدة على الأقل', 'bad'); return; }
+        if (!sel.length) { toast('تحديد حركة واحدة على الأقل', 'bad'); return; }
         go.disabled = true;
         const ops = sel.map(c => c.src === 'ic'
           ? { col: 'ic_requests', data: { ...c.r, empId: c.a.emp.id, beneficiary: c.r.beneficiary || c.a.emp.name } }

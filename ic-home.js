@@ -100,8 +100,8 @@ PAGES['ic-dashboard'] = {
     if (rest.length) top.push({ id: '', l: `أخرى (${rest.length})`, v: rest.reduce((s, p) => s + p.v, 0), c: (window.ICD && ICD.OTHER) || '#B9B4C6' });
     const [pa, pb] = P.perRange(y, per), sum = rs => rs.reduce((s, r) => s + r.amount, 0);
     const charts = window.ICD ? `<div class="hm-charts">
-        <section class="card"><div class="card-h"><h3>حسب البند<small>اضغطي البند لعرض حركاته</small></h3></div><div class="pad">${ICD.donut(top, sum(rows))}</div></section>
-        <section class="card"><div class="card-h"><h3>المصروفات الشهرية<small>اضغطي الشهر لعرضه</small></h3></div><div class="pad">${ICD.barsVsBudget({ a: pa, b: pb, paid, com, A: fn.A })}</div></section></div>` : '';
+        <section class="card"><div class="card-h"><h3>حسب البند<small>النقر على البند لعرض حركاته</small></h3></div><div class="pad">${ICD.donut(top, sum(rows))}</div></section>
+        <section class="card"><div class="card-h"><h3>المصروفات الشهرية<small>النقر على الشهر لعرضه</small></h3></div><div class="pad">${ICD.barsVsBudget({ a: pa, b: pb, paid, com, A: fn.A })}</div></section></div>` : '';
 
     /* مؤشرات الأداء الأربعة */
     const Kc = K.compute(y, per), by = Kc.by;
