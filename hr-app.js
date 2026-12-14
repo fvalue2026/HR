@@ -1096,8 +1096,8 @@ function managementReportHtml(mm) {
   const budget = d.budget ? T(['التصنيف', 'الميزانية', 'المصروف', 'المتبقي', 'النسبة'],
     d.budget.map(r => [esc(r.category), fmt(r.budget, 0), fmt(r.used, 0), fmt(r.remaining, 0), r.pct == null ? '—' : r.pct.toFixed(1) + '%'])) : '<p class="mut">لا ميزانية معروضة لهذه الفترة في المنصة.</p>';
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير الإدارة — ${esc(d.label)}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet"><style>
-*{box-sizing:border-box}body{font-family:'Almarai',Tahoma,Arial,sans-serif;max-width:920px;margin:28px auto;color:#1B1530;line-height:1.65;padding:0 16px;background:#fff}
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet"><style>
+*{box-sizing:border-box}body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;max-width:920px;margin:28px auto;color:#1B1530;line-height:1.65;padding:0 16px;background:#fff}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:3px solid #442182;padding-bottom:14px}.hd img{width:210px;max-width:42vw;height:auto;max-height:64px;object-fit:contain}
 h1{margin:0;color:#442182;font-size:23px}.mut{color:#6D6784}h2{color:#442182;font-size:17px;margin:26px 0 8px;border-bottom:1px solid #ECE9F3;padding-bottom:4px;break-after:avoid}
 table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{border:1px solid #E2DDEE;padding:6px 9px;text-align:right;vertical-align:top}th{background:#F6F3FC;color:#442182}tr{break-inside:avoid}
@@ -2198,8 +2198,8 @@ function letterPrint(b) {
   if (!w) { toast('المتصفح منع نافذة الطباعة. اسمحي بالنوافذ المنبثقة أو استخدمي «تنزيل PDF».', 'bad'); return; }
   w.document.open();
   w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc('طلب اعتماد ' + (b.label || ''))}</title>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&display=swap">
-    <style>@page{size:A4;margin:14mm}body{margin:0;background:#fff;color:#1D1733;font-family:'Almarai',Tahoma,sans-serif;font-size:15px;line-height:1.9;-webkit-print-color-adjust:exact;print-color-adjust:exact}${LETTER_CSS}.pdfl tr,.pdfl p{break-inside:avoid}</style></head>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap">
+    <style>@page{size:A4;margin:14mm}body{margin:0;background:#fff;color:#1D1733;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:15px;line-height:1.9;-webkit-print-color-adjust:exact;print-color-adjust:exact}${LETTER_CSS}.pdfl tr,.pdfl p{break-inside:avoid}</style></head>
     <body><div class="pdfl">${letterHtml(b, st, ls, total, intro, ap)}</div></body></html>`);
   w.document.close();
   const go = () => { try { w.focus(); w.print(); } catch (e) {} };
@@ -2219,7 +2219,7 @@ async function letterPdf(b, btn) {
     if (typeof html2canvas === 'undefined' || !(window.jspdf && window.jspdf.jsPDF)) throw new Error('libs');
     const { st, ls, total, intro, ap } = letterData(b), W = 760, M2 = 14, CW = 210 - 2 * M2, pageH = (297 - 2 * M2) * W / CW;
     host.dir = 'rtl';
-    host.style.cssText = `position:fixed;top:0;left:-12000px;width:${W}px;background:#fff;color:#1D1733;font-family:'Almarai',Tahoma,sans-serif;font-size:15px;line-height:1.9`;
+    host.style.cssText = `position:fixed;top:0;left:-12000px;width:${W}px;background:#fff;color:#1D1733;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:15px;line-height:1.9`;
     host.innerHTML = `<style>${LETTER_CSS}</style><div class="pdfl">${letterHtml(b, st, ls, total, intro, ap)}</div>`;
     document.body.appendChild(host);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
@@ -2663,8 +2663,8 @@ function monthReport(mm) {
   const ent = M().entries.filter(e => inM(e.date)), evs = D.ic_events.filter(e => inM(e.date)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   body += `<h2>التواصل الداخلي</h2><div class="boxes">${box('المصروف الفعلي', fmt(ent.filter(e => e.paid).reduce((a, e) => a + e.amount, 0)), 'ريال')}${box('الملتزم به', fmt(ent.filter(e => !e.paid).reduce((a, e) => a + e.amount, 0)), 'ريال')}${box('الفعاليات', `${evs.filter(e => e.status === 'done').length} / ${evs.length}`, 'منفذة من المخطط')}</div>
     ${T(['التاريخ', 'الفعالية', 'الحالة', 'المصروف الفعلي', 'الملتزم به'], evs.map(e => [esc(e.date), esc(e.name), esc(EV_ST[e.status] || e.status), fmt(eventCost(e.id).filter(x => x.paid).reduce((a, x) => a + x.amount, 0)), fmt(eventCost(e.id).filter(x => !x.paid).reduce((a, x) => a + x.amount, 0))]))}`;
-  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مدار قيمة — ${esc(label)}</title><link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&display=swap" rel="stylesheet"><style>
-body{font-family:'Almarai',Tahoma,Arial,sans-serif;max-width:900px;margin:30px auto;color:#1D1733;line-height:1.7;padding:0 16px}
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مدار قيمة — ${esc(label)}</title><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet"><style>
+body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;max-width:900px;margin:30px auto;color:#1D1733;line-height:1.7;padding:0 16px}
 .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #3E2C82;padding-bottom:12px}.hd img{height:54px}
 h1{margin:0;color:#3E2C82;font-size:22px}h2{color:#3E2C82;font-size:17px;margin:26px 0 8px;border-bottom:1px solid #ECE9F3;padding-bottom:4px}
 table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{border:1px solid #E2DDEE;padding:6px 9px;text-align:right}th{background:#F3F1F9}

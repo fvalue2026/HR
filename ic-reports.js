@@ -53,7 +53,7 @@ function calc(y, per) {
 }
 
 /* ---------- الرسوم (SVG بألوان صريحة: تظهر بنفس الشكل في الصفحة والـPDF) ---------- */
-const FONT = `font-family="Almarai,Tahoma,sans-serif"`;
+const FONT = `font-family="'IBM Plex Sans Arabic',Tahoma,sans-serif"`;
 /* أعمدة أفقية من اليمين لليسار. rows: [{l, v, s, c}], ref: خط مرجعي (مثل 100%) */
 function hbars(rows, { max, ref = null, unit = '' } = {}) {
   if (!rows.length) return '';
@@ -120,7 +120,7 @@ function recs(R) {
 /* ---------- محتوى التقرير (مشترك بين المعاينة والـPDF) ---------- */
 const SECS = [['sum', 'الملخص التنفيذي'], ['kpi', 'مؤشرات الأداء الرئيسية'], ['bud', 'الميزانية والمصروفات'], ['ev', 'الفعاليات'], ['emp', 'تجربة الموظف والاستحقاقات'],
   ['sv', 'رضا الموظفين والاستبيانات'], ['ach', 'أبرز الإنجازات'], ['risk', 'التنبيهات والمخاطر'], ['dq', 'جودة البيانات'], ['rec', 'التوصيات والخطوات القادمة']];
-const STYLE = `<style>.rp{color:${C.ink};font-family:'Almarai',Tahoma,sans-serif;line-height:1.75}.rp .kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}.rp .k{border:1px solid ${C.line};border-radius:10px;padding:8px 10px;break-inside:avoid;background:#fff}.rp .k span{display:block;color:#6B6585;font-size:11px}.rp .k b{font-size:16px;color:${C.brand}}.rp .k small{font-size:10px;color:#6B6585;font-weight:400}
+const STYLE = `<style>.rp{color:${C.ink};font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;line-height:1.75}.rp .kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}.rp .k{border:1px solid ${C.line};border-radius:10px;padding:8px 10px;break-inside:avoid;background:#fff}.rp .k span{display:block;color:#6B6585;font-size:11px}.rp .k b{font-size:16px;color:${C.brand}}.rp .k small{font-size:10px;color:#6B6585;font-weight:400}
 .rp-s{margin-top:16px;break-inside:avoid-page}.rp-s h3{display:flex;align-items:center;gap:8px;color:${C.brand};font-size:15px;margin:0 0 8px;padding-bottom:5px;border-bottom:1px solid ${C.line}}.rp-s h3 i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:${C.brand};color:#fff;font-size:11px}
 .rp table{width:100%;border-collapse:collapse;font-size:12px}.rp th,.rp td{border:1px solid ${C.line};padding:5px 7px;text-align:right;vertical-align:top}.rp th{background:#F1EDF8;color:${C.brand}}.rp td.n{direction:ltr;text-align:left;white-space:nowrap}.rp tr{break-inside:avoid}
 .rp-txt{white-space:pre-line;margin:0}.rp-empty{color:#6B6585;margin:4px 0}.rp-key{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:#6B6585;margin-top:4px}.rp-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:middle}
