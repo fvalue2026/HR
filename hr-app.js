@@ -705,9 +705,35 @@ function renderTop() {
   $$('#years button').forEach(b => b.onclick = () => { S.year = Number(b.dataset.y); lsSet('vc-hr-year', S.year); S.calMonth = null; render(); });
   $('#who').innerHTML = `<span class="t"><b>${esc(who(S.uid))}</b><small>${esc(ROLES[role()])}</small></span><button class="btn sm" id="outB" title="خروج" aria-label="خروج">${ico('out')}</button>`;
   $('#outB').onclick = () => DASH() && DASH().logout();
-  const root = document.documentElement, dark = (root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-  const th = $('#thB'); th.innerHTML = ico(dark ? 'sun' : 'moon'); th.title = th.ariaLabel = dark ? 'الوضع الفاتح' : 'الوضع الغامق';
-  th.onclick = () => { root.dataset.theme = dark ? 'light' : 'dark'; lsSet('vc-theme', root.dataset.theme); renderTop(); };
+  themeSwitch();
+}
+/* مفتاح الوضع الغامق «الشيش»: نافذة شيشها ينسكر لما يتحول للغامق، وخطوط ضوء الشمس في الخلفية تخف وتختفي.
+   التنسيق في vc-blinds.css و vc-sun.css. الاختيار ينحفظ في vc-theme مثل قبل، و«تقليل الحركة» يبدّل مباشرة. */
+function themeSwitch() {
+  const root = document.documentElement, th = $('#thB'); if (!th) return;
+  const isDark = () => (root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  if (!document.getElementById('vcSun')) {
+    root.dataset.sun = isDark() ? 'off' : 'on';
+    const sun = document.createElement('div'); sun.id = 'vcSun'; sun.className = 'vc-sun'; sun.setAttribute('aria-hidden', 'true'); document.body.appendChild(sun);
+  }
+  if (!th.classList.contains('vc-blinds')) {
+    th.classList.add('vc-blinds'); th.setAttribute('role', 'switch'); th.setAttribute('aria-label', 'الوضع الغامق');
+    th.innerHTML = `<span class="vb-win" aria-hidden="true">${'<i></i>'.repeat(5)}</span><span class="vb-knob" aria-hidden="true">${ico('sun', 'vb-sun')}${ico('moon', 'vb-moon')}</span>`;
+    th.onclick = () => {
+      if (th.dataset.busy) return;
+      const toDark = !isDark(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const apply = () => { root.dataset.theme = toDark ? 'dark' : 'light'; lsSet('vc-theme', root.dataset.theme); themeSwitch(); };
+      const flip = () => { if (!still && document.startViewTransition) document.startViewTransition(apply); else apply(); };
+      th.setAttribute('aria-checked', String(toDark)); th.title = toDark ? 'التبديل للوضع الفاتح' : 'التبديل للوضع الغامق';
+      if (still) { root.dataset.sun = toDark ? 'off' : 'on'; apply(); return; }
+      th.dataset.busy = '1';
+      if (toDark) { root.dataset.sun = 'off'; setTimeout(() => { flip(); delete th.dataset.busy; }, 420); }
+      else { flip(); setTimeout(() => { root.dataset.sun = 'on'; delete th.dataset.busy; }, 150); }
+    };
+  }
+  if (th.dataset.busy) return; /* أثناء الحركة لا ترجّع المفتاح لحالته القديمة لو انرسم الشريط */
+  const dark = isDark();
+  th.setAttribute('aria-checked', String(dark)); th.title = dark ? 'التبديل للوضع الفاتح' : 'التبديل للوضع الغامق';
 }
 let renderQ = false;
 function schedule() { S.ver++; if (renderQ) return; renderQ = true; requestAnimationFrame(() => { renderQ = false; if (S.ready) render(); }); }
