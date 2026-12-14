@@ -56,8 +56,67 @@
     root.querySelectorAll('.ph-sat').forEach((p, i) => p.style.setProperty('--vm-i', i));
     root.querySelectorAll('.pc-stage,.pc-bub,.pct-ev,.pc-tl .pct-ev,.mbars div').forEach((p, i) => p.style.setProperty('--vm-i', i));
   }
+  /* الرئيسية فقط (GSAP): البطاقات تظهر بتتابع خفيف مرة واحدة لكل دخول، والأرقام تعد بسرعة لقيمتها.
+     تحديث البيانات أثناء الحركة له الأولوية (الكتابة تتوقف لو النص تغيّر أو انشال)، والطباعة تكمّل الحركة فورًا.
+     لو GSAP ما تحمّلت ترجع الحركة القديمة، ومع «تقليل الحركة» ما فيه حركة. */
+  let homePlayed = false;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let intro;
+  function finishIntro() {
+    if (intro) intro.progress(1).kill();
+    intro = null;
+  }
+  window.addEventListener('beforeprint', finishIntro);
+  window.addEventListener('hashchange', () => {
+    finishIntro();
+    homePlayed = false;
+  }, true);
+  reduced.addEventListener?.('change', finishIntro);
+
+  function homeMotion(root) {
+    finishIntro();
+    if (homePlayed || reduced.matches || !window.gsap) return;
+    const cards = [...root.querySelectorAll('.home-sum .stat')];
+    if (!cards.length) return;
+    homePlayed = true;
+    const tl = intro = window.gsap.timeline({ defaults: { ease: 'power2.out' } });
+    tl.from(cards, { y: 6, opacity: 0.2, duration: 0.25, stagger: 0.035, clearProps: 'opacity,transform' }, 0);
+    cards.forEach((card, i) => {
+      const el = card.querySelector('.val');
+      if (!el) return;
+      const node = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+      if (!node) return;
+      const original = node.data;
+      const match = original.match(/^\s*(-?)([\d,]+)(?:\.(\d{1,2}))?\s*$/);
+      if (!match) return;
+      const digits = (match[3] || '').length;
+      const end = Number(original.trim().replaceAll(',', ''));
+      if (!Number.isFinite(end) || !end) return;
+      const fmt = new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: original.includes(',') });
+      const state = { v: 0 };
+      let previous = original;
+      function write(value) {
+        if (!node.isConnected || node.data !== previous) return;
+        node.data = previous = value;
+      }
+      write('0');
+      tl.to(state, { v: end, duration: 0.4,
+        onUpdate() {
+          const magnitude = Math.min(Math.abs(end), Math.abs(state.v));
+          const n = Number(magnitude.toFixed(digits));
+          write(fmt.format(n && end < 0 ? -n : n));
+        },
+        onComplete() { write(original); }
+      }, i * 0.035);
+    });
+    const chart = root.querySelector('#homeChart');
+    if (chart) tl.from(chart, { opacity: 0.3, y: 4, duration: 0.32, clearProps: 'opacity,transform' }, 0.08);
+  }
   function play() {
     const m = document.getElementById('main'); if (!m) return;
+    if (m.querySelector('.home-sum')) {
+      if (window.gsap || reduced.matches) { homeMotion(m); return; }
+    }
     const now = Date.now(); if (!t0) t0 = now; const el0 = now - t0;
     reveal(m, el0); if (el0 < 1100) countUp(m, el0); charts(m);
     if (el0 < 60) { document.documentElement.classList.remove('vm-play'); void m.offsetWidth; }
