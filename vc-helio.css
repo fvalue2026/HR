@@ -16,9 +16,9 @@
 .hc.flip .hc-in{transform:rotateY(180deg)}
 .hc-face{grid-area:1/1;min-width:0;display:flex;flex-direction:column;gap:10px;padding:15px 16px 14px;border-radius:var(--bn-r,18px);
   backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid light-dark(rgba(255,255,255,.85),rgba(201,184,236,.16));
-  background:radial-gradient(120% 70% at 85% 0%,light-dark(rgba(255,255,255,.55),rgba(168,147,238,.14)),transparent 60%),light-dark(rgba(226,215,248,.58),rgba(168,147,238,.10));
+  background:var(--pb-card,radial-gradient(120% 70% at 85% 0%,light-dark(rgba(255,255,255,.55),rgba(168,147,238,.14)),transparent 60%),light-dark(rgba(226,215,248,.58),rgba(168,147,238,.10)));
   -webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
-  box-shadow:0 16px 36px -24px rgba(68,33,130,.45),inset 0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.06))}
+  box-shadow:var(--pb-sh,0 16px 36px -24px rgba(68,33,130,.45),inset 0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.06)))}
 .hc-b{transform:rotateY(180deg)}
 .hc header{display:flex;align-items:flex-start;gap:10px}
 .hc header>div{flex:1;min-width:0}
@@ -121,8 +121,8 @@
    ===================================================================== */
 .hp{display:flex;flex-direction:column;gap:16px}
 .hp-bar,.hp-k,.hc-glass.card{border:1px solid light-dark(rgba(255,255,255,.85),rgba(201,184,236,.16))!important;border-radius:var(--bn-r,18px)!important;
-  background:light-dark(rgba(226,215,248,.5),rgba(168,147,238,.09))!important;-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
-  box-shadow:0 14px 32px -24px rgba(68,33,130,.4),inset 0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.05))!important;color:var(--vc-ink)}
+  background:var(--pb-card,light-dark(rgba(226,215,248,.5),rgba(168,147,238,.09)))!important;-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+  box-shadow:var(--pb-sh,0 14px 32px -24px rgba(68,33,130,.4),inset 0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.05)))!important;color:var(--vc-ink)}
 .hp-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 22px;padding:12px 18px}
 .hp-yr{display:flex;flex-direction:column;line-height:1.2}
 .hp-yr span{font-size:12px;color:var(--vc-muted)}
@@ -198,3 +198,18 @@ a.hp-li:hover{background:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.06))
 .hc-glass.card td{background:transparent!important}
 .hc-glass.card tr:hover td{background:light-dark(rgba(255,255,255,.4),rgba(255,255,255,.03))!important}
 @media print{.hp-bar,.hp-k,.hc-glass.card{background:#fff!important;backdrop-filter:none!important;box-shadow:none!important}}
+
+/* =====================================================================
+   «جلد» المشتريات الموحّد: نفس زجاج لوحة المشتريات (لافندر فاتح شفاف، أخف) على كل صفحات قسم المشتريات وتكاليف الإدارات.
+   يغيّر متغيرات vc-glass بس في هالصفحات (body[data-route] من hr-app.js)، فالبطاقات والجداول والقوائم تاخذه تلقائيًا،
+   والبطاقات البنفسجية (البطل والمميزة) ما تتغير. للرجوع: احذف هذا الجزء.
+   ===================================================================== */
+body:is([data-route=proc],[data-route=kpi],[data-route=vend],[data-route=prices],[data-route=dept-cost]){
+  --pb-card:linear-gradient(160deg,light-dark(rgba(244,240,253,.72),rgba(168,147,238,.10)),light-dark(rgba(236,230,251,.5),rgba(168,147,238,.06)));
+  --pb-edge:light-dark(rgba(255,255,255,.92),rgba(201,184,236,.15));
+  --pb-sh:0 10px 26px -22px rgba(68,33,130,.28),inset 0 1px 0 light-dark(rgba(255,255,255,.95),rgba(255,255,255,.05));
+  --gl-card:var(--pb-card);--gl-edge:var(--pb-edge);--gl-sh:var(--pb-sh);
+  --gl-card2:light-dark(rgba(255,255,255,.45),rgba(255,255,255,.04));
+}
+body:is([data-route=proc],[data-route=kpi],[data-route=vend],[data-route=prices],[data-route=dept-cost]) :is(.hp-bar,.hp-k,.hc-glass.card){border-color:var(--pb-edge)!important}
+@media print{body[data-route]{--pb-card:#fff;--gl-card:#fff;--pb-sh:none;--gl-sh:none}}

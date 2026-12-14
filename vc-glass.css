@@ -68,7 +68,7 @@ body{background:
 .sheet{border-radius:var(--gl-r)!important}
 :is(.chip,.sbtn-outline){background:rgba(255,255,255,.92)!important;border-color:#E3DCF2!important}
 .panel th{background:#F1EDFA!important}
-header{background:linear-gradient(120deg,#5A3399,var(--purple,#442182) 65%,#6B45B8)!important}
+body>header{background:linear-gradient(120deg,#5A3399,var(--purple,#442182) 65%,#6B45B8)!important} /* رأس مكتب المشتريات بس، مو رؤوس البطاقات والنوافذ داخل اللوحة */
 .dc-row:hover,.dc-row.on,.dc-cat summary:hover{background:#F4F0FC!important}
 .dc-tab thead th,.dc-sticky{background:#fff!important}
 @media print{body{background:#fff!important}}

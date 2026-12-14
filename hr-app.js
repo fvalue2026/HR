@@ -748,6 +748,7 @@ function sideWord() {
   if (el.textContent !== w) { el.textContent = w; el.style.setProperty('--len', [...w.replace(/\s/g, '')].length); }
   if (!document.querySelector('.vc-wm')) { const m = document.createElement('div'); m.className = 'vc-wm'; m.setAttribute('aria-hidden', 'true'); document.body.appendChild(m); }
   document.body.classList.add('has-word');
+  document.body.dataset.route = r; // لتنسيق خاص بكل قسم (مثل «جلد» المشتريات في vc-helio.css)
 }
 function render() {
   if (!S.ready || !$('#main')) return;
