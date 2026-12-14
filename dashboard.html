@@ -26,14 +26,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=10"></script>
+<script src="proc-common.js?v=11"></script>
 <script src="exec-report.js?v=1"></script>
-<script src="vc-helio.js?v=1"></script>
+<script src="vc-helio.js?v=2"></script>
 <script src="hr-app.js?v=78"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
 <script src="onboarding.js?v=4"></script>
-<script src="deptcost.js?v=3"></script>
+<script src="deptcost.js?v=4"></script>
 <script src="ic-pro.js?v=8"></script>
 <script src="ic-flow.js?v=4"></script>
 <script src="ic-kpi.js?v=9"></script>
@@ -130,7 +130,7 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 <link rel="stylesheet" href="vc-circles.css?v=2">
 <link rel="stylesheet" href="vc-circles-calm.css?v=10">
 <link rel="stylesheet" href="vc-motion.css?v=3">
-<link rel="stylesheet" href="vc-helio.css?v=2">
+<link rel="stylesheet" href="vc-helio.css?v=3">
 <link rel="stylesheet" href="vc-blinds.css?v=1">
 <link rel="stylesheet" href="vc-sun.css?v=1">
 <link rel="stylesheet" href="vc-glass.css?v=4">
@@ -847,6 +847,69 @@ function impactCard(y){
   </div></section>`;
 }
 
+/* لوحة المشتريات «الناعمة» (ديسمبر 2026): بطاقات لافندر فاتحة شفافة وصغيرة بدل المدار الكبير ودائرة السنة والعدادات وفقاعات الموردين.
+   نفس أرقام impactStats، والتركيز على الإدارات بدل الموردين. للرجوع للشكل السابق: بدّل impactSoft بـ impactCard في vProc. */
+function impactSoft(y, mid){
+  const H=window.HELIO; if(!H) return impactCard(y);
+  const s=impactStats(y);
+  const prsY=D.prs.filter(p=>inPerY(p.date||p.createdAt,y));
+  const posY=D.pos.filter(o=>o.status!=='cancelled' && inPerY(o.date,y));
+  const cntPr=st=>prsY.filter(p=>p.status===st).length, cntPo=st=>posY.filter(o=>o.status===st).length;
+  const evalN=(D.evals||[]).filter(e=>inPerY(e.receiptDate||e.at,y)).length;
+  const deptName=d=>{ const k=window.PROC&&PROC.deptKey?PROC.deptKey(d):''; return k?PROC.deptAr(k):(d||'—'); };
+  const per=curPer()&&window.ICP?` · ${esc(window.ICP.PER.find(x=>x[0]===curPer())?.[1]||'')}`:'';
+  // 1) الشريط العلوي
+  const stat=(v,l,h)=>h?`<a href="${h}"><b class="num">${v}</b><span>${l}</span></a>`:`<div><b class="num">${v}</b><span>${l}</span></div>`;
+  const bar=`<div class="hp-bar"><div class="hp-yr"><span>مدار المشتريات${per}</span><b class="num">${y}</b></div>
+    <div class="hp-stats">${stat(N(s.prCount),'طلب شراء','index.html#requests')}${stat(N(s.poCount),'أمر شراء','index.html#orders')}${stat(N(pctTxt(s.onTime)),'التسليم في الموعد')}${stat(N(pctTxt(s.defect)),'العيوب')}</div>
+    <div class="hp-chips"><a href="#follow-up">بانتظار الاعتماد <b class="num">${cntPr('new')}</b></a><a href="#follow-up">بانتظار أمر <b class="num">${cntPr('approved')}</b></a><a href="#follow-up">قيد التنفيذ <b class="num">${cntPo('issued')}</b></a><span>تقييمات <b class="num">${evalN}</b></span></div>
+    <a class="btn sm hp-exp" href="#management-report">تصدير تقرير الإدارة</a></div>`;
+  // 2) أربع بطاقات صغيرة
+  const byDept={}; poRows(y).filter(r=>inPerY(r.date,y)).forEach(r=>{ const k=deptName(r.dept); byDept[k]=(byDept[k]||0)+r.total; });
+  const dAll=Object.entries(byDept).sort((a,b)=>b[1]-a[1]), dTot=dAll.reduce((a,x)=>a+x[1],0);
+  const topD=dAll[0], top3=dTot?dAll.slice(0,3).reduce((a,x)=>a+x[1],0)/dTot*100:null;
+  const mini=(pct,val,unit,label,note)=>`<div class="hp-k">${H.ring(pct,{})}<div><span class="l">${label}</span><b class="num">${val}${unit?`<em>${unit}</em>`:''}</b><small>${note}</small></div></div>`;
+  const kpis=`<div class="hp-k4">
+    ${mini(s.savings!=null&&s.vendTotal?s.savings/s.vendTotal:0, s.savings==null?'—':int(s.savings), s.savings==null?'':'ريال','وفورات موثقة', s.compared?`${s.savedBuys} شراء بسعر أقل من ${s.compared} مقارن`:'لا شراء مكرر قابل للمقارنة')}
+    ${mini(s.cycleAvg==null?0:1-Math.min(1,s.cycleAvg/14), s.cycleAvg==null?'—':Math.round(s.cycleAvg*10)/10,'يوم عمل','زمن دورة الشراء', s.cycleN?`من الطلب للاستلام · ${s.cycleN} طلب`:'لا طلبات مستلمة بعد')}
+    ${mini(s.sat==null?0:s.sat/5, s.sat==null?'—':s.sat.toFixed(2),'من 5','رضا الموظف', s.satN?`${s.satN} تقييم${s.response!=null?` · الاستجابة ${Math.round(s.response)}%`:''}`:'لا تقييمات بعد')}
+    ${mini(topD&&dTot?topD[1]/dTot:0, topD&&dTot?Math.round(topD[1]/dTot*100)+'%':'—','','حصة أكبر إدارة', topD?`${esc(topD[0])}${top3!=null?` · أكبر 3 إدارات ${Math.round(top3)}%`:''}`:'لا صرف بعد')}
+  </div>`;
+  // 4) مراحل الطلبات، توزيع الإنفاق، يحتاج متابعة
+  const stages=[[cntPr('new'),'جديد','#follow-up'],[cntPr('approved'),'اعتماد','#follow-up'],[cntPo('issued'),'أمر شراء','#follow-up'],[cntPo('received'),'استلام',''],[cntPo('closed'),'إقفال',''],[evalN,'تقييم','']];
+  const pipe=`<div class="hp-pipe">${stages.map(([n,l,h])=>`${h?`<a href="${h}"`:'<div'} class="hp-st${n?' on':''}"><b class="num">${n}</b><span>${l}</span>${h?'</a>':'</div>'}`).join('')}</div>`;
+  const byCat={}; posY.forEach(o=>{const k=o.cat||'غير مصنف'; byCat[k]=(byCat[k]||0)+(Number(o.total)||0);});
+  const catAll=Object.entries(byCat).sort((a,b)=>b[1]-a[1]), catOther=catAll.slice(4).reduce((a,x)=>a+x[1],0);
+  const cats=[...catAll.slice(0,4),...(catOther>0?[['أخرى',catOther]]:[])].map(([l,v])=>({l,v}));
+  const follow=[[cntPr('new'),'طلبات بانتظار الاعتماد','اعتماد','pink'],[cntPr('approved'),'معتمدة بانتظار أمر شراء','إصدار','warn'],[cntPo('issued'),'أوامر قيد التنفيذ','متابعة',''],[s.soon.length,'اتفاقيات قريبة الانتهاء','تجديد','ok']].filter(f=>f[0]>0);
+  const li=(lead,title,sub,tail,href)=>`${href?`<a class="hp-li" href="${href}"`:'<div class="hp-li"'}>${lead}<span class="t"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>${tail}${href?'</a>':'</div>'}`;
+  const row1=`<div class="hc-row hp-row">
+    ${H.panel({id:'pb-stages',title:'مراحل الطلبات',sub:`${s.prCount} طلب هالسنة`,body:pipe})}
+    ${H.panel({id:'pb-cats',title:'توزيع الإنفاق',sub:'حسب تصنيف أمر الشراء',body:H.hbars(cats,{max:5})})}
+    ${H.panel({id:'pb-follow',title:'يحتاج متابعة',sub:'الأقرب لهدف مرحلته أولًا',body:follow.length?`<div class="hp-list">${follow.map(f=>li(`<span class="hp-c num">${f[0]}</span>`,f[1],'',`<span class="hp-pill ${f[3]}">${f[2]}</span>`,'#follow-up')).join('')}</div>`:'<div class="hc-empty">ما فيه شي ينتظر</div>'})}
+  </div>`;
+  // 5) نبض الصرف، تجديدات الاتفاقيات، أحدث أوامر الشراء
+  const MN=MONTHS, lastM=Number(y)===new Date().getFullYear()?new Date().getMonth():11;
+  const pulse=(()=>{ const top=catAll.slice(0,3).map(c=>c[0]); if(!top.length) return '<div class="hc-empty">ما فيه أوامر شراء هالسنة</div>';
+    const ser=top.map(c=>{const a=Array(12).fill(0); posY.forEach(o=>{ if((o.cat||'غير مصنف')!==c) return; const m=+ymd(o.date).slice(5,7)-1; if(m>=0&&m<12) a[m]+=Number(o.total)||0;}); return a;});
+    const W=320,Hh=118,L=6,R=6,T=10,B=20, mx=Math.max(1,...ser.flat()), x=i=>W-R-i*(W-L-R)/11, yv=v=>T+(Hh-T-B)*(1-v/mx), n=lastM+1;
+    let g=[.5,1].map(f=>`<line class="gr" x1="${L}" x2="${W-R}" y1="${yv(mx*f).toFixed(1)}" y2="${yv(mx*f).toFixed(1)}"/>`).join('');
+    g+=[0,3,6,9].map(i=>`<text class="xl" x="${x(i).toFixed(1)}" y="${Hh-4}">${MN[i]}</text>`).join('');
+    ser.forEach((a,k)=>{ const pts=a.slice(0,n).map((v,i)=>`${x(i).toFixed(1)},${yv(v).toFixed(1)}`).join(' '); g+=`<polyline class="ln l${k}" points="${pts}"/>`;
+      a.slice(0,n).forEach((v,i)=>{ if(v) g+=`<circle class="dt l${k}" cx="${x(i).toFixed(1)}" cy="${yv(v).toFixed(1)}" r="2.6"><title>${esc(top[k])} · ${MN[i]} · ${int(v)} ريال</title></circle>`; }); });
+    return `<svg class="hp-pulse" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="صرف أكبر التصنيفات شهريًا">${g}</svg><div class="hp-leg">${top.map((c,k)=>`<span><i class="l${k}"></i>${esc(c)}</span>`).join('')}</div>`; })();
+  const ags=D.ags.map(a=>({a,x:agExpiry(a)})).filter(r=>r.x&&r.x.d>=0&&r.x.d<=365).sort((p,q)=>p.x.d-q.x.d).slice(0,4);
+  const agList=ags.length?`<div class="hp-list">${ags.map(r=>li(`<span class="hp-c">${esc(String(r.a.vendor||'؟').replace(/^(شركة\s+)?(ال)?/,'').slice(0,1))}</span>`,esc(r.a.vendor),`${esc(r.a.subject||'اتفاقية توريد')} · ${ymd(r.a.endDate)}`,`<span class="hp-pill ${r.x.lv==='bad'?'pink':r.x.lv==='warn'?'warn':''}">${r.x.d===0?'اليوم':'بعد '+r.x.d+' يوم'}</span>`,'')).join('')}</div>`:'<div class="hc-empty">ما فيه اتفاقيات تنتهي خلال السنة الجاية</div>';
+  const recent=posY.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,3);
+  const recList=recent.length?`<div class="hp-list">${recent.map(o=>li(`<span class="hp-c">${esc(deptName(o.dept).replace(/^(إدارة\s+)?ال/,'').slice(0,1))}</span>`,esc(deptName(o.dept)),`${esc(o.vendorName||'')} · ${esc(PROC.displayNo(o))} · ${ymd(o.date)}`,`<span class="hp-amt num">${money(o.total)}</span><span class="hp-pill ${o.status==='closed'?'ok':o.status==='received'?'':'warn'}">${esc(PO_ST[o.status]||o.status)}</span>`,PROC.poLink(o.id))).join('')}</div>`:'<div class="hc-empty">ما فيه أوامر شراء هالسنة</div>';
+  const row2=`<div class="hc-row hp-row">
+    ${H.panel({id:'pb-pulse',title:'نبض الصرف الشهري',sub:'أكبر ثلاث تصنيفات',body:pulse})}
+    ${H.panel({id:'pb-ags',title:'تجديدات الاتفاقيات',sub:'تنتهي خلال السنة الجاية',body:agList})}
+    ${H.panel({id:'pb-recent',title:'أحدث أوامر الشراء',sub:'حسب الإدارة الطالبة',body:recList})}
+  </div>`;
+  return `<section class="hp" aria-label="لوحة المشتريات">${bar}${kpis}${mid||''}${row1}${row2}</section>`;
+}
+
 /* بطاقات «هيليو» فوق صفحة المشتريات (الأدوات في vc-helio.js): نفس الأرقام اللي كانت في المربعات والرسمتين */
 function helioProc(y,pos,ms,depts,cm,nFile,open,recent){
   const H=window.HELIO; if(!H) return '';
@@ -855,8 +918,7 @@ function helioProc(y,pos,ms,depts,cm,nFile,open,recent){
   const ps=activePOs().filter(o=>inPerY(o.date,y)), sum=f=>ps.reduce((a,o)=>a+f(o),0);
   const com=sum(o=>Number(o.total)||0), inv=sum(o=>(o.inv||[]).reduce((a,x)=>a+(Number(x.amount)||0),0)), paid=sum(o=>(o.inv||[]).filter(x=>x.paid).reduce((a,x)=>a+(Number(x.amount)||0),0));
   const pc=v=>com?Math.round(v/com*100):0;
-  const strip=`<div class="hc-strip"><span>طلبات جديدة <b class="num">${open.filter(p=>p.status==='new').length}</b></span><span>معتمدة <b class="num">${open.filter(p=>p.status==='approved').length}</b></span><span>أوامر قيد الانتظار <b class="num">${recent.filter(o=>o.status==='issued').length}</b></span></div>`;
-  return strip+`<div class="hc-row">`+
+  return `<div class="hc-row">`+
   H.card({id:'proc-month', title:'الصرف الشهري', sub:`${y} · ملف المتابعة + أوامر الموقع`, badge:'شامل الضريبة',
     chart:H.vbars(ms,{labels:ms.map((_,i)=>String(i+1)),cur:cm>=0?cm:top}),
     foot:[{l:`إجمالي المشتريات ${y}`,v:H.num(tot),u:'ريال'},{l:'عدد الطلبات',v:H.num(pos.length)}],
@@ -864,7 +926,8 @@ function helioProc(y,pos,ms,depts,cm,nFile,open,recent){
       ['أعلى شهر', ms[top]?`${int(ms[top])} ريال`:'—', ms[top]?MONTHS[top]:''],
       ['المتوسط الشهري', `${int(tot/nMon)} ريال`, `على ${nMon} ${nMon>2&&nMon<11?'أشهر':'شهر'}`],
       ['عدد الطلبات', int(pos.length), nFile?`${nFile} من ملف المتابعة و${pos.length-nFile} من الموقع`:''],
-      ...ms.map((v,i)=>[MONTHS[i], int(v)]).filter((r,i)=>ms[i])],
+      ...ms.map((v,i)=>[MONTHS[i], int(v)]).filter((r,i)=>ms[i]),
+      ...ps.slice().sort((a,b)=>(Number(b.total)||0)-(Number(a.total)||0)).slice(0,5).map((o,i)=>[`أكبر أمر ${i+1}: ${o.dept||'—'}`, `${int(o.total)} ريال`, `${o.vendorName||''} · ${PROC.displayNo(o)} · ${ymd(o.date)}`])],
       note:'بدون الأوامر الملغاة · المبالغ شاملة الضريبة'}})+
   H.card({id:'proc-pay', title:'السداد', sub:`${y} · أوامر الموقع فقط`, badge:`${ps.length} أمر`,
     chart:H.ring(com?paid/com:0,{center:com?`<span class="num">${pc(paid)}%</span>`:'—',label:'مدفوع من الملتزم'}),
@@ -884,7 +947,8 @@ function helioProc(y,pos,ms,depts,cm,nFile,open,recent){
 function vProc(){
   const y = D.year, cnt = (arr,k)=>arr.filter(x=>x.status===k).length;
   const pos = poRows(y).filter(r=>inPerY(r.date,y)), nFile = pos.filter(r=>r.src==='file').length;
-  const byDept = {}; pos.forEach(r=>{ byDept[r.dept]=(byDept[r.dept]||0)+r.total; });
+  const dName = d=>{ const k=window.PROC&&PROC.deptKey?PROC.deptKey(d):''; return k?PROC.deptAr(k):(d||'—'); }; // الإدارة بأسمائها التسع (القديم ينضم لمقابله)
+  const byDept = {}; pos.forEach(r=>{ const k=dName(r.dept); byDept[k]=(byDept[k]||0)+r.total; });
   const depts = Object.entries(byDept).sort((a,b)=>b[1]-a[1]), dmax = depts.length?depts[0][1]:1;
   const ms = pos.reduce((a,r)=>{ const m=+r.date.slice(5,7); if(m) a[m-1]+=r.total; return a; }, Array(12).fill(0));
   const mmax = Math.max(...ms,1), cm = new Date().getFullYear()===y ? new Date().getMonth() : -1;
@@ -893,14 +957,14 @@ function vProc(){
   const recent = D.pos.filter(inSelYear).slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,25);
   const uncat = (window.BUDGET_2027_APPROVED && y===2027) ? D.pos.filter(o=>!o.cat && o.status!=='cancelled' && inSelYear(o)).length : 0;
   const years = [...new Set([new Date().getFullYear(), 2026, ...(window.BUDGET_2027_APPROVED?[2027]:[]), ...D.pos.map(o=>+ymd(o.date).slice(0,4)).filter(Boolean)])].filter(y=>window.BUDGET_2027_APPROVED||y!==2027).sort();
-  return impactCard(y) + `${helioProc(y,pos,ms,depts,cm,nFile,open,recent)}<div class="gap"></div>
-  <div class="card pad"><h2>طلبات مفتوحة · ${y}</h2><p class="sub">جديدة أو معتمدة بدون أمر شراء في السنة المختارة</p>
+  return impactSoft(y, helioProc(y,pos,ms,depts,cm,nFile,open,recent)) + `<div class="gap"></div>
+  <div class="card pad hc-glass"><h2>طلبات مفتوحة · ${y}</h2><p class="sub">جديدة أو معتمدة بدون أمر شراء في السنة المختارة</p>
    ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th></tr>
    ${open.map(p=>{const st=PROC.prStage(p);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td>${esc(st?PROC.stageText(st):'—')}</td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
   </div><div class="gap"></div>
-  <div class="card pad"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${(window.BUDGET_2027_APPROVED&&y===2027)?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختيار تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط'}</p>
-   ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>الإدارة</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>المرحلة الحالية</th><th>تقييم الموظف</th></tr>
-   ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.vendorName||'')}</td><td>${esc(o.dept||'')}</td>
+  <div class="card pad hc-glass"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${(window.BUDGET_2027_APPROVED&&y===2027)?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختيار تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط'}</p>
+   ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>الإدارة</th><th>المورد</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>المرحلة الحالية</th><th>تقييم الموظف</th></tr>
+   ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.dept||'')}</td><td>${esc(o.vendorName||'')}</td>
      <td>${(window.BUDGET_2027_APPROVED&&y===2027)?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
      <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}${(()=>{ const m=o.status!=='cancelled'?PROC.poMatch(o,D.pos):null; return m&&['review','incomplete'].includes(m.status)?` · <b>${esc(m.label)}</b>`:''; })()}</td><td>${(()=>{ const ev=(D.evals||[]).find(e=>e.id===o.prId); return ev?`${ev.overall}/5`:['received','closed'].includes(o.status)&&o.prId?'بانتظار التقييم':'—'; })()}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
   </div>`;
