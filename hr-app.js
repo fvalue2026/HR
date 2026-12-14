@@ -609,6 +609,8 @@ const NAV = [
 ];
 const PAGES = {};
 const allNav = NAV.flatMap(n => n.items ? n.items.filter(i => i.k).map(i => ({ ...i, g: n.g, gl: n.l })) : [n]);
+/* بعد ما تعدّل الوحدات الإضافية القائمة (إضافة أو ترتيب أو تسمية) تعيد مزامنة نسخة العناوين */
+const navSync = (extra = []) => { allNav.splice(0, allNav.length, ...NAV.flatMap(n => n.items ? n.items.filter(i => i.k).map(i => ({ ...i, g: n.g, gl: n.l })) : [n]), ...extra); };
 /* روابط قديمة لصفحات انحذفت أو اندمجت: تتحوّل للصفحة الجديدة بدل صفحة فاضية. [الصفحة, دالة تضبط التبويب] */
 const ALIAS = {
   'ic-calendar': ['ic-events', () => setTab('ic-events', 'cal')],
@@ -2734,5 +2736,5 @@ window.HRX.ic = { M, icYear, spendRows, icReqForm, linkForm, prView, poView, cus
   lineName, budName, evName, empById, isEmpLine, exportXlsx, writeMany, save, remove, audit, set, setTab, tabOf, stChip, daysBetween, invKey, fbId, saveFile, LOGO, addBtn, spType,
   eventOpts, lineOpts, yBudgetOpts, openForm, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH(),
   entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES, entStChip, firstName, followItems, FOLLOW_PRI, cfg: () => set(),
-  entPending, entPaidReqs, entIsPaid, entStText, ENT_LINE, empMatchName, empFromDesc, empListHtml: () => empListHtml() };
+  entPending, entPaidReqs, entIsPaid, entStText, ENT_LINE, empMatchName, empFromDesc, empListHtml: () => empListHtml(), navSync };
 })();

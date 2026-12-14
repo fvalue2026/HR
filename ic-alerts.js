@@ -68,7 +68,9 @@ function items() {
   const st = stOf(), t = today();
   /* تنبيه «فعالية قريبة بدون طلب شراء» القديم يحل محله evpr (منع التكرار) */
   const old = I.followItems().filter(x => !(x.type === 'ic' && x.act === 'ev')).map(x => ({ ...x, key: `old:${x.type}:${x.href || (x.act ? x.act + ':' + x.id : x.title)}:${String(x.detail || '').split(' · ')[0]}`.slice(0, 180) }));
-  return [...icAlerts(), ...old].map(x => { const s = st[x.key] || {};
+  /* بعد تبسيط التواصل الداخلي: متابعته في لوحة القيادة («يحتاج إجراء منك»)، والمركز هنا للأقسام الثانية */
+  const inDash = !!window.ICH;
+  return [...(inDash ? [] : icAlerts()), ...(inDash ? old.filter(x => x.type !== 'ic') : old)].map(x => { const s = st[x.key] || {};
     return { ...x, st: s, priority: s.priority || x.priority, snoozed: s.snoozeUntil && s.snoozeUntil > t, done: !!s.done, owner: s.owner || '', note: s.note || '' }; })
     .sort((a, b) => (RANK[a.priority] - RANK[b.priority]) || String(a.due || '9999').localeCompare(String(b.due || '9999')));
 }
@@ -103,9 +105,10 @@ PAGES['follow-up'] = {
     const ed = can('ic');
     return head('يحتاج متابعة', 'مركز التنبيهات الذكية: قائمة عمل الفريق مرتبة بالأولوية. التنبيه يختفي تلقائيًا لما يتم إجراؤه، وتقدرين تأجلينه أو تحددين مسؤوله أو تكتبين ملاحظة.') +
       `<div class="grid g4">${stat('عاجل / متأخر', cnt('urgent'), cnt('urgent') ? 'bad' : '', 'alert')}${stat('قريب من الموعد', cnt('warn'), '', 'clock')}${stat('متابعة', cnt('normal'), '', 'list')}${stat('مؤجلة', all.filter(x => x.snoozed && !x.done).length, '', 'bell')}</div>
+      ${window.ICH ? `<a class="banner info" href="#ic-dashboard" style="text-decoration:none;margin-top:14px">${ico('chart')}<span>متابعة التواصل الداخلي صارت في <b>لوحة القيادة</b> تحت «يحتاج إجراء منك».</span></a>` : ''}
       <div class="seg" role="tablist" style="margin:14px 0 8px">${[['open', `المفتوحة (${open.length})`], ['snz', 'المؤجلة'], ['done', 'المنجزة يدويًا']].map(([k, l]) => `<button role="tab" type="button" aria-selected="${k === view}" class="${k === view ? 'on' : ''}" data-act="v" data-id="${k}">${esc(l)}</button>`).join('')}</div>
       <div class="filters">${search(pg, 'بحث بالاسم أو التفاصيل أو الملاحظة')}
-        ${sel(pg, 'ty', [['icx', 'تواصل داخلي (الكل)'], ...Object.entries(RULES), ['proc', 'مشتريات'], ['match', 'مطابقة ثلاثية'], ['gov', 'حكومي'], ['ic', 'طلبات شراء التواصل']], 'كل الأنواع')}
+        ${sel(pg, 'ty', window.ICH ? [['proc', 'مشتريات'], ['match', 'مطابقة ثلاثية'], ['gov', 'حكومي']] : [['icx', 'تواصل داخلي (الكل)'], ...Object.entries(RULES), ['proc', 'مشتريات'], ['match', 'مطابقة ثلاثية'], ['gov', 'حكومي'], ['ic', 'طلبات شراء التواصل']], 'كل الأنواع')}
         ${sel(pg, 'pr', Object.entries(PRI).map(([k, v]) => [k, v[0]]), 'كل الأولويات')}${sel(pg, 'ow', [['_none', 'بدون مسؤول'], ...owners.map(o => [o, o])], 'كل المسؤولين')}</div>
       <section class="card">${X.table([
         { h: 'الأولوية', v: x => chip(x.priority), nw: 1 },

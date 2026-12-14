@@ -245,6 +245,8 @@ function allDlg(Kc) {
 }
 
 K.allDlg = allDlg;
+/* الرسمان يُستخدمان في لوحة القيادة المختصرة (ic-home.js) */
+window.ICD = { donut, barsVsBudget, PAL, OTHER };
 
 /* ملخص تنفيذي PDF للوحة */
 function pdf() {
