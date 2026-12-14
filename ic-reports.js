@@ -99,7 +99,7 @@ function autoText(R, R2) {
   }
   const sum = [`خلال ${R.label}، نُفذت ${R.done.length} من ${R.evs.length} فعالية مخططة${R.evs.length ? ` (${pc(R.done.length / R.evs.length * 100)})` : ''}، وبلغ المسدد ${fmt0(R.paidS)} ريال والملتزم به ${fmt0(R.comS)} ريال${R.A ? `، من ميزانية سنوية معتمدة ${fmt0(R.A)} ريال (المستهلك حتى الآن ${pc(cons)})` : ''}.`,
     R.ents.length ? `وتم تنفيذ ${R.entDone.length} من ${R.ents.length} من استحقاقات الموظفين${R.entLate.length ? `، وتأخر ${R.entLate.length}` : ''}.` : '',
-    o.v !== null ? `وبلغ الأداء العام للتواصل الداخلي ${pc(o.v)} (${o.r.l}) بتغطية بيانات ${Math.round(o.coverage)}%.` : `ولا تُعرض نتيجة أداء عام لأن تغطية البيانات ${Math.round(o.coverage)}% (أقل من 50%).`,
+    o.v !== null ? `وبلغ الأداء العام للتواصل الداخلي ${pc(o.v)} (${o.r.l})، ${o.lvl ? o.lvl.l : ''} باكتمال بيانات ${Math.round(o.coverage)}%.` : `ولا تُعرض نتيجة أداء عام لأن اكتمال البيانات ${Math.round(o.coverage)}% (أقل من 60%: بيانات غير كافية).`,
     by.sat && by.sat.v !== null ? `ورضا الموظفين ${pc(by.sat.v)}.` : ''].filter(Boolean).join(' ');
   const ach = [...R.done.map(e => `- ${e.name} (${e.date})${num(e.attendees) ? ` بحضور ${num(e.attendees)}${num(e.targetCount) ? ' من ' + num(e.targetCount) : ''}` : ''}`),
     R.entDone.length ? `- تنفيذ استحقاقات الموظفين (${R.entDone.length}) من أعياد ميلاد وتكريم` : ''].filter(Boolean).join('\n');
@@ -135,7 +135,7 @@ const txtHtml = (k, t) => `<p class="rp-txt" data-txt="${k}">${esc(t || '—')}<
 function body(R, txt, on) {
   let n = 0; const sec = (k, title, html) => on.includes(k) ? `<section class="rp-s"><h3><i>${++n}</i>${esc(title)}</h3>${html}</section>` : '';
   const o = R.Kc.overall, cons = R.A ? R.used / R.A * 100 : null;
-  const hero = `<div class="rp-hero">${ringSvg(o.v, o.r)}<div style="flex:1"><h4>الأداء العام للتواصل الداخلي</h4><p>${o.v === null ? `تغطية البيانات ${Math.round(o.coverage)}% — أقل من 50% فما تُعرض نتيجة عامة` : `${esc(o.r.l)} · تغطية البيانات ${Math.round(o.coverage)}%`}</p>
+  const hero = `<div class="rp-hero">${ringSvg(o.v, o.r)}<div style="flex:1"><h4>الأداء العام للتواصل الداخلي</h4><p>${o.v === null ? `اكتمال البيانات ${Math.round(o.coverage)}% — أقل من 60% (بيانات غير كافية) فما تُعرض نتيجة عامة` : `${esc(o.r.l)} · ${esc(o.lvl ? o.lvl.l : '')} · اكتمال البيانات ${Math.round(o.coverage)}%`}</p>
     <div class="kgrid" style="margin-top:8px">${kv('المسدد في الفترة', fmt0(R.paidS), 'ريال')}${kv('الملتزم به', fmt0(R.comS), 'ريال')}${kv('الفعاليات المنفذة', `${R.done.length} / ${R.evs.length}`)}${kv('الاستحقاقات المنفذة', `${R.entDone.length} / ${R.ents.length}`)}</div></div></div>`;
   const kpiT = tbl(['المؤشر', 'المستهدف', 'الفعلي', 'التحقيق', 'الوزن', 'التقييم'], R.Kc.list.map(x => `<tr><td>${esc(x.n)}</td><td class="n">${K.pct1(x.t)}</td><td class="n">${K.pct1(x.v)}</td><td class="n">${K.pct1(x.ach)}</td><td class="n">${x.w}%</td><td>${ch(x.r.c, x.r.l)}</td></tr>`));
   const kpiC = hbars(R.Kc.list.map(x => ({ l: x.n, v: x.ach === null ? null : Math.min(150, x.ach), s: x.ach === null ? 'غير متاح' : K.pct1(x.ach), c: RCOL[x.r.k] })), { max: 120, ref: 100 });

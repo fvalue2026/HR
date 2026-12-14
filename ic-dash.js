@@ -54,7 +54,7 @@ function hero(Kc, d) {
     <div class="ik-hero-main">
       <div><span class="ik-hero-k">مؤشر الأداء العام</span><h3>الأداء العام للتواصل الداخلي ${d.y}</h3>
         <p>${esc(P.perLabel(d.y, d.per))} · محسوب من الأوزان ونسبة تحقيق كل مستهدف، وكل مؤشر بسقف وزنه.</p>
-        <p class="ik-cov"><span class="ik-cov-b"><i style="width:${o.coverage.toFixed(0)}%"></i></span> تغطية البيانات <b class="num">${Math.round(o.coverage)}%</b>${o.v === null ? ' · البيانات غير كافية لنتيجة عامة' : ''}</p>
+        <p class="ik-cov"><span class="ik-cov-b"><i style="width:${o.coverage.toFixed(0)}%"></i></span> اكتمال البيانات <b class="num">${Math.round(o.coverage)}%</b> · <b>${esc(o.lvl ? o.lvl.l : '')}</b>${o.v === null && o.raw !== null ? ` · النتيجة على المتوفر ${K.pct1(o.raw)}` : ''}</p>
         <button type="button" class="ik-hero-go" data-act="kpiAll">تفاصيل المؤشرات ‹</button></div>
       ${K.ring(o.v, { size: 150, stroke: 14, color: '#fff', track: 'rgba(255,255,255,.18)', sub: o.r.l })}
     </div>
@@ -168,7 +168,7 @@ PAGES['ic-dashboard'] = {
       tile({ k: 'com', icon: 'clock', lbl: 'الالتزامات المالية', val: fmt0(d.comS), unit: 'ريال', sub: `${d.com.length} حركة بانتظار السداد`, act: 'sp', id: 'pay' }),
       tile({ k: 'avail', icon: 'chart', lbl: 'الميزانية المتاحة', val: fmt0(avail), unit: 'ريال', tone: d.A && avail < 0 ? 'bad' : '', sub: d.A ? 'للسنة بعد الفعلي والملتزم' + (d.outside ? ` · خارج المعتمد ${fmt0(d.outside)}` : '') : naTxt, act: 'nav', id: 'ic-setup' }),
       tile({ k: 'cons', icon: 'pie', lbl: 'نسبة الاستهلاك', val: pctS(cons), tone: cons > 100 ? 'bad' : cons >= 90 ? 'warn' : '', sub: d.A ? `${fmt0(d.used)} من ${fmt0(d.A)}` : naTxt, bar: cons, act: 'kpi', id: 'budget' }),
-      tile({ k: 'save', icon: 'line', lbl: 'التوفير المحقق', val: save.v === null ? '—' : fmt0(save.amt), unit: save.v === null ? '' : 'ريال', tone: save.v !== null && save.amt < 0 ? 'bad' : '', sub: save.v === null ? 'لا توجد فعاليات مكتملة البيانات' : `${K.pct1(save.v)} من التكلفة المرجعية`, act: 'kpi', id: 'save' })
+      tile({ k: 'save', icon: 'line', lbl: 'المتبقي من مخطط الفعاليات', val: save.v === null ? '—' : fmt0(save.amt), unit: save.v === null ? '' : 'ريال', tone: save.v !== null && save.amt < 0 ? 'bad' : '', sub: (save.v === null ? 'غير متاح · لا توجد فعاليات قابلة للمقارنة' : `${K.pct1(save.v)} من التكلفة المرجعية`) + (save.rev && save.rev.length ? ` · ${save.rev.length} تحتاج مراجعة` : ''), act: 'kpi', id: 'save' })
     ];
     /* الصف الثاني: التشغيل */
     const ops = [
