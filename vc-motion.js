@@ -36,12 +36,15 @@
     root.querySelectorAll(NUMS).forEach(el => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       let node; while ((node = walker.nextNode())) {
-        const m = node.nodeValue.match(/\d[\d,]*(\.\d+)?/); if (!m) continue;
+        const m = node.nodeValue.match(/-?\d[\d,]*(\.\d+)?/); if (!m) continue;
         const target = parseFloat(m[0].replace(/,/g, '')); if (!isFinite(target) || target === 0) continue;
-        const pre = node.nodeValue.slice(0, m.index), post = node.nodeValue.slice(m.index + m[0].length), tpl = m[0], n = node;
-        const start = performance.now() - el0, dur = 900 + Math.min(500, target / 50);
-        const step = t => { const k = Math.min(1, (t - start) / dur), e = 1 - Math.pow(1 - k, 3);
-          n.nodeValue = pre + fmtLike(tpl, k < 1 ? target * e : target) + post; if (k < 1) requestAnimationFrame(step); };
+        const pre = node.nodeValue.slice(0, m.index), post = node.nodeValue.slice(m.index + m[0].length), tpl = m[0].replace(/^-/, ''), n = node;
+        const start = performance.now() - el0, dur = 900 + Math.min(500, Math.abs(target) / 50);
+        // النسبة محصورة بين 0 و1 دائمًا: لا قيمة سالبة مؤقتة ولا تجاوز للهدف،
+        // والعدّ من الصفر باتجاه الهدف، فيصل للقيمة النهائية الصحيحة بإشارتها.
+        const step = t => { const k = Math.max(0, Math.min(1, (t - start) / dur)), e = 1 - Math.pow(1 - k, 3);
+          const v = k < 1 ? target * e : target;
+          n.nodeValue = pre + (k >= 1 && v < 0 ? '-' : '') + fmtLike(tpl, Math.abs(v)) + post; if (k < 1) requestAnimationFrame(step); };
         requestAnimationFrame(step); break;
       }
     });

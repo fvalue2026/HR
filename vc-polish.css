@@ -1,0 +1,58 @@
+/* vc-polish.css — تحسينات بصرية دقيقة فقط: أحجام وظلال ومسافات وحركة خفيفة.
+   الألوان والخلفيات والرسومات وتوزيع العناصر والقائمة الجانبية كما هي.
+   للرجوع: حذف سطر ربطها من dashboard.html. */
+
+/* ظلال أخف للبطاقات (نفس درجات البنفسجي، شفافية أقل) */
+:root{
+  --gl-sh:light-dark(0 1px 0 rgba(255,255,255,.9) inset,0 1px 0 rgba(255,255,255,.05) inset),0 8px 22px -16px rgba(52,24,110,.14);
+  --vc-sh:0 1px 2px rgba(27,21,48,.04),0 1px 1px rgba(27,21,48,.02);
+  --vc-gap:16px;
+}
+:where(html[data-theme=dark]) #main :is(.card,.panel,.kpi,.stat,.section,.totals-box,.dxbox,.pc-card,.pc-kpi,.pf-kpi):where(:not(.hero,.kpi.hl,.stat.hot,.sumcard)){
+  box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 0 0 1px rgba(168,147,238,.06),0 12px 28px -20px rgba(0,0,0,.45)!important}
+
+/* مسافات موحدة بين البطاقات */
+#main :is(.grid,.dash-home,.pc,.pc-kpis,.pc-mid,.pc-bot){gap:var(--vc-gap)}
+#main .gap{height:var(--vc-gap)}
+@media screen and (max-width:720px){
+  #main :is(.grid,.dash-home,.pc,.pc-kpis,.pc-mid,.pc-bot){gap:12px}
+  #main .gap{height:12px}
+}
+
+/* البانر الترحيبي: أصغر 10% في الحشو والارتفاع فقط */
+#main .hero.hero-live .txt{padding:27px 31px}
+#main .hero.hero-calm{margin-bottom:14px}
+@media screen and (max-width:720px){
+  #main .hero.hero-live{min-height:214px}
+  #main .hero.hero-live .txt{padding:22px 20px}
+}
+
+/* أيقونات وأزرار بأحجام موحدة (داخل المحتوى فقط، القائمة الجانبية كما هي) */
+#main :is(.btn,.sbtn){min-height:40px;padding-inline:16px;font-size:14px;font-weight:600;gap:7px}
+#main :is(.btn,.sbtn).sm{min-height:34px;padding-inline:12px;font-size:13px}
+#main :is(.btn,.sbtn) svg{width:18px;height:18px;flex:none}
+#main :is(.btn,.sbtn).sm svg{width:16px;height:16px}
+#main .ico{width:40px;height:40px;flex:none}
+#main .ico svg{width:20px;height:20px}
+#main .vc-morning-ico{width:38px;height:38px}
+#main .vc-morning-ico svg{width:19px;height:19px}
+
+/* تناسق الخطوط والأوزان بين العناوين والأرقام */
+#main :is(.page-head h2,.panel h2,.card-h h3,.card h2,.hero h2){font-weight:700;letter-spacing:0}
+#main :is(.num,.kpi .v,.stat .val,.pc-ring3d .val,.pc-center b,.pc-donut .val b,.pc-stage .s,.pc-t5 .a,.pf-kpi .v,.pf-steps b,td.n){
+  font-variant-numeric:tabular-nums lining-nums;font-weight:700}
+#main :is(.kpi .l,.stat .lbl){font-weight:500}
+
+/* تأثير خفيف عند مرور المؤشر على البطاقات القابلة للنقر فقط */
+@media screen and (prefers-reduced-motion:no-preference){
+  #main :is(a,button,[onclick],[role="button"]):is(.card,.kpi,.stat,.pc-card,.pc-kpi,.pf-kpi,.pc-t5,.pc-row,.pf-row){
+    transition:transform .22s cubic-bezier(.2,.75,.2,1),box-shadow .22s}
+  #main :is(a,button,[onclick],[role="button"]):is(.card,.kpi,.stat,.pc-card,.pc-kpi,.pf-kpi,.pc-t5,.pc-row,.pf-row):hover{
+    transform:translateY(-2px);box-shadow:0 14px 28px -20px rgba(52,24,110,.28)!important}
+  /* البطاقات غير القابلة للنقر لا تتحرك */
+  #main :is(.kpi,.stat,.pc-kpi,.pf-kpi):not(a):not(button):not([onclick]):not([role="button"]):hover{transform:none}
+}
+@media (prefers-reduced-motion:reduce){
+  #main :is(a,button,[onclick],[role="button"]):is(.card,.kpi,.stat,.pc-card,.pc-kpi,.pf-kpi,.pc-t5,.pc-row,.pf-row){transition:none}
+  #main :is(a,button,[onclick],[role="button"]):is(.card,.kpi,.stat,.pc-card,.pc-kpi,.pf-kpi,.pc-t5,.pc-row,.pf-row):hover{transform:none}
+}
