@@ -27,24 +27,23 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=9"></script>
-<script src="hr-app.js?v=71"></script>
+<script src="hr-app.js?v=72"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=4"></script>
 <script src="onboarding.js?v=3"></script>
 <script src="deptcost.js?v=1"></script>
 <script src="ic-pro.js?v=7"></script>
 <script src="ic-flow.js?v=2"></script>
-<script src="ic-kpi.js?v=7"></script>
-<script src="ic-dash.js?v=5"></script>
-<script src="ic-events.js?v=4"></script>
-<script src="ic-journey.js?v=2"></script>
-<script src="ic-ent.js?v=1"></script>
+<script src="ic-kpi.js?v=6"></script>
+<script src="ic-home.js?v=2"></script>
+<script src="ic-dash.js?v=4"></script>
+<script src="ic-events.js?v=7"></script>
+<script src="ic-journey.js?v=1"></script>
 <script src="ic-surveys.js?v=3"></script>
-<script src="ic-alerts.js?v=3"></script>
+<script src="ic-alerts.js?v=2"></script>
 <script src="ic-archive.js?v=1"></script>
-<script src="ic-reports.js?v=4"></script>
-<script src="ic-home.js?v=3"></script>
-<script src="ic-cal.js?v=2"></script>
+<script src="ic-reports.js?v=3"></script>
+<script src="ic-ent.js?v=1"></script>
 <link rel="stylesheet" href="hr-system.css?v=10">
 <style>
 /* مكونات مدار قيمة بتصميم النظام */
@@ -124,6 +123,7 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 <link rel="stylesheet" href="vc-bento.css?v=3">
 <link rel="stylesheet" href="vc-nav.css?v=4">
 <link rel="stylesheet" href="ic-pro.css?v=18">
+<script src="ic-cal.js?v=2"></script>
 <link rel="stylesheet" href="vc-circles.css?v=2">
 <link rel="stylesheet" href="vc-circles-calm.css?v=7">
 <link rel="stylesheet" href="vc-motion.css?v=3">
@@ -540,11 +540,7 @@ window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), ve
     // ملخص المطابقة الثلاثية: فرق أو تكرار أو عيوب استلام أو سداد زائد أو غياب بيانات الاستلام، دون تكرار مرحلتي الفاتورة والسداد
     const matchBad=D.pos.filter(o=>PROC.matchFollowIssues(o,D.pos).length);
     if(matchBad.length) out.push(['bad',`${matchBad.length} أمر شراء فيه مشكلة مطابقة ثلاثية تحتاج مراجعة: ${matchBad.slice(0,4).map(o=>PROC.displayNo(o)).join('، ')}`,'follow-up']);
-    const soon=agSoon(), list=l=>l.slice(0,4).map(r=>`${r.a.vendor} (${ymd(r.a.endDate)})`).join('، ');
-    const exA=soon.filter(r=>r.x.d<0), a30=soon.filter(r=>r.x.d>=0&&r.x.lv==='bad'), a60=soon.filter(r=>r.x.lv==='warn');
-    if(exA.length) out.push(['bad',`${exA.length===1?'اتفاقية توريد انتهت':exA.length+' اتفاقيات توريد انتهت'} ولم تُجدد: ${list(exA)}`,'kpi']);
-    if(a30.length) out.push(['bad',`${a30.length===1?'اتفاقية توريد تنتهي':a30.length+' اتفاقيات توريد تنتهي'} خلال 30 يوم: ${list(a30)}`,'kpi']);
-    if(a60.length) out.push(['warn',`${a60.length===1?'اتفاقية توريد تنتهي':a60.length+' اتفاقيات توريد تنتهي'} خلال 60 يوم: ${list(a60)}`,'kpi']);
+    // تنبيهات انتهاء اتفاقيات التوريد انشالت من كرت الرئيسية بطلب صاحبة النظام (ديسمبر 2026)؛ تبقى ظاهرة في «تجديدات الاتفاقيات القادمة» بلوحة المشتريات وصفحة المؤشرات
     return out; } };
 
 function vHome(){
