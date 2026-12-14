@@ -38,6 +38,10 @@ function occasions(a, b) {
   const out = [];
   for (const e of D.ic_events) if (e.date && e.date >= a && e.date <= b && e.status !== 'cancelled') out.push({ date: e.date, title: e.name, k: occKind(e), ev: e.id, ref: e });
   for (const yy of new Set([yOf(a), yOf(b)])) for (const x of I.annivs(yy)) if (x.date >= a && x.date <= b) out.push({ date: x.date, title: x.title, k: x.kind === 'birthday' ? 'bd' : 'svc', emp: x.emp.id, a: x });
+  /* التذكير: للمناسبة المضافة حسب إعدادها، ولمناسبات الموظفين افتراضيًا (الميلاد قبل 7 أيام، والخدمة قبل 14 يومًا) */
+  for (const o of out) { const r = o.ref ? o.ref.remindDays : o.k === 'bd' ? 7 : 14;
+    o.remDays = r === undefined || r === null || r === '' ? null : num(r); o.remTime = o.ref ? o.ref.remindTime || '' : '';
+    o.remOn = o.remDays === null ? null : addD(o.date, -o.remDays); o.remNow = !!o.remOn && today() >= o.remOn && today() <= o.date; }
   return out.sort((p, q) => p.date.localeCompare(q.date) || p.title.localeCompare(q.title, 'ar'));
 }
 
@@ -84,7 +88,7 @@ PAGES['ic-dashboard'] = {
     const occ = occasions(a, b);
     const row3 = `<section class="card hm-sec"><div class="card-h"><h3>مناسبات ${esc(I.MONTHS[Number(mo.slice(5)) - 1])} ${y}<small>${occ.length} مناسبة</small></h3><a class="more" href="#ic-events">التقويم ‹</a></div>
       ${occ.length ? `<ul class="hm-occ">${occ.slice(0, 12).map(o => { const d = days(t, o.date); return `<li class="${d < 0 ? 'past' : ''}"><span class="num hm-od">${esc(o.date.slice(8))}<small>${esc(I.MONTHS[Number(o.date.slice(5, 7)) - 1].slice(0, 3))}</small></span>
-        <span class="hm-ot"><b>${esc(o.title)}</b>${occChip(o.k)}</span><span class="hm-ol">${d === 0 ? '<span class="chip good">اليوم</span>' : d > 0 ? `<span class="chip mut">بعد <b class="num">${d}</b> يوم</span>` : '<span class="hint">مضت</span>'}</span>
+        <span class="hm-ot"><b>${esc(o.title)}</b>${occChip(o.k)}</span><span class="hm-ol">${o.remNow && d > 0 ? `<span class="chip warn">${ico('bell')}تذكير</span> ` : ''}${d === 0 ? '<span class="chip good">اليوم</span>' : d > 0 ? `<span class="chip mut">بعد <b class="num">${d}</b> يوم</span>` : '<span class="hint">مضت</span>'}</span>
         <button type="button" class="btn sm" data-act="cal" data-id="${esc(o.date)}" aria-label="فتح في التقويم">${ico('cal')}</button></li>`; }).join('')}</ul>${occ.length > 12 ? `<p class="hint pad">و${occ.length - 12} مناسبة أخرى في التقويم.</p>` : ''}` : '<div class="empty">ما فيه مناسبات هذا الشهر.</div>'}</section>`;
 
     /* الرسمان: البنود والشهور (الميزانيات المعتمدة فقط، للفترة المختارة) */
@@ -161,5 +165,5 @@ function targets(y) {
     });
 }
 
-window.ICH = { occasions, occKind, OCC, occChip, oico, todo };
+window.ICH = { occasions, occKind, OCC, occChip, oico, todo, addD, days };
 })();
