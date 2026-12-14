@@ -620,6 +620,9 @@ const NAV = [
 ];
 const PAGES = {};
 const allNav = NAV.flatMap(n => n.items ? n.items.filter(i => i.k).map(i => ({ ...i, g: n.g, gl: n.l })) : [n]);
+/* بعد ما تعدّل الوحدات الإضافية القائمة (إضافة أو ترتيب أو تسمية) تعيد مزامنة نسخة العناوين */
+const navSync = (extra = []) => { allNav.splice(0, allNav.length, ...NAV.flatMap(n => n.items ? n.items.filter(i => i.k).map(i => ({ ...i, g: n.g, gl: n.l })) : [n]), ...extra); };
+window.__icNavSync = navSync; /* يلتقطه سطر إضافات التواصل في آخر الملف */
 /* روابط قديمة لصفحات انحذفت أو اندمجت: تتحوّل للصفحة الجديدة بدل صفحة فاضية. [الصفحة, دالة تضبط التبويب] */
 const ALIAS = {
   'ic-calendar': ['ic-events', () => setTab('ic-events', 'cal')],
