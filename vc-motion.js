@@ -4,7 +4,7 @@
    - الأرقام تعد من الصفر لقيمتها.
    - الأشرطة والدوائر والخطوط ترسم نفسها.
    الحركة فقط: ما تغيّر التصميم ولا البيانات. تحترم «تقليل الحركة» في الجهاز.
-   للإيقاف: احذفي سطر vc-motion.js و vc-motion.css من dashboard.html.
+   للإيقاف: حذف سطر vc-motion.js و vc-motion.css من dashboard.html.
    ===================================================================== */
 (function () {
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;

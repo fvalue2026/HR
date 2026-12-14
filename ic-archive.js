@@ -62,7 +62,7 @@ PAGES['ic-archive'] = {
     const doneNo = evs.filter(e => I.evIsDone(e) && !all.some(x => x.evId === e.id && x.kind === 'link'));
     const stat = (l, v, s, act = '', id = '') => `<button type="button" class="card stat ar-st" ${act ? `data-act="${act}" data-id="${esc(id)}"` : 'tabindex="-1"'}><div class="val">${v}</div><div class="lbl">${esc(l)}</div>${s ? `<div class="hint">${s}</div>` : ''}</button>`;
     const grp = {}; rows.forEach(x => (grp[mOf(x)] ||= []).push(x));
-    const body = !rows.length ? `<div class="card empty">${all.length ? 'لا توجد نتائج بهذه الفلاتر' : `ما فيه مرفقات مسجلة في ${y}. أضيفي روابط الملفات من ملف الفعالية أو حركة الصرف، أو من زر «رابط جديد».`}</div>`
+    const body = !rows.length ? `<div class="card empty">${all.length ? 'لا توجد نتائج بهذه الفلاتر' : `ما فيه مرفقات مسجلة في ${y}. إضافة روابط الملفات من ملف الفعالية أو حركة الصرف، أو من زر «رابط جديد».`}</div>`
       : view === 'list' ? `<section class="card">${X.table([
           { h: 'النوع', nw: 1, v: x => `<span class="chip mut">${esc(typeL(x))}</span>` }, { h: 'المرفق', v: x => `<b>${esc(x.label)}</b>${x.url ? `<div class="hint">${esc(host(x.url))}</div>` : `<div class="hint num">${esc(x.ref)}</div>`}` },
           { h: 'التاريخ', nw: 1, v: x => `<span class="num">${esc(x.date || '—')}</span>` }, { h: 'المصدر', v: x => x.evName ? `<button type="button" class="lnk" data-act="ev" data-id="${esc(x.evId)}">${esc(x.evName)}</button>` : esc(SRC[x.src]) },
@@ -73,7 +73,7 @@ PAGES['ic-archive'] = {
       `<div class="grid g4">${stat('كل المرفقات والمراجع', all.length, `${all.filter(x => x.kind === 'link').length} رابط · ${all.filter(x => x.kind === 'ref').length} مرجع مشتريات`)}
         ${stat('فواتير وعروض أسعار', all.filter(x => x.type === 'invoice' || x.type === 'quote').length, '', 'ty', 'invoice')}
         ${stat('فعاليات لها مرفقات', new Set(all.filter(x => x.evId && x.kind === 'link').map(x => x.evId)).size, `من ${evs.length} فعالية`)}
-        ${stat('فعاليات منفذة بدون مرفقات', doneNo.length, doneNo.length ? 'اضغطي للعرض' : 'ممتاز', doneNo.length ? 'noAtt' : '')}</div>
+        ${stat('فعاليات منفذة بدون مرفقات', doneNo.length, doneNo.length ? 'النقر للعرض' : 'ممتاز', doneNo.length ? 'noAtt' : '')}</div>
       <div class="seg" role="tablist" style="margin:14px 0 8px">${[['month', 'حسب الشهر'], ['list', 'قائمة']].map(([k, l]) => `<button role="tab" type="button" aria-selected="${k === view}" class="${k === view ? 'on' : ''}" data-act="v" data-id="${k}">${l}</button>`).join('')}</div>
       <div class="filters">${search(pg, 'بحث بالاسم أو الفعالية أو رقم المرجع')}
         ${sel(pg, 'm', MONTHS.map((m, i) => [String(i + 1), m]), 'كل الأشهر')}
@@ -91,7 +91,7 @@ PAGES['ic-archive'] = {
       pv: k => { const x = find(k); if (x) preview(x); },
       add: () => addDlg(),
       noAtt: () => { const all = items(y), ls = D.ic_events.filter(e => e.date && yOf(e.date) === y && I.evIsDone(e) && !all.some(x => x.evId === e.id && x.kind === 'link'));
-        openModal('فعاليات منفذة بدون مرفقات', `<p class="hint">أضيفي رابط الصور أو التصاميم أو التقرير من ملف الفعالية.</p><ul class="ar-ul">${ls.map(e => `<li><button type="button" class="lnk" data-e="${esc(e.id)}">${esc(e.name)}</button> <span class="hint num">${esc(e.date)}</span></li>`).join('')}</ul>`, '',
+        openModal('فعاليات منفذة بدون مرفقات', `<p class="hint">إضافة رابط الصور أو التصاميم أو التقرير من ملف الفعالية.</p><ul class="ar-ul">${ls.map(e => `<li><button type="button" class="lnk" data-e="${esc(e.id)}">${esc(e.name)}</button> <span class="hint num">${esc(e.date)}</span></li>`).join('')}</ul>`, '',
           m => $$('[data-e]', m).forEach(b => b.onclick = () => { closeModal(); if (window.ICE) ICE.profile(b.dataset.e); })); }
     });
   }
@@ -138,12 +138,12 @@ function addDlg(pre = {}) {
       <label class="f"><span>التاريخ</span><input class="inp" type="date" id="arD" min="${y}-01-01" max="${y}-12-31" value="${yOf(today()) === y ? today() : `${y}-01-01`}"></label>
       <label class="f"><span>الفعالية (اختياري)</span><select class="inp" id="arE"><option value="">— رابط عام —</option>${evs.map(e => `<option value="${esc(e.id)}" ${pre.evId === e.id ? 'selected' : ''}>${esc(e.name)} · ${esc(e.date)}</option>`).join('')}</select></label>
       <label class="f full"><span>ملاحظة</span><input class="inp" id="arN"></label></div>
-      <p class="hint">استخدمي رابط مشاركة داخلي (OneDrive أو SharePoint) بصلاحية موظفي الشركة فقط، ولا تستخدمي «أي شخص لديه الرابط» للملفات الحساسة.</p>`,
+      <p class="hint">استخدام رابط مشاركة داخلي (OneDrive أو SharePoint) بصلاحية موظفي الشركة فقط، وعدم استخدام «أي شخص لديه الرابط» للملفات الحساسة.</p>`,
     `<span class="actions"></span><span class="actions"><button class="btn" data-close>إلغاء</button><button class="btn pri" id="arS">حفظ</button></span>`, m => {
       $('#arS', m).onclick = async () => {
         const url = $('#arU', m).value.trim(), label = $('#arL', m).value.trim(), type = $('#arT', m).value, date = $('#arD', m).value, evId = $('#arE', m).value, note = $('#arN', m).value.trim();
-        if (!okUrl(url)) { toast('اكتبي رابطًا يبدأ بـ https://', 'bad'); return; }
-        if (!label) { toast('اكتبي اسم المستند', 'bad'); return; }
+        if (!okUrl(url)) { toast('إدخال رابط يبدأ بـ https://', 'bad'); return; }
+        if (!label) { toast('إدخال اسم المستند', 'bad'); return; }
         if (date && yOf(date) !== y) { toast(`التاريخ لازم يكون داخل سنة ${y}`, 'bad'); return; }
         try {
           if (evId) { const e = D.ic_events.find(v => v.id === evId); await I.save('ic_events', { ...e, evLinks: [...(e.evLinks || []), { type, url, label, date, note }] }, e.name); }

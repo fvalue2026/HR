@@ -99,12 +99,12 @@ function occForm(rec) {
       { k: 'remindTime', l: 'وقت التذكير', t: 'time', show: x => x.remindDays !== '' },
       { k: 'note', l: 'ملاحظة', t: 'textarea', full: 1 }],
     onSave: x => {
-      if (!/^\d{4}-\d\d-\d\d$/.test(x.date || '')) { toast('اختاري التاريخ', 'bad'); throw new Error('date'); }
+      if (!/^\d{4}-\d\d-\d\d$/.test(x.date || '')) { toast('اختيار التاريخ', 'bad'); throw new Error('date'); }
       const keepType = !isNew && H.occKind(rec) === x.occType && rec.type;
       return I.save('ic_events', { ...rec, id: v.id, name: String(x.name || '').trim(), date: x.date, year: yOf(x.date), occType: x.occType, type: keepType ? rec.type : TYPE_OF[x.occType],
         remindDays: x.remindDays === '' ? '' : num(x.remindDays), remindTime: x.remindDays === '' ? '' : x.remindTime || '', note: x.note || '' }, x.name);
     },
-    onDelete: isNew ? null : x => { if (linked) { toast('المناسبة مرتبطة بمصروفات، فما تنحذف. عدّليها بدال الحذف.', 'bad'); throw new Error('linked'); } return I.remove('ic_events', rec, rec.name).then(closeModal); }
+    onDelete: isNew ? null : x => { if (linked) { toast('المناسبة مرتبطة بمصروفات، فما تنحذف. تعديلها بدال الحذف.', 'bad'); throw new Error('linked'); } return I.remove('ic_events', rec, rec.name).then(closeModal); }
   });
 }
 
@@ -113,7 +113,7 @@ function copyDlg(y) {
   const ny = y + 1, have = new Set(D.ic_events.filter(e => yOf(e.date) === ny).map(e => String(e.name).trim()));
   const src = D.ic_events.filter(e => e.date && yOf(e.date) === y && e.status !== 'cancelled').sort((a, b) => a.date.localeCompare(b.date));
   const shift = d => { const [, b, c] = d.split('-'); return b === '02' && c === '29' ? `${ny}-02-28` : `${ny}-${b}-${c}`; };
-  openModal(`تكرار المناسبات إلى ${ny}`, `<p class="hint">تنسخ الاسم والنوع والتذكير بنفس اليوم والشهر. الموجود في ${ny} ما يتكرر. التواريخ الهجرية تتغير كل سنة، راجعيها بعد النسخ.</p>
+  openModal(`تكرار المناسبات إلى ${ny}`, `<p class="hint">تنسخ الاسم والنوع والتذكير بنفس اليوم والشهر. الموجود في ${ny} ما يتكرر. التواريخ الهجرية تتغير كل سنة، مراجعتها بعد النسخ.</p>
     ${src.length ? X.table([{ h: '<input type="checkbox" id="cpAll" checked aria-label="تحديد الكل">', v: e => `<input type="checkbox" class="cpC" value="${esc(e.id)}" ${have.has(String(e.name).trim()) ? 'disabled' : 'checked'} aria-label="${esc(e.name)}">` },
       { h: 'التاريخ الجديد', v: e => `<span class="num">${esc(shift(e.date))}</span>`, nw: 1 }, { h: 'المناسبة', v: e => `${esc(e.name)} ${H.occChip(H.occKind(e))}` },
       { h: '', v: e => have.has(String(e.name).trim()) ? '<span class="chip mut">موجودة</span>' : '' }], src) : '<div class="empty">ما فيه مناسبات.</div>'}`,
@@ -122,7 +122,7 @@ function copyDlg(y) {
       const go = $('#cpGo', m); if (!go) return;
       go.onclick = async () => {
         const ids = new Set($$('.cpC:checked', m).map(c => c.value)), sel = src.filter(e => ids.has(e.id));
-        if (!sel.length) { toast('حددي مناسبة واحدة على الأقل', 'bad'); return; }
+        if (!sel.length) { toast('تحديد مناسبة واحدة على الأقل', 'bad'); return; }
         go.disabled = true;
         const ops = sel.map(e => { const k = H.occKind(e), d = shift(e.date); return { col: 'ic_events', data: JSON.parse(JSON.stringify({ id: X.newId('ev'), name: e.name, date: d, year: ny, occType: k, type: e.type || TYPE_OF[k] || '', remindDays: e.remindDays ?? '', remindTime: e.remindTime || '', note: e.note || '', copiedFrom: e.id, createdAt: X.nowISO(), createdBy: S.uid || '' })) }; });
         try { await I.writeMany(ops, 'جارٍ النسخ'); I.audit && I.audit('ic', 'التقويم', 'تكرار للسنة القادمة', `${sel.length} مناسبة إلى ${ny}`); closeModal(); toast(`نُسخت ${sel.length} مناسبة`, 'good'); }

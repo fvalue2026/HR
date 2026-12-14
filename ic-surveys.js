@@ -109,10 +109,10 @@ async function importDlg(pre = {}) {
         const rec = { id: draft.id, title: $('#svT', m).value.trim(), eventId: $('#svE', m).value, date: $('#svD', m).value, year: yOf($('#svD', m).value), targetCount: num($('#svN', m).value) || '',
           formUrl: $('#svU', m).value.trim(), closeDate: $('#svC', m).value, questions: draft.questions, responses: draft.responses.map(r => Object.assign({}, r)), scaleMax: draft.scaleMax, plan: pre.plan || [], status: 'final',
           importedAt: X.nowISO(), importedBy: S.uid, sourceFile: f.name };
-        if (!rec.title || !rec.date) { toast('اكتبي اسم الاستبيان وتاريخه.', 'bad'); return; }
+        if (!rec.title || !rec.date) { toast('إدخال اسم الاستبيان وتاريخه.', 'bad'); return; }
         /* Firestore ما يقبل مصفوفات متداخلة: كل رد يُحفظ ككائن {0:…,1:…} */
         try { await S.db.collection('ic_surveys').doc(rec.id).set(JSON.parse(JSON.stringify(rec))); I.audit('ic', 'استبيان', pre.id ? 'إعادة استيراد' : 'استيراد', `${rec.title} — ${t.valid} رد`); closeModal(); toast('اعتُمد الاستيراد'); }
-        catch (e) { toast('تعذّر الحفظ. تأكدي من الصلاحية ومن نشر قواعد Firestore.', 'bad'); }
+        catch (e) { toast('تعذّر الحفظ. التأكد من الصلاحية ومن نشر قواعد Firestore.', 'bad'); }
       };
     });
 }
@@ -140,7 +140,7 @@ function open(id) {
     `<span class="actions"><button class="btn" id="svX">${ico('download')}Excel</button>${!ro ? `<button class="btn" id="svR">${ico('upload')}إعادة الاستيراد</button><button class="btn" id="svDel">${ico('trash')}حذف</button>` : ''}</span><span class="actions"><button class="btn" data-close>إغلاق</button></span>`, m => {
       $('.dlg', m).classList.add('wide');
       const upd = pl => { const cur = all().find(s => s.id === sv.id) || raw; return S.db.collection('ic_surveys').doc(sv.id).set(JSON.parse(JSON.stringify({ ...cur, plan: pl }))).then(() => { cur.plan = pl; open(sv.id); }).catch(() => toast('تعذّر الحفظ', 'bad')); };
-      const a = $('#plAdd', m); if (a) a.onclick = () => { const v = $('#plA', m).value.trim(); if (!v) { toast('اكتبي الإجراء.', 'bad'); return; } upd([...plan, { q: $('#plQ', m).value, action: v, owner: $('#plO', m).value.trim(), due: $('#plD', m).value, done: false }]); };
+      const a = $('#plAdd', m); if (a) a.onclick = () => { const v = $('#plA', m).value.trim(); if (!v) { toast('إدخال الإجراء.', 'bad'); return; } upd([...plan, { q: $('#plQ', m).value, action: v, owner: $('#plO', m).value.trim(), due: $('#plD', m).value, done: false }]); };
       $$('[data-pd]', m).forEach(c => c.onchange = () => upd(plan.map((p, i) => i === +c.dataset.pd ? { ...p, done: c.checked } : p)));
       $$('[data-pr]', m).forEach(b => b.onclick = () => upd(plan.filter((_, i) => i !== +b.dataset.pr)));
       $('#svX', m).onclick = () => I.exportXlsx(`استبيان-${sv.title}.xlsx`, [['الملخص', t.per.map(x => ({ 'السؤال': x.q.q, 'النوع': { scale: 'مقياس', choice: 'اختيار', text: 'نص' }[x.q.type], 'الردود': x.n, 'المتوسط': x.avg == null ? '' : +x.avg.toFixed(2), 'النسبة %': x.pct == null ? '' : Math.round(x.pct) }))],
@@ -175,9 +175,9 @@ PAGES['ic-surveys'] = {
       <div class="grid g21"><section class="card">${X.table([{ h: 'التاريخ', v: ([s]) => esc(s.date), nw: 1 }, { h: 'الاستبيان', v: ([s]) => `<b>${esc(s.title)}</b>${s.eventId ? `<div class="hint">${esc(I.evName(s.eventId))}</div>` : ''}` },
           { h: 'الردود', n: 1, v: ([s, t]) => `${t.valid}${num(s.targetCount) ? ' / ' + s.targetCount : ''}` }, { h: 'الاستجابة', n: 1, v: ([, t]) => pc(t.resp) }, { h: 'الرضا', n: 1, v: ([, t]) => `<b>${pc(t.sat)}</b>` },
           { h: 'خطة التحسين', v: ([s]) => { const p = s.plan || []; return p.length ? `<span class="chip ${p.every(x => x.done) ? 'good' : 'warn'}">${p.filter(x => x.done).length}/${p.length}</span>` : '<span class="hint">—</span>'; } },
-          { h: 'النموذج', v: ([s]) => s.formUrl ? `<a href="${esc(s.formUrl)}" target="_blank" rel="noopener noreferrer" data-stop="1">فتح ↗</a>` : '—' }], ss, { click: ([s]) => s.id, empty: 'لا توجد استبيانات مستوردة. اضغطي «استيراد نتائج Excel» وارفعي ملف التصدير من Microsoft Forms.' })}</section>
+          { h: 'النموذج', v: ([s]) => s.formUrl ? `<a href="${esc(s.formUrl)}" target="_blank" rel="noopener noreferrer" data-stop="1">فتح ↗</a>` : '—' }], ss, { click: ([s]) => s.id, empty: 'لا توجد استبيانات مستوردة. النقر على «استيراد نتائج Excel» ورفع ملف التصدير من Microsoft Forms.' })}</section>
         <section class="card"><div class="card-h"><h3>مقارنة الرضا بين الاستبيانات</h3></div><div class="pad">${chart}</div></section></div>
-      <p class="hint">طريقة الاستيراد: من Microsoft Forms ← «فتح في Excel» ← حفظ الملف ← «استيراد نتائج Excel». يتجاهل النظام أعمدة الاسم والبريد والمعرف تلقائيًا، وتقدرين تراجعين نوع كل سؤال قبل الاعتماد.</p>`;
+      <p class="hint">طريقة الاستيراد: من Microsoft Forms ← «فتح في Excel» ← حفظ الملف ← «استيراد نتائج Excel». يتجاهل النظام أعمدة الاسم والبريد والمعرف تلقائيًا، ويمكن مراجعة نوع كل سؤال قبل الاعتماد.</p>`;
   },
   mount(root) {
     const ps = $('[data-per]', root); if (ps) ps.addEventListener('change', () => { P.setPer(ps.value); render(); });

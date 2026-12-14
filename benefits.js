@@ -26,7 +26,7 @@ window.BEN = {
   alerts() { return []; }
 };
 const rulesBanner = () => COLS.some(c => B.err[c] === 'permission-denied')
-  ? `<div class="banner warn">${ico('alert')}<span>قسم مزايا الموظفين يحتاج قواعد Firebase الجديدة. انشري ملف firestore.rules من المستودع في Firebase ثم حدّثي الصفحة.</span></div>` : '';
+  ? `<div class="banner warn">${ico('alert')}<span>قسم مزايا الموظفين يحتاج قواعد Firebase الجديدة. نشر ملف firestore.rules من المستودع في Firebase ثم تحديث الصفحة.</span></div>` : '';
 const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 const f2 = n => n == null ? '–' : n.toFixed(2);
 const isNum = v => typeof v === 'number' && v >= 1 && v <= 5;
@@ -78,7 +78,7 @@ function listView() {
   const allVals = all.flatMap(x => x.s.rs.flatMap(r => QS.map(q => r.ratings && r.ratings[q.k]).filter(isNum)));
   const hours = list.reduce((a, p) => a + num(p.hours) * (p.trainees || []).length, 0), cost = list.reduce((a, p) => a + num(p.cost), 0);
   const imp = S.isOwner ? `<button class="btn" data-act="imp">${ico('upload')}استيراد بيانات الصفحة القديمة</button>` : '';
-  return head('التدريب · ' + S.year, 'اضغطي على اسم البرنامج لعرض نتائج تقييمه', `${imp}<button class="btn pri" data-act="new">${ico('plus')}برنامج جديد</button>`) + rulesBanner() +
+  return head('التدريب · ' + S.year, 'النقر على اسم البرنامج لعرض نتائج تقييمه', `${imp}<button class="btn pri" data-act="new">${ico('plus')}برنامج جديد</button>`) + rulesBanner() +
     strip([[list.length, 'برنامج تدريبي', list.filter(p => p.status !== 'closed').length + ' مفتوح للتقييم'], [tot, 'متدرب', hours ? fmt(hours, 1) + ' ساعة تدريب' : ''],
       [(tot ? Math.round(sub / tot * 100) : 0) + '%', 'سلّموا التقييم', `${sub} من ${tot}`], [f2(avg(allVals)), 'متوسط التقييم من 5', cost ? 'التكلفة ' + fmt(cost) + ' ريال' : '']]) +
     (all.length ? `<section class="card mt"><ol class="bn-plist">${all.map(({ p, s }) => `<li><button class="bn-prow" data-open="${esc(p.id)}">
@@ -86,7 +86,7 @@ function listView() {
         <span class="bn-pp"><span class="bar"><i style="width:${s.total ? (s.submitted / s.total * 100).toFixed(1) : 0}%"></i></span><small class="hint">${s.submitted} من ${s.total} سلّموا</small></span>
         <span class="bn-ps">${meter(s.overall)}</span>
         <span class="bn-pt">${p.status === 'closed' ? '<span class="chip mut">مغلق</span>' : '<span class="chip good">مفتوح</span>'}<span class="bn-go" aria-hidden="true">‹</span></span></button></li>`).join('')}</ol></section>`
-      : `<section class="card mt"><div class="empty">ما فيه برامج تدريبية في ${S.year}. أضيفي برنامج جديد، أو استوردي بيانات الصفحة القديمة.</div></section>`);
+      : `<section class="card mt"><div class="empty">ما فيه برامج تدريبية في ${S.year}. إضافة برنامج جديد، أو استيراد بيانات الصفحة القديمة.</div></section>`);
 }
 
 function progView(p) {
@@ -118,10 +118,10 @@ function progView(p) {
         <div class="bn-sec">تقييم المدرب</div>${s.q.slice(4).map(qRow).join('')}</div></section>
     <section class="card mt"><div class="card-h"><h3>ملاحظات المتدربين</h3><small>بدون الأسماء، وبدون الردود الفاضية مثل «لا يوجد»</small></div><div class="pad">
       ${notes(s.improve, 'ما يودون تحسينه') + notes(s.other, 'ملاحظات أخرى') || '<div class="empty">ما فيه ملاحظات</div>'}</div></section>
-    <details class="card mt bn-det"><summary class="card-h"><h3>المتدربون <span class="hint">(${s.total})</span></h3><small>اضغطي على المتدرب لعرض تقييمه أو إدخاله يدويًا</small></summary>
+    <details class="card mt bn-det"><summary class="card-h"><h3>المتدربون <span class="hint">(${s.total})</span></h3><small>النقر على المتدرب لعرض تقييمه أو إدخاله يدويًا</small></summary>
       ${table([{ h: 'الاسم', v: t => `<b>${esc(t.name)}</b><div class="hint" dir="ltr" style="text-align:right">${esc(t.email || '')}</div>` },
         { h: 'التقييم', v: t => t.r ? `<span class="chip good">سلّم</span><div class="hint">${esc(srcL[t.r.src] || '')}${t.r.at ? ' · ' + esc(C.dateAr(new Date(t.r.at).toLocaleDateString('en-CA'))) : ''}</div>` : '<span class="chip warn">ما سلّم</span>' },
-        { h: 'المتوسط', v: t => t.r ? meter(t.v) : '—', nw: 1 }], rows, { empty: 'ما فيه متدربين. أضيفيهم من «تعديل».', click: t => t.id })}
+        { h: 'المتوسط', v: t => t.r ? meter(t.v) : '—', nw: 1 }], rows, { empty: 'ما فيه متدربين. إضافتهم من «تعديل».', click: t => t.id })}
       ${extra.length ? `<div class="pad hint">${extra.length} تقييم لمتدربين انشالوا من القائمة: ${extra.map(r => esc(r.name)).join('، ')}</div>` : ''}</details>`;
 }
 
@@ -144,7 +144,7 @@ PAGES['ben-training'] = {
         if (!bcc.length) { toast('كل المتدربين اللي لهم إيميل سلّموا التقييم'); return; }
         const copied = C.mail({ bcc, subject: `تقييم البرنامج التدريبي: ${p.title}`,
           body: `السلام عليكم،\n\nنشكر لكم حضور برنامج «${p.title}». نأمل منكم تعبئة نموذج تقييم البرنامج من الرابط التالي، ولا يستغرق أكثر من دقيقتين:\n\n${C.links.evalForm(p.token)}\n\nشاكرين لكم وقتكم،\nالموارد البشرية` });
-        toast(copied ? 'انفتح الإيميل، والإيميلات انسخت: الصقيها في خانة BCC' : `انفتح الإيميل لـ ${bcc.length} متدرب في BCC`);
+        toast(copied ? 'انفتح الإيميل، والإيميلات انسخت: لصقها في خانة BCC' : `انفتح الإيميل لـ ${bcc.length} متدرب في BCC`);
       },
       toggle: async () => { const p = cur(); if (!p) return; const n = { ...p, status: p.status === 'closed' ? 'open' : 'closed', updatedAt: nowISO() };
         await write(() => saveProgram(n), n.status === 'closed' ? 'انقفل استقبال التقييمات' : 'انفتح استقبال التقييمات'); },
@@ -167,7 +167,7 @@ function progForm(p) {
       ${f('note', 'ملاحظة', 'text', 1)}</div>
     <h4 class="bn-h4">المتدربون <span class="hint" id="pf_cnt"></span></h4>
     ${emps.length ? `<input class="inp" id="pf_q" type="search" placeholder="بحث في الموظفين" style="margin-bottom:8px">
-      <div class="bn-pick" id="pf_pick">${emps.map(e => `<label data-n="${esc(e.name)}"><input type="checkbox" value="${esc(e.id)}" ${inP(e) ? 'checked' : ''}> ${esc(e.name)} <span class="hint">${esc(e.dept || '')}</span></label>`).join('')}</div>` : '<p class="hint">قائمة الموظفين فاضية، اكتبي المتدربين تحت.</p>'}
+      <div class="bn-pick" id="pf_pick">${emps.map(e => `<label data-n="${esc(e.name)}"><input type="checkbox" value="${esc(e.id)}" ${inP(e) ? 'checked' : ''}> ${esc(e.name)} <span class="hint">${esc(e.dept || '')}</span></label>`).join('')}</div>` : '<p class="hint">قائمة الموظفين فارغة، إدخال المتدربين أدناه.</p>'}
     <label class="bn-f full" style="margin-top:10px"><span>متدربون ${emps.length ? 'من خارج القائمة' : ''}: سطر لكل متدرب، الاسم ثم الإيميل</span>
       <textarea class="inp" id="pf_more" rows="3" placeholder="مثال: علي غزواني، aghazouni@valuecapital.sa">${esc(others.map(t => t.name + (t.email ? '، ' + t.email : '')).join('\n'))}</textarea></label>`,
     `${isNew ? '' : '<button class="btn danger" id="pf_del">حذف البرنامج</button>'}<button class="btn" data-close>إلغاء</button><button class="btn pri" id="pf_save">حفظ</button>`,
@@ -177,7 +177,7 @@ function progForm(p) {
       const q = $('#pf_q', m); if (q) q.addEventListener('input', () => $$('#pf_pick label', m).forEach(l => { l.hidden = !!q.value.trim() && !l.dataset.n.includes(q.value.trim()); }));
       $('#pf_save', m).onclick = async () => {
         const g = k => $('#pf_' + k, m).value.trim();
-        if (!g('title')) { toast('اكتبي اسم البرنامج', 'bad'); return; }
+        if (!g('title')) { toast('إدخال اسم البرنامج', 'bad'); return; }
         const picked = $$('#pf_pick input:checked', m).map(i => emps.find(e => e.id === i.value)).filter(Boolean).map(e => ({ name: String(e.name).trim(), email: lc(e.email) }));
         const typed = $('#pf_more', m).value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
           const em = (l.match(/[^\s،,;]+@[^\s،,;]+/) || [''])[0];
@@ -223,7 +223,7 @@ function respDlg(p, t) {
   const grid = `<div class="bn-rg"><span></span>${LEVELS.map(l => `<span class="h">${l}</span>`).join('')}
     ${QS.map((q, i) => (i === 0 ? '<div class="sec">تقييم البرنامج</div>' : i === 4 ? '<div class="sec">تقييم المدرب</div>' : '') +
       `<span>${esc(q.ar)}</span>${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="rq_${q.k}" value="${n}" aria-label="${esc(q.ar + ': ' + LEVELS[n - 1])}" ${v.ratings && v.ratings[q.k] === n ? 'checked' : ''}></label>`).join('')}`).join('')}</div>`;
-  openModal(t.name, `${r ? `<p class="hint" style="margin-top:0">${r.src === 'online' ? 'وصل من رابط التقييم' : r.src === 'import' ? 'منقول من الصفحة القديمة' : 'إدخال يدوي'}${r.at ? ' · ' + esc(C.stampAr(r.at)) : ''}</p>` : '<p class="hint" style="margin-top:0">ما سلّم التقييم بعد. إذا وصلكم ورقي أدخليه هنا.</p>'}
+  openModal(t.name, `${r ? `<p class="hint" style="margin-top:0">${r.src === 'online' ? 'وصل من رابط التقييم' : r.src === 'import' ? 'منقول من الصفحة القديمة' : 'إدخال يدوي'}${r.at ? ' · ' + esc(C.stampAr(r.at)) : ''}</p>` : '<p class="hint" style="margin-top:0">لم يتم تسليم التقييم بعد. عند وصوله ورقيًا يتم إدخاله هنا.</p>'}
     ${grid}
     <label class="bn-f full"><span>اسم المدرب</span><input class="inp" id="rq_tr" value="${esc(v.trainer || '')}"></label>
     <label class="bn-f full"><span>ما الذي يود تحسينه</span><textarea class="inp" id="rq_im" rows="2">${esc(v.improve || '')}</textarea></label>
@@ -275,7 +275,7 @@ function present(p) {
 
 /* استيراد ملف بيانات الصفحة القديمة (JSON) — مرة وحدة، ويعيد الكتابة على نفس المعرفات لو تكرر */
 function importDlg() {
-  openModal('استيراد بيانات التدريب', `<p style="margin-top:0">اختاري ملف البيانات اللي وصلك (ملف .json). ينقل البرامج والمتدربين والتقييمات، وإذا استوردتيه مرتين ما يتكرر شي.</p>
+  openModal('استيراد بيانات التدريب', `<p style="margin-top:0">اختيار ملف البيانات الوارد (ملف .json). ينقل البرامج والمتدربين والتقييمات، وعند استيراده مرتين لا يتكرر شيء.</p>
     <input class="inp" type="file" id="imF" accept=".json,application/json"><div class="hint" id="imS" style="margin-top:8px"></div>`,
     '<button class="btn" data-close>إغلاق</button><button class="btn pri" id="imGo" disabled>استيراد</button>', m => {
       let data = null;

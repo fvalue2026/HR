@@ -216,13 +216,13 @@ PAGES[pg] = {
     const title = cmp ? `مقارنة التواصل الداخلي ${y} و${y2}` : `التقرير التنفيذي للتواصل الداخلي`;
     const preview = cmp ? cmpBody(R, R2, txt) : body(R, txt, on);
     const ta = (key, l, rows, hint) => `<label class="f full"><span>${l}</span><textarea class="inp" rows="${rows}" data-t="${key}" ${ed ? '' : 'readonly'}>${esc(txt[key] || '')}</textarea>${hint ? `<small class="hint">${hint}</small>` : ''}</label>`;
-    return head('التقارير التنفيذية', `تقارير جاهزة للإدارة من بيانات النظام الفعلية. عدّلي الملخص والتوصيات قبل التصدير، والأرقام ما تتعدل يدويًا.`,
+    return head('التقارير التنفيذية', `تقارير جاهزة للإدارة من بيانات النظام الفعلية. تعديل الملخص والتوصيات قبل التصدير، والأرقام ما تتعدل يدويًا.`,
         `<a class="btn" href="#ic-dashboard">${ico('chart')}لوحة القيادة</a><a class="btn" href="#ic-archive">${ico('link')}الأرشيف</a><button class="btn pri" data-act="pdf">${P.ic2('printer')}تصدير PDF</button>`) +
       `<section class="card rp-ctl"><div class="seg" role="tablist" aria-label="نوع التقرير">${KINDS.map(([a, b]) => `<button role="tab" type="button" aria-selected="${a === k}" class="${a === k ? 'on' : ''}" data-act="k" data-id="${a}">${b}</button>`).join('')}</div>
         <div class="rp-per"><b>${esc(cmp ? `${y} مقابل ${y2} · ${P.perLabel(y, per)}` : R.label)}</b>${sub}</div>
         ${cmp ? '' : `<details class="rp-secs" ${S._icRepSec ? 'open' : ''}><summary>أقسام التقرير (${on.length} من ${SECS.length})</summary><div class="rp-chk">${SECS.map(([a, b]) => `<label><input type="checkbox" data-sec="${a}" ${on.includes(a) ? 'checked' : ''}> ${esc(b)}</label>`).join('')}</div></details>`}</section>
       <div class="rp-wrap"><section class="card rp-ed"><div class="card-h"><h3>المحتوى القابل للتعديل<small>${txt.saved ? `آخر حفظ ${esc(String(txt.saved).slice(0, 10))}` : 'مسودة تلقائية من البيانات'}</small></h3></div><div class="pad form">
-          ${ta('sum', 'الملخص التنفيذي', 5)}${cmp ? '' : ta('ach', 'أبرز الإنجازات', 5, 'سطر لكل إنجاز')}${ta('rec', 'التوصيات والخطوات القادمة', 6, 'مقترحة من المؤشرات والتنبيهات؛ عدّليها حسب رأيك')}
+          ${ta('sum', 'الملخص التنفيذي', 5)}${cmp ? '' : ta('ach', 'أبرز الإنجازات', 5, 'سطر لكل إنجاز')}${ta('rec', 'التوصيات والخطوات القادمة', 6, 'مقترحة من المؤشرات والتنبيهات؛ تعديلها حسب الحاجة')}
           ${ed ? `<div class="actions"><button class="btn" data-act="auto">${P.ic2('hist')}إعادة توليد المسودة</button><button class="btn pri" data-act="save">حفظ المسودة</button></div>` : ''}</div></section>
         <section class="card rp-pv" aria-label="معاينة التقرير"><div class="rp-paper"><div class="rp-ph"><div><h2>${esc(title)}</h2><p>${esc(cmp ? `${P.perLabel(y, per)} · ${P.perLabel(y2, per)}` : R.label)}</p></div><img src="${esc(I.LOGO)}" alt="قيمة المالية"></div>${preview}</div></section></div>`;
   },

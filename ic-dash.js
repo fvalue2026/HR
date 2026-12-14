@@ -191,7 +191,7 @@ PAGES['ic-dashboard'] = {
     const perEmp = d.act ? (d.paidS + d.comS) / d.act : null;
     const emp = [
       tile({ k: 'sat', icon: 'users', lbl: 'رضا الموظفين', val: pctS(by.sat.v), tone: 'r-' + by.sat.r.k, sub: by.sat.v === null ? 'بانتظار استيراد الاستبيانات' : by.sat.r.l, tr: trK('sat'), act: 'kpi', id: 'sat', bar: by.sat.v }),
-      tile({ k: 'part', icon: 'cal', lbl: 'المشاركة بالفعاليات', val: pctS(by.part.v), tone: 'r-' + by.part.r.k, sub: by.part.v === null ? 'سجّلي الحضور في الفعاليات' : `${fmt(by.part.num)} من ${fmt(by.part.den)} مستهدف`, tr: trK('part'), act: 'kpi', id: 'part', bar: by.part.v }),
+      tile({ k: 'part', icon: 'cal', lbl: 'المشاركة بالفعاليات', val: pctS(by.part.v), tone: 'r-' + by.part.r.k, sub: by.part.v === null ? 'تسجيل الحضور في الفعاليات' : `${fmt(by.part.num)} من ${fmt(by.part.den)} مستهدف`, tr: trK('part'), act: 'kpi', id: 'part', bar: by.part.v }),
       tile({ k: 'resp', icon: 'doc', lbl: 'الاستجابة للاستبيانات', val: pctS(by.resp.v), tone: 'r-' + by.resp.r.k, sub: by.resp.v === null ? 'بانتظار استيراد الاستبيانات' : by.resp.r.l, tr: trK('resp'), act: 'kpi', id: 'resp', bar: by.resp.v }),
       tile({ k: 'pe', icon: 'coin', lbl: 'متوسط التكلفة لكل موظف', val: perEmp === null ? '—' : fmt0(perEmp), unit: perEmp === null ? '' : 'ريال', sub: d.act ? `${d.act} موظف على رأس العمل` : 'لا يوجد موظفون', act: 'nav', id: 'ic-employees' }),
       tile({ k: 'ent', icon: 'check', lbl: 'الاستحقاقات في موعدها', val: pctS(by.ent.v), tone: 'r-' + by.ent.r.k, sub: by.ent.v === null ? 'لا توجد استحقاقات مستحقة' : `${by.ent.num} من ${by.ent.den}`, tr: trK('ent'), act: 'kpi', id: 'ent', bar: by.ent.v })
@@ -213,8 +213,8 @@ PAGES['ic-dashboard'] = {
       rowSec('مؤشرات التشغيل', 'الفعاليات والاستحقاقات في الفترة', ops, 'ops') +
       rowSec('تجربة الموظف', 'تُحسب من البيانات المسجّلة فقط؛ الناقص يظهر «—»', emp, 'emp') +
       `<div class="ik-charts">
-        <section class="card ik-c"><div class="card-h"><h3>توزيع المصروفات حسب البنود<small>اضغطي البند لعرض حركاته</small></h3></div><div class="pad">${donut(top, d.paidS + d.comS)}</div></section>
-        <section class="card ik-c w2"><div class="card-h"><h3>المصروفات الشهرية مقابل الميزانية<small>اضغطي الشهر لعرضه</small></h3></div><div class="pad">${barsVsBudget(d)}</div></section>
+        <section class="card ik-c"><div class="card-h"><h3>توزيع المصروفات حسب البنود<small>النقر على البند لعرض حركاته</small></h3></div><div class="pad">${donut(top, d.paidS + d.comS)}</div></section>
+        <section class="card ik-c w2"><div class="card-h"><h3>المصروفات الشهرية مقابل الميزانية<small>النقر على الشهر لعرضه</small></h3></div><div class="pad">${barsVsBudget(d)}</div></section>
         <section class="card ik-c"><div class="card-h"><h3>نسبة الإنجاز السنوي<small>الفعاليات المنفذة من خطة ${y}</small></h3></div><div class="pad ik-center">${K.ring(yAll.length ? yDone / yAll.length * 100 : null, { size: 150, stroke: 14, sub: `${yDone} من ${yAll.length}` })}
           <p class="hint">تنفيذ الخطة حتى اليوم: <b class="num">${pctS(ydone.v)}</b></p></div></section>
         <section class="card ik-c"><div class="card-h"><h3>المخطط مقابل المنفذ</h3></div><div class="pad">${planVsDone(d)}</div></section>

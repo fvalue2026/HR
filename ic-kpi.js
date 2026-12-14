@@ -163,7 +163,7 @@ function detail(k, K) {
   else if (k === 'save' && (x.rows || (x.rev && x.rev.length))) {
     const cols = [{ h: 'الفعالية', v: r => esc(r.e.name) }, { h: 'المرجع', v: r => `<span class="hint">${esc(r.refK)}</span>` }, { h: 'المرجعية', n: 1, v: r => fmt(r.ref) }, { h: 'الفعلية', n: 1, v: r => fmt(r.act) }, { h: 'الفرق', n: 1, v: r => `<span dir="ltr" style="color:${r.ref - r.act < 0 ? 'var(--bad)' : 'inherit'}">${fmt(r.ref - r.act)}</span>` }];
     rows = (x.rows ? table(cols, x.rows, { total: ['الإجمالي', '', fmt(x.ref), fmt(x.act), fmt(x.amt)] }) : '') +
-      (x.rev && x.rev.length ? `<h4 style="margin:16px 0 6px;color:var(--bad)">تحتاج مراجعة (ما تنحسب)</h4><p class="hint">تكلفتها الفعلية أكثر من ضعف مرجعها. راجعي «الميزانية المخططة» للفعالية، أو المصروفات المربوطة فيها من ملف الفعالية.</p>` +
+      (x.rev && x.rev.length ? `<h4 style="margin:16px 0 6px;color:var(--bad)">تحتاج مراجعة (ما تنحسب)</h4><p class="hint">تكلفتها الفعلية أكثر من ضعف مرجعها. مراجعة «الميزانية المخططة» للفعالية، أو المصروفات المربوطة فيها من ملف الفعالية.</p>` +
         table([...cols, { h: 'كم ضعف', n: 1, v: r => `<b class="num">${(r.act / r.ref).toFixed(1)}×</b>` }], x.rev) : '');
   }
   else if (k === 'budget' && x.A) rows = `<dl class="kv"><dt>المعتمد</dt><dd class="num">${fmt(x.A)} ريال</dd><dt>المستخدم (فعلي + ملتزم)</dt><dd class="num">${fmt(x.used)} ريال</dd><dt>الاستهلاك</dt><dd class="num">${pct1(x.cons)}</dd><dt>التجاوز</dt><dd class="num">${pct1(x.over)}</dd></dl>`;
@@ -194,16 +194,16 @@ const { PAGES, $, $$, head, ico, onAct, toast, can, render } = X;
 /* أسباب الانخفاض من البيانات + إجراءات تصحيحية مقترحة */
 function why(x, Kc) {
   const y = Kc.y, out = [];
-  if (x.v === null) return { r: [x.why || 'لا توجد بيانات.'], a: x.k === 'sat' || x.k === 'resp' ? ['استوردي نتائج الاستبيان من Excel في صفحة الاستبيانات.'] : x.k === 'part' ? ['سجّلي عدد المستهدفين والحضور في ملف كل فعالية منفذة.'] : x.k === 'save' ? ['سجّلي الميزانية المقترحة للفعالية واربطي مصروفاتها بها.'] : [] };
+  if (x.v === null) return { r: [x.why || 'لا توجد بيانات.'], a: x.k === 'sat' || x.k === 'resp' ? ['استيراد نتائج الاستبيان من Excel في صفحة الاستبيانات.'] : x.k === 'part' ? ['تسجيل عدد المستهدفين والحضور في ملف كل فعالية منفذة.'] : x.k === 'save' ? ['تسجيل الميزانية المقترحة للفعالية وربط مصروفاتها بها.'] : [] };
   if (x.ach !== null && x.ach >= 100) return { r: ['المؤشر محقق للمستهدف.'], a: ['حافظي على نفس الآلية، ووثّقي الممارسات الناجحة في الدروس المستفادة.'] };
   const a = [];
-  if (x.k === 'plan') { const l = x.late || []; out.push(`${l.length} فعالية مر تاريخها ولم تُسجّل منفذة${l.length ? ': ' + l.slice(0, 4).map(e => e.name).join('، ') : ''}.`); a.push('حدّثي حالة الفعاليات المنفذة، أو أعيدي جدولة المؤجلة بتاريخ جديد.'); }
-  if (x.k === 'ent') { const miss = (x.rows || []).filter(e => !x.onT.has(e)); out.push(`${miss.length} استحقاق ما صُرف في موعده${miss.length ? ' (' + miss.slice(0, 4).map(e => e.emp.name).join('، ') + ')' : ''}.`); a.push('فعّلي تنبيه الاستحقاقات قبل موعدها، واربطي حركة الصرف بالموظف والبند.'); }
-  if (x.k === 'budget') { const ic = I.icYear(y), over = ic.lines.filter(l => num(l.amount) && ic.byL[l.id].spent + ic.byL[l.id].committed > num(l.amount)); out.push(`تجاوز إجمالي بنسبة ${pct1(x.over)}.`); if (over.length) out.push('بنود متجاوزة: ' + over.map(l => I.lineName(l.id)).slice(0, 5).join('، ') + '.'); a.push('راجعي الالتزامات غير المسددة، وانقلي من بنود فيها وفر بعد الاعتماد.'); }
-  if (x.k === 'part') { const low = (x.rows || []).filter(e => num(e.attendees) / num(e.targetCount) < .7); if (low.length) out.push('فعاليات بمشاركة أقل من 70%: ' + low.slice(0, 4).map(e => e.name).join('، ') + '.'); a.push('اختاري أوقاتًا مناسبة، وذكّري المدعوين قبل الفعالية بيومين.'); }
-  if (x.k === 'save') { const ov = (x.rows || []).filter(r => r.act > r.ref); if (ov.length) out.push('فعاليات تجاوزت تكلفتها المرجعية: ' + ov.slice(0, 4).map(r => r.e.name).join('، ') + '.'); a.push('اطلبي أكثر من عرض سعر، وثبّتي النطاق قبل الاعتماد.'); }
-  if (x.k === 'sat') a.push('راجعي أسئلة أقل رضا في الاستبيان، وضعي خطة تحسين لها.');
-  if (x.k === 'resp') a.push('أرسلي تذكيرًا قبل إغلاق الاستبيان، واختصري عدد الأسئلة.');
+  if (x.k === 'plan') { const l = x.late || []; out.push(`${l.length} فعالية مر تاريخها ولم تُسجّل منفذة${l.length ? ': ' + l.slice(0, 4).map(e => e.name).join('، ') : ''}.`); a.push('تحديث حالة الفعاليات المنفذة، أو إعادة جدولة المؤجلة بتاريخ جديد.'); }
+  if (x.k === 'ent') { const miss = (x.rows || []).filter(e => !x.onT.has(e)); out.push(`${miss.length} استحقاق ما صُرف في موعده${miss.length ? ' (' + miss.slice(0, 4).map(e => e.emp.name).join('، ') + ')' : ''}.`); a.push('تفعيل تنبيه الاستحقاقات قبل موعدها، وربط حركة الصرف بالموظف والبند.'); }
+  if (x.k === 'budget') { const ic = I.icYear(y), over = ic.lines.filter(l => num(l.amount) && ic.byL[l.id].spent + ic.byL[l.id].committed > num(l.amount)); out.push(`تجاوز إجمالي بنسبة ${pct1(x.over)}.`); if (over.length) out.push('بنود متجاوزة: ' + over.map(l => I.lineName(l.id)).slice(0, 5).join('، ') + '.'); a.push('مراجعة الالتزامات غير المسددة، والنقل من بنود فيها وفر بعد الاعتماد.'); }
+  if (x.k === 'part') { const low = (x.rows || []).filter(e => num(e.attendees) / num(e.targetCount) < .7); if (low.length) out.push('فعاليات بمشاركة أقل من 70%: ' + low.slice(0, 4).map(e => e.name).join('، ') + '.'); a.push('اختيار أوقات مناسبة، وتذكير المدعوين قبل الفعالية بيومين.'); }
+  if (x.k === 'save') { const ov = (x.rows || []).filter(r => r.act > r.ref); if (ov.length) out.push('فعاليات تجاوزت تكلفتها المرجعية: ' + ov.slice(0, 4).map(r => r.e.name).join('، ') + '.'); a.push('طلب أكثر من عرض سعر، وتثبيت النطاق قبل الاعتماد.'); }
+  if (x.k === 'sat') a.push('مراجعة أسئلة أقل رضا في الاستبيان، ووضع خطة تحسين لها.');
+  if (x.k === 'resp') a.push('إرسال تذكير قبل إغلاق الاستبيان، واختصار عدد الأسئلة.');
   return { r: out.length ? out : ['أقل من المستهدف حسب البيانات المسجّلة.'], a };
 }
 
@@ -215,7 +215,7 @@ function series(y, mode) {
 function trendSvg(ser) {
   /* نقطة الفترة تظهر فقط إذا تغطية بياناتها 50% فأكثر (نفس قاعدة النتيجة العامة) */
   const pts = ser.map(s => s.K.overall.v).map(v => v === null ? null : Math.min(100, v));
-  if (!pts.some(v => v !== null)) return '<div class="empty">ما فيه فترة تغطية بياناتها 50% فأكثر لرسم الاتجاه. أكملي بيانات المؤشرات الناقصة.</div>';
+  if (!pts.some(v => v !== null)) return '<div class="empty">ما فيه فترة تغطية بياناتها 50% فأكثر لرسم الاتجاه. إكمال بيانات المؤشرات الناقصة.</div>';
   const W = 640, H = 210, pl = 36, pr = 14, pt = 14, pb = 32, n = ser.length;
   const xx = i => n === 1 ? W / 2 : W - pr - (W - pl - pr) * i / (n - 1), yy = v => pt + (H - pt - pb) * (1 - v / 100);
   let g = [0, 25, 50, 75, 100].map(v => `<line x1="${pl}" x2="${W - pr}" y1="${yy(v)}" y2="${yy(v)}" stroke="var(--line)"/><text x="${pl - 6}" y="${yy(v) + 4}" text-anchor="end" class="ik-ax">${v}%</text>`).join('');
@@ -298,7 +298,7 @@ function cfgDlg(y) {
         const v = Object.fromEntries(DEF.map(([k]) => [k, { t: num($('#kt_' + k, m).value), w: num($('#kw_' + k, m).value) }]));
         try { await S.db.doc('hrConfig/icKpi').set(JSON.parse(JSON.stringify({ years: { ...(S.icKpiCfg || {}), [y]: { ...((S.icKpiCfg || {})[y] || {}), ...v } } }))); S.icKpiCfg = { ...(S.icKpiCfg || {}), [y]: { ...((S.icKpiCfg || {})[y] || {}), ...v } };
           I.audit('ic', 'مؤشرات الأداء', 'تعديل', `المستهدفات والأوزان ${y}`); toast('حُفظت المستهدفات'); X.closeModal(); render(); }
-        catch (e) { toast('تعذّر الحفظ. تأكدي من الصلاحية والاتصال.', 'bad'); }
+        catch (e) { toast('تعذّر الحفظ. التأكد من الصلاحية والاتصال.', 'bad'); }
       };
     });
 }

@@ -2,7 +2,7 @@
    1) الإعداد: السنة والفترة والبنود والعدد وتكلفة الوحدة والإجمالي التلقائي (يُحفظ تلقائيًا كمسودة).
    2) مراجعة الخطاب: يتحدث من البنود، والمقدمة قابلة للتعديل، وPDF وطباعة.
    3) الاعتماد والحفظ: التاريخ واسم المعتمد ورقم الاعتماد والتوقيع ورابط المستند، وتنتقل للميزانيات والبنود.
-   الميزانية المعتمدة ما تتعدل إلا باعتماد جديد موثق (إلغاء الاعتماد لمالك النظام كما كان، ويبقى في السجل).
+   الميزانية المعتمدة ما تتعدل إلا باعتماد جديد موثق (إلغاء الاعتماد لإدارة النظام كما كان، ويبقى في السجل).
    ومستندات الاعتماد (أساسي، إضافي، تعديل، مناقلة، داعم) روابط خاصة لـ OneDrive أو SharePoint داخل سجل الميزانية،
    وإضافتها ما تغيّر أي مبلغ. ما فيه مجموعة بيانات جديدة ولا تعديل على firestore.rules. */
 (function () {
@@ -46,7 +46,7 @@ PAGES[PG] = {
     const bs = D.ic_budgets.filter(x => Number(x.year) === y);
     const sel = bs.length ? `<select class="inp" id="bdSel" aria-label="الميزانية">${bs.map(x => `<option value="${esc(x.id)}" ${b && x.id === b.id ? 'selected' : ''}>${esc(x.label)} · ${esc(I.B_ST[x.status] || x.status || '')}</option>`).join('')}</select>` : '';
     const acts = sel + (ed ? `<button class="btn" data-act="newB">${ico('plus')}مسودة ميزانية</button>` : '');
-    if (!b) return head(`إعداد واعتماد الميزانية ${y}`, 'ابدئي بمسودة ميزانية للسنة.', acts) + `<div class="card empty">لا توجد ميزانية لسنة ${y}.${ed ? ' اضغطي «مسودة ميزانية».' : ''}</div>`;
+    if (!b) return head(`إعداد واعتماد الميزانية ${y}`, 'البدء بمسودة ميزانية للسنة.', acts) + `<div class="card empty">لا توجد ميزانية لسنة ${y}.${ed ? ' النقر على «مسودة ميزانية».' : ''}</div>`;
     const ap = isAppr(b), total = lines(b).reduce((s, l) => s + num(l.amount), 0);
     const stepper = `<ol class="bd-steps" role="tablist">${STEPS.map(([k, l], i) => `<li><button type="button" role="tab" aria-selected="${k === step}" class="${k === step ? 'on' : ''} ${Number(k) < Number(step) || (ap && k !== '3') ? 'done' : ''}" data-act="step" data-id="${k}"><span class="num">${i + 1}</span>${esc(l)}</button></li>`).join('')}</ol>`;
     const info = `<div class="bd-info"><span><small>السنة</small><b class="num">${esc(b.year)}</b></span><span><small>الفترة</small><b class="num">${esc(b.start || '—')} ← ${esc(b.end || '—')}</b></span><span><small>الحالة</small>${I.stChip(I.B_ST, b.status, ['approved'], ['closed'])}</span><span><small>الإجمالي</small><b class="num">${f2(ap && b.approval && b.approval.snapshot ? b.approval.snapshot.total : total)}</b></span>
@@ -114,18 +114,18 @@ function step3(b, ap) {
       <label class="f"><span>اسم جهة الاعتماد / المعتمد *</span><input class="inp" id="apN" value="${esc(b.signName || '')}" autocomplete="off"></label>
       <label class="f"><span>المسمى</span><input class="inp" id="apT" value="الرئيس التنفيذي"></label>
       <label class="f full"><span>رابط مستند الاعتماد الموقّع (OneDrive أو SharePoint)</span><input class="inp" id="apU" type="url" dir="ltr" placeholder="https://" autocomplete="off"><span class="hint">رابط خاص بصلاحية الشركة. الملف نفسه ما يُرفع للنظام.</span></label>
-      <div class="f full"><span>التوقيع</span><canvas id="apC" class="sig-pad" aria-label="مساحة التوقيع"></canvas><span class="hint">وقّع بالإصبع أو الفأرة، أو أرفقي رابط المستند الموقّع بدل التوقيع. <button type="button" class="btn sm" id="apX">مسح</button></span></div>
+      <div class="f full"><span>التوقيع</span><canvas id="apC" class="sig-pad" aria-label="مساحة التوقيع"></canvas><span class="hint">التوقيع بالإصبع أو الفأرة، أو إرفاق رابط المستند الموقّع بدل التوقيع. <button type="button" class="btn sm" id="apX">مسح</button></span></div>
     </form>
     <div class="pad bd-foot"><span class="hint">يُحفظ الخطاب كما هو الآن، وتصير الحالة «معتمدة»، وتنتقلين للميزانيات والبنود.</span><button class="btn pri" type="button" data-act="approve">${ico('check')}اعتماد وحفظ</button></div></section>`;
 }
 async function approve(root, b) {
   if (!b || !can('ic') || isAppr(b)) return;
   const date = $('#apD', root).value, no = $('#apNo', root).value.trim(), name = $('#apN', root).value.trim(), title = $('#apT', root).value.trim(), url = $('#apU', root).value.trim(), pad = root._pad;
-  if (!/^\d{4}-\d\d-\d\d$/.test(date)) { toast('اختاري تاريخ الاعتماد.', 'bad'); return; }
-  if (!name) { toast('اكتبي اسم المعتمد.', 'bad'); return; }
+  if (!/^\d{4}-\d\d-\d\d$/.test(date)) { toast('اختيار تاريخ الاعتماد.', 'bad'); return; }
+  if (!name) { toast('إدخال اسم المعتمد.', 'bad'); return; }
   if (url && !okUrl(url)) { toast('رابط المستند لازم يبدأ بـ https://', 'bad'); return; }
   const sig = pad && !pad.isEmpty() ? pad.data() : '';
-  if (!sig && !url) { toast('وقّعي أو أضيفي رابط المستند الموقّع.', 'bad'); return; }
+  if (!sig && !url) { toast('التوقيع أو إضافة رابط المستند الموقّع.', 'bad'); return; }
   const cur = D.ic_budgets.find(x => x.id === b.id) || b, d = I.letterData({ ...cur, approval: null }), at = X.nowISO();
   if (!await confirmBox(`اعتماد «${cur.label}» بإجمالي ${f2(d.total)} ريال بتاريخ ${date}؟ بعد الاعتماد ما تتعدل البنود إلا باعتماد جديد.`, 'اعتماد')) return;
   const approval = { name, title, sig, at, by: S.uid || '', no, date, docUrl: url,
@@ -153,7 +153,7 @@ function setupPanel(b) {
     ${docs.length ? X.table([{ h: 'النوع', v: d => `<span class="chip co">${esc(DOC_T[d.type] || d.type)}</span>`, nw: 1 }, { h: 'المستند', v: d => `<b>${esc(d.title || '')}</b>${d.no ? `<div class="hint">رقم ${esc(d.no)}</div>` : ''}${d.note ? `<div class="hint">${esc(d.note)}</div>` : ''}` },
       { h: 'تاريخ المستند', v: d => `<span class="num">${esc(d.date || '—')}</span>`, nw: 1 },
       { h: '', nw: 1, v: d => `<span class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-act="pvDoc" data-id="${esc(d.id)}">معاينة</button><button class="btn sm" data-act="opDoc" data-id="${esc(d.id)}">فتح</button><button class="btn sm" data-act="dlDoc" data-id="${esc(d.id)}" aria-label="تنزيل">${ico('download')}</button>${can('ic') ? `<button class="btn sm" data-act="rmDoc" data-id="${esc(d.id)}" aria-label="حذف الرابط">${ico('trash')}</button>` : ''}</span>` }], docs)
-      : `<div class="empty">ما فيه مستندات. أضيفي روابط خطابات الاعتماد السابقة (PDF على OneDrive أو SharePoint).</div>`}</section>`;
+      : `<div class="empty">ما فيه مستندات. إضافة روابط خطابات الاعتماد السابقة (PDF على OneDrive أو SharePoint).</div>`}</section>`;
 }
 PAGES['ic-setup'] = {
   html() {
@@ -206,7 +206,7 @@ function preview(d) {
   if (!okUrl(d.url)) return;
   const src = /sharepoint\.com/i.test(d.url) && !/action=embedview/i.test(d.url) ? d.url + (d.url.includes('?') ? '&' : '?') + 'action=embedview' : d.url;
   openModal(d.title || 'مستند', `<iframe class="bd-pv" src="${esc(src)}" title="${esc(d.title || 'مستند')}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-downloads"></iframe>
-    <p class="hint">إذا ما ظهرت المعاينة، افتحي الرابط مباشرة (يحتاج تسجيل الدخول بحساب الشركة).</p>`,
+    <p class="hint">إذا ما ظهرت المعاينة، فتح الرابط مباشرة (يحتاج تسجيل الدخول بحساب الشركة).</p>`,
     `<span></span><span class="actions"><a class="btn" href="${esc(dlUrl(d.url))}" target="_blank" rel="noopener noreferrer">${ico('download')}تنزيل</a><a class="btn pri" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">فتح</a></span>`, m => { $('.dlg', m).classList.add('wide'); });
 }
 

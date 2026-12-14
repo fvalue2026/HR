@@ -91,12 +91,12 @@ function p2VendorBar() {
   bar.innerHTML = out.join(' ');
   bar.hidden = !out.length;
   const vh = document.getElementById('p2-vath'), v = p2vat(d.vendorVAT);
-  if (vh) { vh.textContent = v && !p2isVAT(v) ? 'تأكدي من الرقم: الرقم الضريبي السعودي 15 خانة ويبدأ وينتهي بـ 3. لو المورد من خارج المملكة تجاهلي التنبيه.' : ''; vh.hidden = !vh.textContent; }
+  if (vh) { vh.textContent = v && !p2isVAT(v) ? 'التأكد من الرقم: الرقم الضريبي السعودي 15 خانة ويبدأ وينتهي بـ 3. إذا كان المورد من خارج المملكة يتم تجاهل التنبيه.' : ''; vh.hidden = !vh.textContent; }
 }
 /* يُستدعى من bindPoForm بعد كل رسم للنموذج */
 function p2VendorBind(box, d, reopen) {
   const inp = box.querySelector('input[data-k="vendorName"]'); if (!inp || !S.admin) return;
-  inp.setAttribute('autocomplete', 'off'); inp.placeholder = 'اكتبي اسم المورد أو رقمه الضريبي';
+  inp.setAttribute('autocomplete', 'off'); inp.placeholder = 'إدخال اسم المورد أو رقمه الضريبي';
   const field = inp.closest('.field'); field.classList.add('p2vf');
   const sug = document.createElement('div'); sug.className = 'p2sug'; sug.hidden = true; sug.setAttribute('role', 'listbox'); field.appendChild(sug);
   const vatIn = box.querySelector('input[data-k="vendorVAT"]');
@@ -259,7 +259,7 @@ function tlSection(kind, x) {
       <div class="p2by">${[e.derived === 2 ? '' : p2fmtT(e.t), e.by, e.derived ? 'من تواريخ السجل' : ''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`; }).join('');
   const hold = pr && pr.onHold ? `<div class="p2holdn">⏸ الطلب موقوف مؤقتًا من ${esc(p2fmtD(pr.holdAt))}${p2holdText(pr) ? ' — ' + esc(p2holdText(pr)) : ''}${pr.holdUntil ? ' · تاريخ المتابعة ' + esc(pr.holdUntil) : ''}. عمر المرحلة مجمّد وما يظهر في تنبيهات التأخير لين تستأنفينه، وبعد الاستئناف يكمل العد من عمره قبل الإيقاف.</div>` : '';
   const pst = pr ? PROC.prStage(pr) : null;
-  const late = pst && pst.late ? `<div class="dxwarn">${esc(PROC.stageText(pst))}. أكملي الخطوة التالية، أو أوقفي الطلب مؤقتًا لو ينتظر شي.</div>` : '';
+  const late = pst && pst.late ? `<div class="dxwarn">${esc(PROC.stageText(pst))}. إكمال الخطوة التالية، أو إيقاف الطلب مؤقتًا عند انتظار شيء.</div>` : '';
   const title = pr ? 'مسار الطلب ' + pr.no : 'مسار أمر الشراء ' + x.no;
   return `<div class="dxbox p2tl nopr"><div class="dxhead"><div><b>${esc(title)}</b><div class="dxsub">${pos.length ? (pos.length === 1 ? 'أمر شراء مرتبط' : pos.length === 2 ? 'أمرا شراء مرتبطان' : pos.length + ' أوامر شراء مرتبطة') + ' · ' : ''}${ev.length <= 10 && ev.length > 2 ? ev.length + ' أحداث' : ev.length === 2 ? 'حدثان' : ev.length + ' حدث'}، من الأقدم للأحدث</div></div></div>
     ${hold}${late}${p2StageBar(p2Stages(pr, pos, kind === 'po' ? x : null))}

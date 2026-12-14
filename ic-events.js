@@ -36,7 +36,7 @@ function form(rec) {
   const v = isNew ? { id: X.newId('e'), name: '', date: '', type: 'يوم عالمي', priority: 'متوسطة', status: 'planned', estCost: '', planBudget: '', idea: '', goal: '', owner: '', audience: '', targetCount: '', attendees: '', apologies: '', execution: '', vendor: '', note: '', lessons: '', recommendations: '', hijri: '', nameEn: '', budgetId: '', lineId: '', ...rec } : { goal: '', owner: '', audience: '', targetCount: '', attendees: '', apologies: '', lessons: '', recommendations: '', ...rec };
   I.openForm({
     title: isNew ? 'فعالية جديدة' : 'تعديل الفعالية', value: v, readonly: !can('ic') || rec.status === 'closed',
-    note: rec.status === 'closed' ? 'الفعالية مكتملة ومقفلة: للعرض فقط. أعيدي فتحها من ملف الفعالية للتعديل.' : '',
+    note: rec.status === 'closed' ? 'الفعالية مكتملة ومقفلة: للعرض فقط. إعادة فتحها من ملف الفعالية للتعديل.' : '',
     fields: [{ k: 'name', l: 'اسم الفعالية', req: 1 }, { k: 'nameEn', l: 'الاسم بالإنجليزية' }, { k: 'date', l: 'تاريخ التنفيذ', t: 'date', req: 1 }, { k: 'hijri', l: 'التاريخ الهجري' },
       { k: 'type', l: 'النوع', t: 'select', o: [...new Set([...EV_TYPES, v.type].filter(Boolean))].map(t => [t, t]) }, { k: 'priority', l: 'الأولوية', t: 'select', o: PRIOS.map(p => [p, p]) },
       { k: 'status', l: 'الحالة', t: 'select', o: Object.entries(EV_ST).filter(([k]) => k !== 'closed' || v.status === 'closed') }, { k: 'owner', l: 'المسؤول عن التنفيذ' },
@@ -84,7 +84,7 @@ function profile(id) {
     ${sec('طلبات الشراء والموردين', `${oprTable}${prs.length ? X.table([{ h: 'الطلب', v: p => `<b>${esc(p.title || '—')}</b>${p.number ? ` <span class="hint">PR ${esc(p.number)}</span>` : ''}` }, { h: 'المورد', v: p => esc(p.vendor || '—') }, { h: 'المبلغ', n: 1, v: p => fmt(I.prCost(p)) }, { h: 'الاعتماد', v: p => I.stChip(I.PR_ST, p.status) }], prs, { click: p => 'pr:' + p.id }) : oprs.length ? '' : '<p class="hint">لا يوجد طلب شراء مرتبط.</p>'}
       ${quotes.length ? `<p><b>عروض الأسعار:</b> ${quotes.map(q => `${esc(q.vendor)} <span class="num">${fmt(q.price)}</span>`).join(' · ')}</p>` : ''}${e.vendor ? `<p><b>المورد:</b> ${esc(e.vendor)}</p>` : ''}`)}
     ${sec('المصروفات المرتبطة', n.c.length ? X.table([{ h: 'البيان', v: x => esc(x.title) }, { h: 'المبلغ', n: 1, v: x => fmt(x.amount) }, { h: 'الحالة', v: x => x.paid ? '<span class="chip good">مسدد</span>' : '<span class="chip warn">ملتزم به</span>' }, ...(ro ? [] : [{ h: '', v: x => x.src === 'cust' ? unl('cust', x.id) : '' }])], n.c, { click: x => x.src + ':' + x.id, total: ['الإجمالي', fmt(n.c.reduce((a, x) => a + x.amount, 0)), '', ...(ro ? [] : [''])] }) : '<p class="hint">لا توجد مصروفات مرتبطة.</p>')}
-    ${sec('التصاميم والصور والفواتير', `<ul class="ev-links">${links.map((l, i) => `<li><span class="chip mut">${esc(LINK_T[l.type] || 'أخرى')}</span><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label || l.url)}</a>${!ro ? `<button type="button" class="btn sm" data-ldel="${i}" aria-label="حذف الرابط">×</button>` : ''}</li>`).join('') || '<li class="hint">لا توجد مرفقات. أضيفي رابط الملف من OneDrive أو SharePoint.</li>'}</ul>
+    ${sec('التصاميم والصور والفواتير', `<ul class="ev-links">${links.map((l, i) => `<li><span class="chip mut">${esc(LINK_T[l.type] || 'أخرى')}</span><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label || l.url)}</a>${!ro ? `<button type="button" class="btn sm" data-ldel="${i}" aria-label="حذف الرابط">×</button>` : ''}</li>`).join('') || '<li class="hint">لا توجد مرفقات. إضافة رابط الملف من OneDrive أو SharePoint.</li>'}</ul>
       ${!ro ? `<div class="ev-add"><select class="inp" id="evLt" aria-label="نوع المرفق">${Object.entries(LINK_T).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><input class="inp" id="evLu" type="url" placeholder="https://…" aria-label="رابط المرفق" dir="ltr"><input class="inp" id="evLl" placeholder="الوصف (اختياري)" aria-label="وصف المرفق"><button type="button" class="btn sm" id="evLA">${ico('link')}إضافة</button></div>` : ''}`)}
     ${sec('نتائج الاستبيان', sv && sv.html ? sv.html : '<p class="hint">تظهر بعد استيراد نتائج استبيان مرتبط بهذه الفعالية.</p>')}
     ${e.lessons || e.recommendations ? sec('الدروس المستفادة والتوصيات', `${e.lessons ? `<p><b>الدروس:</b> ${esc(e.lessons)}</p>` : ''}${e.recommendations ? `<p><b>التوصيات:</b> ${esc(e.recommendations)}</p>` : ''}`) : ''}
@@ -104,16 +104,16 @@ function profile(id) {
       const L = XD && XD.D ? (XD.D.prs || []).filter(p => !['rejected', 'cancelled'].includes(p.status) && !I.prEventOf(p) && !I.prHasPO(p.id)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)) : [];
       if (!L.length) { toast('ما فيه طلبات شراء غير مربوطة بفعالية.'); return; }
       I.openForm({ title: 'ربط طلب شراء سابق · ' + e.name, value: { pr: '' }, note: '<span>الطلب يبقى زي ما هو في مكتب المشتريات، ويطلع هنا وفي مصروفات الفعالية. مبلغه ينحسب مرة وحدة من أمر الشراء.</span>',
-        fields: [{ k: 'pr', l: 'طلب الشراء', t: 'select', o: [['', '— اختاري الطلب —'], ...L.map(p => [p.id, `${PROC.displayNo(p)} · ${p.purpose || ''} · ${p.dept || ''} · ${PR_TXT[p.status] || p.status}`])] }],
-        onSave: async x => { if (!x.pr) { toast('اختاري الطلب', 'bad'); throw new Error('empty'); } await I.evLink('ppr', x.pr, e.id); toast('انربط الطلب بالفعالية'); setTimeout(() => profile(id), 300); } });
+        fields: [{ k: 'pr', l: 'طلب الشراء', t: 'select', o: [['', '— اختيار الطلب —'], ...L.map(p => [p.id, `${PROC.displayNo(p)} · ${p.purpose || ''} · ${p.dept || ''} · ${PR_TXT[p.status] || p.status}`])] }],
+        onSave: async x => { if (!x.pr) { toast('اختيار الطلب', 'bad'); throw new Error('empty'); } await I.evLink('ppr', x.pr, e.id); toast('انربط الطلب بالفعالية'); setTimeout(() => profile(id), 300); } });
     });
     /* ربط مصروف عهدة: حركات العهدة المحتسبة للتواصل وغير المربوطة بفعالية. الربط يحدد الفعالية بس، والمبلغ ينحسب مرة وحدة من العهدة */
     on('#dLC', () => {
       const L = I.M().entries.filter(x => x.src === 'cust' && !x.eventId).sort((a, b) => String(b.date).localeCompare(String(a.date)));
       if (!L.length) { toast('ما فيه حركات عهدة للتواصل غير مربوطة بفعالية.'); return; }
       I.openForm({ title: 'ربط مصروف عهدة · ' + e.name, value: { tx: '' }, note: '<span>الحركة تبقى في العهدة زي ما هي، ومبلغها ينحسب مرة وحدة. الربط يضيفها لتكلفة الفعالية بس.</span>',
-        fields: [{ k: 'tx', l: 'حركة العهدة', t: 'select', o: [['', '— اختاري الحركة —'], ...L.map(x => [x.id, `${x.date} · ${x.title} · ${fmt(x.amount)} ريال`])] }],
-        onSave: async x => { if (!x.tx) { toast('اختاري الحركة', 'bad'); throw new Error('empty'); } await I.evLink('cust', x.tx, e.id); toast('انربطت الحركة بالفعالية'); setTimeout(() => profile(id), 300); } });
+        fields: [{ k: 'tx', l: 'حركة العهدة', t: 'select', o: [['', '— اختيار الحركة —'], ...L.map(x => [x.id, `${x.date} · ${x.title} · ${fmt(x.amount)} ريال`])] }],
+        onSave: async x => { if (!x.tx) { toast('اختيار الحركة', 'bad'); throw new Error('empty'); } await I.evLink('cust', x.tx, e.id); toast('انربطت الحركة بالفعالية'); setTimeout(() => profile(id), 300); } });
     });
     $$('[data-unl]', m).forEach(b => b.onclick = async ev => { ev.stopPropagation(); const k = b.dataset.unl, i = k.indexOf(':');
       if (!(await confirmBox('فك الربط؟ الطلب أو الحركة يبقى زي ما هو، ويطلع من هذه الفعالية بس.', 'فك الربط'))) return;
@@ -124,7 +124,7 @@ function profile(id) {
     on('#evTkA', () => { const v = $('#evTk', m).value.trim(); if (v) upd({ tasks: [...tasks, { t: v, done: false }] }); });
     const tk = $('#evTk', m); if (tk) tk.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('#evTkA', m).click(); } };
     $$('[data-ldel]', m).forEach(b => b.onclick = () => upd({ evLinks: links.filter((_, i) => i !== +b.dataset.ldel) }));
-    on('#evLA', () => { const u = $('#evLu', m).value.trim(); if (!/^https?:\/\//i.test(u)) { toast('اكتبي رابطًا يبدأ بـ https://', 'bad'); return; } upd({ evLinks: [...links, { type: $('#evLt', m).value, url: u, label: $('#evLl', m).value.trim() }] }); });
+    on('#evLA', () => { const u = $('#evLu', m).value.trim(); if (!/^https?:\/\//i.test(u)) { toast('إدخال رابط يبدأ بـ https://', 'bad'); return; } upd({ evLinks: [...links, { type: $('#evLt', m).value, url: u, label: $('#evLl', m).value.trim() }] }); });
     $$('[data-open]', m).forEach(r => r.addEventListener('click', () => { const k = r.dataset.open, i = k.indexOf(':'), s = k.slice(0, i), x = k.slice(i + 1);
       if (s === 'ic') I.icReqForm(D.ic_requests.find(q => q.id === x)); else if (s === 'opr') window.open(PROC.prLink(x), '_blank', 'noopener'); else if (s === 'pr') I.prView(x); else if (s === 'po') I.poView(x); else if (s === 'cust') I.custView(x); }));
   });
@@ -147,7 +147,7 @@ function closeEv(e) {
 }
 function reopenEv(e) {
   openModal('إعادة فتح الفعالية', `<label class="f full"><span>سبب إعادة الفتح *</span><textarea class="inp" id="roR" rows="3"></textarea></label>`, `<button class="btn" data-close>إلغاء</button><button class="btn pri" id="roGo">إعادة الفتح</button>`, m => {
-    $('#roGo', m).onclick = async () => { const why = $('#roR', m).value.trim(); if (!why) { toast('اكتبي سبب إعادة الفتح.', 'bad'); return; }
+    $('#roGo', m).onclick = async () => { const why = $('#roR', m).value.trim(); if (!why) { toast('إدخال سبب إعادة الفتح.', 'bad'); return; }
       try { await I.save('ic_events', { ...e, status: e.preCloseStatus || 'done', reopenLog: [...(e.reopenLog || []), { at: X.nowISO(), by: S.uid, why }] }, e.name); I.audit('ic', 'فعالية', 'إعادة فتح', `${e.name} — ${why}`); closeModal(); toast('أُعيد فتح الفعالية'); } catch (er) {} };
   });
 }
@@ -169,7 +169,7 @@ const card = (e, drag) => { const n = evNums(e), tk = tasksOf(e);
 function cardsHtml(y) { const rs = filtered(y); return filters() + (rs.length ? `<div class="ev-cards">${rs.map(e => card(e)).join('')}</div>` : '<div class="card empty">لا توجد فعاليات لهذه السنة</div>'); }
 function kanbanHtml(y) {
   const rs = filtered(y);
-  return filters() + `<p class="hint">اسحبي البطاقة لعمود الحالة الجديدة، أو استخدمي قائمة «نقل إلى» داخل البطاقة. الإقفال يتم من ملف الفعالية بعد التحقق من متطلباته.</p>
+  return filters() + `<p class="hint">سحب البطاقة لعمود الحالة الجديدة، أو استخدام قائمة «نقل إلى» داخل البطاقة. الإقفال يتم من ملف الفعالية بعد التحقق من متطلباته.</p>
     <div class="ev-kb">${FLOW.map(k => { const c = rs.filter(e => e.status === k || (k === 'planned' && !EV_ST[e.status]));
       return `<section class="ev-col" data-drop="${k}" aria-label="${esc(EV_ST[k])}"><h4>${stChip(k)}<span class="num">${c.length}</span></h4><div class="ev-col-b">${c.map(e => card(e, true)).join('') || '<p class="hint">—</p>'}</div></section>`; }).join('')}</div>`;
 }
@@ -190,7 +190,7 @@ PAGES['ic-events'] = {
     return head(`الفعاليات والتقويم ${y}`, 'ملف متكامل لكل فعالية: التجهيز والميزانية والحضور والمرفقات والنتائج.',
         (can('ic') ? `<button class="btn" data-act="copyY">${ico('cal')}تكرار للسنة القادمة</button>` : '') + I.addBtn('ic', 'newCo', 'مناسبة للشركة') + I.addBtn('ic', 'newEv', 'فعالية')) +
       `<div class="ev-stats">${stat('المخطط لها', evs.length, 'بدون الملغاة')}${stat('المنفذة', done.length, evs.length ? Math.round(done.length / evs.length * 100) + '% من المخطط' : '')}${stat('القادمة', up.length, up[0] ? esc(up.sort((a, b) => a.date.localeCompare(b.date))[0].name) : '')}
-        ${stat('المتأخرة', late.length, late.length ? 'مر تاريخها ولم تُسجّل منفذة' : 'لا يوجد', late.length ? 'bad' : '')}${stat('نسبة المشاركة', pct(part), part === null ? 'سجّلي الحضور في الفعاليات المنفذة' : `${withPart.length} فعالية`)}${stat('التوفير المحقق', sv.length ? `<span dir="ltr">${fmt(svA)}</span>` : '—', sv.length ? 'ريال' : 'لا توجد بيانات كافية')}</div>` +
+        ${stat('المتأخرة', late.length, late.length ? 'مر تاريخها ولم تُسجّل منفذة' : 'لا يوجد', late.length ? 'bad' : '')}${stat('نسبة المشاركة', pct(part), part === null ? 'تسجيل الحضور في الفعاليات المنفذة' : `${withPart.length} فعالية`)}${stat('التوفير المحقق', sv.length ? `<span dir="ltr">${fmt(svA)}</span>` : '—', sv.length ? 'ريال' : 'لا توجد بيانات كافية')}</div>` +
       `<div class="seg" role="tablist" aria-label="طريقة العرض" style="margin-bottom:14px">${VIEWS.map(([k, l]) => `<button role="tab" type="button" aria-selected="${k === view}" class="${k === view ? 'on' : ''}" data-act="pgTab" data-id="${k}">${esc(l)}</button>`).join('')}</div>` +
       (view === 'cal' ? I.evCalHtml() : view === 'cards' ? cardsHtml(y) : view === 'kanban' ? kanbanHtml(y) : view === 'year' ? yearHtml(y) : I.evListHtml());
   },
@@ -216,7 +216,7 @@ PAGES['ic-events'] = {
 function move(id, st) {
   const e = D.ic_events.find(x => x.id === id); if (!e || e.status === st) return;
   if (!can('ic')) { toast('صلاحيتك عرض فقط.', 'bad'); render(); return; }
-  if (e.status === 'closed') { toast('الفعالية مقفلة. أعيدي فتحها من ملفها.', 'bad'); render(); return; }
+  if (e.status === 'closed') { toast('الفعالية مقفلة. إعادة فتحها من ملفها.', 'bad'); render(); return; }
   if (st === 'closed') { closeEv(e); render(); return; }
   I.save('ic_events', { ...e, status: st }, e.name).then(() => toast(`نُقلت إلى «${EV_ST[st]}»`)).catch(() => render());
 }
@@ -226,9 +226,9 @@ function copyDlg(y) {
   const ny = y + 1, have = new Set(D.ic_events.filter(e => yOf(e.date) === ny).map(e => String(e.name).trim()));
   const src = D.ic_events.filter(e => yOf(e.date) === y && e.status !== 'cancelled').sort((a, b) => a.date.localeCompare(b.date));
   const shift = d => { const [a, b, c] = d.split('-'); return b === '02' && c === '29' ? `${ny}-02-28` : `${ny}-${b}-${c}`; };
-  openModal(`تكرار الفعاليات إلى ${ny}`, `<p class="hint">تنسخ الاسم والنوع والفكرة والهدف والفئة والمسؤول والتكلفة التقديرية والميزانية المخططة، بنفس اليوم والشهر في ${ny}. ما تنتقل المصروفات ولا الحالة ولا الحضور ولا المهام المنجزة ولا ربط ميزانية ${y}. راجعي التواريخ المتغيرة (الهجرية) بعد النسخ.</p>
+  openModal(`تكرار الفعاليات إلى ${ny}`, `<p class="hint">تنسخ الاسم والنوع والفكرة والهدف والفئة والمسؤول والتكلفة التقديرية والميزانية المخططة، بنفس اليوم والشهر في ${ny}. ما تنتقل المصروفات ولا الحالة ولا الحضور ولا المهام المنجزة ولا ربط ميزانية ${y}. مراجعة التواريخ المتغيرة (الهجرية) بعد النسخ.</p>
     <div class="tw"><table><thead><tr><th><input type="checkbox" id="cpAll" checked aria-label="تحديد الكل"></th><th>التاريخ الجديد</th><th>الفعالية</th><th>ملاحظة</th></tr></thead><tbody>
-      ${src.map(e => { const dup = have.has(String(e.name).trim()); return `<tr><td><input type="checkbox" data-cp="${esc(e.id)}" ${dup ? 'disabled' : 'checked'} aria-label="${esc(e.name)}"></td><td class="num nw">${esc(shift(e.date))}</td><td>${esc(e.name)}</td><td>${dup ? '<span class="chip mut">موجودة في ' + ny + '</span>' : e.hijri ? '<span class="chip warn">تاريخ هجري: راجعيه</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">لا توجد فعاليات</td></tr>'}</tbody></table></div>`,
+      ${src.map(e => { const dup = have.has(String(e.name).trim()); return `<tr><td><input type="checkbox" data-cp="${esc(e.id)}" ${dup ? 'disabled' : 'checked'} aria-label="${esc(e.name)}"></td><td class="num nw">${esc(shift(e.date))}</td><td>${esc(e.name)}</td><td>${dup ? '<span class="chip mut">موجودة في ' + ny + '</span>' : e.hijri ? '<span class="chip warn">تاريخ هجري: مراجعته</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">لا توجد فعاليات</td></tr>'}</tbody></table></div>`,
     `<button class="btn" data-close>إلغاء</button><button class="btn pri" id="cpGo">نسخ المحدد</button>`, m => {
       const cnt = () => { const n = $$('[data-cp]:checked', m).length; $('#cpGo', m).textContent = `نسخ ${n} فعالية`; $('#cpGo', m).disabled = !n; };
       $('#cpAll', m).onchange = ev => { $$('[data-cp]:not(:disabled)', m).forEach(c => { c.checked = ev.target.checked; }); cnt(); };
