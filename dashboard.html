@@ -673,7 +673,10 @@ function impactCard(y){
     [cntPo('closed'),'إقفال','#33186A','#33186A','12%','74%'],
     [evalN,'تقييم','#6B48B8','#6B48B8','12%','30%']];
   // توزيع الإنفاق حسب تصنيف أمر الشراء، أكبر 4 والباقي «أخرى»
-  const byCat={}; posY.forEach(o=>{const k=o.cat||'غير مصنف'; byCat[k]=(byCat[k]||0)+(Number(o.total)||0);});
+  // كل العمليات: ملف المتابعة + أوامر الموقع بعد آخر طلب في الملف (نفس poRows، فما يتكرر شي ولا ينقص شي)
+  const allRows=poRows(y).filter(r=>inPerY(r.date,y));
+  const byCat={}; posY.filter(live).forEach(o=>{const k=o.cat||'غير مصنف'; byCat[k]=(byCat[k]||0)+(Number(o.total)||0);});
+  const histTot=allRows.filter(r=>r.src==='file').reduce((a,r)=>a+r.total,0); if(histTot) byCat['ملف المتابعة']=histTot;
   const catAll=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
   const catTop=catAll.slice(0,4), catOther=catAll.slice(4).reduce((a,x)=>a+x[1],0);
   const cats=catOther>0?[...catTop,['أخرى',catOther]]:catTop;
@@ -743,7 +746,7 @@ function impactCard(y){
     const best=ser.map((a,k)=>({k,v:Math.max(...a),m:a.indexOf(Math.max(...a))})).sort((p,q)=>q.v-p.v)[0];
     return `<div class="pc-card pc-pulse"><h2>نبض الصرف الشهري</h2>
       <div class="pc-sub">${best&&best.v?`بلغ صرف <b>${esc(top3[best.k])}</b> ذروته في <b>${MN[best.m]}</b> بـ <b>${N(int(best.v))}</b> ريال.`:'أكبر ثلاث تصنيفات بالشهر.'}</div>
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="صرف أكبر التصنيفات شهريًا">${g}</svg>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="صرف أكبر الإدارات شهريًا">${g}</svg>
       <div class="pc-plegend">${top3.map((c,k)=>`<span><i style="background:${cols[k]}"></i>${esc(c)}</span>`).join('')}</div></div>`;})();
   // تجديدات الاتفاقيات القادمة: خط زمني لسنة من اليوم
   const tl=(()=>{const list=D.ags.map(a=>({a,x:agExpiry(a)})).filter(r=>r.x&&r.x.d>=0&&r.x.d<=365).sort((p,q)=>p.x.d-q.x.d).slice(0,6);
@@ -878,32 +881,37 @@ function impactSoft(y, mid){
   // 4) مراحل الطلبات، توزيع الإنفاق، يحتاج متابعة
   const stages=[[cntPr('new'),'جديد','#follow-up'],[cntPr('approved'),'اعتماد','#follow-up'],[cntPo('issued'),'أمر شراء','#follow-up'],[cntPo('received'),'استلام',''],[cntPo('closed'),'إقفال',''],[evalN,'تقييم','']];
   const pipe=`<div class="hp-pipe">${stages.map(([n,l,h])=>`${h?`<a href="${h}"`:'<div'} class="hp-st${n?' on':''}"><b class="num">${n}</b><span>${l}</span>${h?'</a>':'</div>'}`).join('')}</div>`;
-  const byCat={}; posY.forEach(o=>{const k=o.cat||'غير مصنف'; byCat[k]=(byCat[k]||0)+(Number(o.total)||0);});
+  // كل العمليات: ملف المتابعة + أوامر الموقع بعد آخر طلب في الملف (نفس poRows، فما يتكرر شي ولا ينقص شي)
+  const allRows=poRows(y).filter(r=>inPerY(r.date,y));
+  const byCat={}; posY.filter(live).forEach(o=>{const k=o.cat||'غير مصنف'; byCat[k]=(byCat[k]||0)+(Number(o.total)||0);});
+  const histTot=allRows.filter(r=>r.src==='file').reduce((a,r)=>a+r.total,0); if(histTot) byCat['ملف المتابعة']=histTot;
   const catAll=Object.entries(byCat).sort((a,b)=>b[1]-a[1]), catOther=catAll.slice(4).reduce((a,x)=>a+x[1],0);
   const cats=[...catAll.slice(0,4),...(catOther>0?[['أخرى',catOther]]:[])].map(([l,v])=>({l,v}));
   const follow=[[cntPr('new'),'طلبات بانتظار الاعتماد','اعتماد','pink'],[cntPr('approved'),'معتمدة بانتظار أمر شراء','إصدار','warn'],[cntPo('issued'),'أوامر قيد التنفيذ','متابعة',''],[s.soon.length,'اتفاقيات قريبة الانتهاء','تجديد','ok']].filter(f=>f[0]>0);
   const li=(lead,title,sub,tail,href)=>`${href?`<a class="hp-li" href="${href}"`:'<div class="hp-li"'}>${lead}<span class="t"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>${tail}${href?'</a>':'</div>'}`;
   const row1=`<div class="hc-row hp-row">
     ${H.panel({id:'pb-stages',title:'مراحل الطلبات',sub:`${s.prCount} طلب هالسنة`,body:pipe})}
-    ${H.panel({id:'pb-cats',title:'توزيع الإنفاق',sub:'حسب تصنيف أمر الشراء',body:H.hbars(cats,{max:5})})}
+    ${H.panel({id:'pb-cats',title:'توزيع الإنفاق',sub:'حسب تصنيف أمر الشراء · ملف المتابعة + أوامر الموقع',body:H.hbars(cats,{max:5})})}
     ${H.panel({id:'pb-follow',title:'يحتاج متابعة',sub:'الأقرب لهدف مرحلته أولًا',body:follow.length?`<div class="hp-list">${follow.map(f=>li(`<span class="hp-c num">${f[0]}</span>`,f[1],'',`<span class="hp-pill ${f[3]}">${f[2]}</span>`,'#follow-up')).join('')}</div>`:'<div class="hc-empty">ما فيه شي ينتظر</div>'})}
   </div>`;
   // 5) نبض الصرف، تجديدات الاتفاقيات، أحدث أوامر الشراء
   const MN=MONTHS, lastM=Number(y)===new Date().getFullYear()?new Date().getMonth():11;
-  const pulse=(()=>{ const top=catAll.slice(0,3).map(c=>c[0]); if(!top.length) return '<div class="hc-empty">ما فيه أوامر شراء هالسنة</div>';
-    const ser=top.map(c=>{const a=Array(12).fill(0); posY.forEach(o=>{ if((o.cat||'غير مصنف')!==c) return; const m=+ymd(o.date).slice(5,7)-1; if(m>=0&&m<12) a[m]+=Number(o.total)||0;}); return a;});
+  // نبض الصرف: أكبر ثلاث إدارات شهريًا من كل العمليات
+  const dTop=dAll.slice(0,3).map(d=>d[0]);
+  const pulse=(()=>{ const top=dTop; if(!top.length) return '<div class="hc-empty">ما فيه أوامر شراء هالسنة</div>';
+    const ser=top.map(c=>{const a=Array(12).fill(0); allRows.forEach(r=>{ if(deptName(r.dept)!==c) return; const m=+String(r.date).slice(5,7)-1; if(m>=0&&m<12) a[m]+=r.total;}); return a;});
     const W=320,Hh=118,L=6,R=6,T=10,B=20, mx=Math.max(1,...ser.flat()), x=i=>W-R-i*(W-L-R)/11, yv=v=>T+(Hh-T-B)*(1-v/mx), n=lastM+1;
     let g=[.5,1].map(f=>`<line class="gr" x1="${L}" x2="${W-R}" y1="${yv(mx*f).toFixed(1)}" y2="${yv(mx*f).toFixed(1)}"/>`).join('');
     g+=[0,3,6,9].map(i=>`<text class="xl" x="${x(i).toFixed(1)}" y="${Hh-4}">${MN[i]}</text>`).join('');
     ser.forEach((a,k)=>{ const pts=a.slice(0,n).map((v,i)=>`${x(i).toFixed(1)},${yv(v).toFixed(1)}`).join(' '); g+=`<polyline class="ln l${k}" points="${pts}"/>`;
       a.slice(0,n).forEach((v,i)=>{ if(v) g+=`<circle class="dt l${k}" cx="${x(i).toFixed(1)}" cy="${yv(v).toFixed(1)}" r="2.6"><title>${esc(top[k])} · ${MN[i]} · ${int(v)} ريال</title></circle>`; }); });
-    return `<svg class="hp-pulse" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="صرف أكبر التصنيفات شهريًا">${g}</svg><div class="hp-leg">${top.map((c,k)=>`<span><i class="l${k}"></i>${esc(c)}</span>`).join('')}</div>`; })();
+    return `<svg class="hp-pulse" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="صرف أكبر الإدارات شهريًا">${g}</svg><div class="hp-leg">${top.map((c,k)=>`<span><i class="l${k}"></i>${esc(c)}</span>`).join('')}</div>`; })();
   const ags=D.ags.map(a=>({a,x:agExpiry(a)})).filter(r=>r.x&&r.x.d>=0&&r.x.d<=365).sort((p,q)=>p.x.d-q.x.d).slice(0,4);
   const agList=ags.length?`<div class="hp-list">${ags.map(r=>li(`<span class="hp-c">${esc(String(r.a.vendor||'؟').replace(/^(شركة\s+)?(ال)?/,'').slice(0,1))}</span>`,esc(r.a.vendor),`${esc(r.a.subject||'اتفاقية توريد')} · ${ymd(r.a.endDate)}`,`<span class="hp-pill ${r.x.lv==='bad'?'pink':r.x.lv==='warn'?'warn':''}">${r.x.d===0?'اليوم':'بعد '+r.x.d+' يوم'}</span>`,'')).join('')}</div>`:'<div class="hc-empty">ما فيه اتفاقيات تنتهي خلال السنة الجاية</div>';
   const recent=posY.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,3);
   const recList=recent.length?`<div class="hp-list">${recent.map(o=>li(`<span class="hp-c">${esc(deptName(o.dept).replace(/^(إدارة\s+)?ال/,'').slice(0,1))}</span>`,esc(deptName(o.dept)),`${esc(o.vendorName||'')} · ${esc(PROC.displayNo(o))} · ${ymd(o.date)}`,`<span class="hp-amt num">${money(o.total)}</span><span class="hp-pill ${o.status==='closed'?'ok':o.status==='received'?'':'warn'}">${esc(PO_ST[o.status]||o.status)}</span>`,PROC.poLink(o.id))).join('')}</div>`:'<div class="hc-empty">ما فيه أوامر شراء هالسنة</div>';
   const row2=`<div class="hc-row hp-row">
-    ${H.panel({id:'pb-pulse',title:'نبض الصرف الشهري',sub:'أكبر ثلاث تصنيفات',body:pulse})}
+    ${H.panel({id:'pb-pulse',title:'نبض الصرف الشهري',sub:'أكبر ثلاث إدارات · ملف المتابعة + أوامر الموقع',body:pulse})}
     ${H.panel({id:'pb-ags',title:'تجديدات الاتفاقيات',sub:'تنتهي خلال السنة الجاية',body:agList})}
     ${H.panel({id:'pb-recent',title:'أحدث أوامر الشراء',sub:'حسب الإدارة الطالبة',body:recList})}
   </div>`;
