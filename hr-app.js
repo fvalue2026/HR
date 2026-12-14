@@ -615,6 +615,8 @@ const navSync = (extra = []) => { allNav.splice(0, allNav.length, ...NAV.flatMap
 const ALIAS = {
   'ic-calendar': ['ic-events', () => setTab('ic-events', 'cal')],
   'ic-entitlements': ['ic-employees', () => setTab('ic-employees', 'ent')],
+  /* تخطيط الميزانية وطلب الاعتماد اندمجوا في «إعداد واعتماد الميزانية» (ic-bud.js) */
+  'ic-plan': ['ic-budget', () => setTab('ic-budget', '1')], 'ic-request': ['ic-budget', () => setTab('ic-budget', '2')],
   'ic-messages': ['ic-employees'], 'ic-reports': ['ic-dashboard'], 'pr-requests': ['ic-spend'], 'pr-vendors': ['ic-spend']
 };
 /* رابط بتبويب محدد: #الصفحة~التبويب (مثل #ic-events~cal) */
@@ -2736,5 +2738,6 @@ window.HRX.ic = { M, icYear, spendRows, icReqForm, linkForm, prView, poView, cus
   lineName, budName, evName, empById, isEmpLine, exportXlsx, writeMany, save, remove, audit, set, setTab, tabOf, stChip, daysBetween, invKey, fbId, saveFile, LOGO, addBtn, spType,
   eventOpts, lineOpts, yBudgetOpts, openForm, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH(),
   entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES, entStChip, firstName, followItems, FOLLOW_PRI, cfg: () => set(),
-  entPending, entPaidReqs, entIsPaid, entStText, ENT_LINE, empMatchName, empFromDesc, empListHtml: () => empListHtml(), navSync };
+  entPending, entPaidReqs, entIsPaid, entStText, ENT_LINE, empMatchName, empFromDesc, empListHtml: () => empListHtml(), navSync,
+  budgetForm: r => budgetForm(r), lineForm: r => lineForm(r), syncBudget: id => syncBudget(id), unsignBudget: b => unsignBudget(b), letterData: b => letterData(b), letterPdf: (b, btn) => letterPdf(b, btn), letterPrint: b => letterPrint(b), apDiff: b => apDiff(b) };
 })();

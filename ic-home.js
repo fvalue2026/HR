@@ -18,7 +18,7 @@ const days = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00
   const surv = by('ic-surveys') || g.items.find(i => i.external && /artifact/.test(i.href || ''));
   const def = [['ic-dashboard', 'لوحة القيادة', 'المؤشرات وما يحتاج إجراء'], ['ic-events', 'التقويم والمناسبات', 'الشهري والسنوي'],
     ['ic-employees', 'الموظفون والاستحقاقات', 'الميلاد والاستقرار وسنوات الخدمة'], ['ic-spend', 'المصروفات', 'تأكيد الوارد وأوامر الصرف'],
-    ['ic-plan', null], ['ic-request', null], ['ic-setup', 'الميزانيات والبنود', 'المعتمد والمستندات'], ['_surv'], ['ic-exec', null], ['ic-archive', null]];
+    ['ic-budget', 'إعداد واعتماد الميزانية', 'الإعداد والخطاب والاعتماد'], ['ic-plan', null], ['ic-request', null], ['ic-setup', 'الميزانيات والبنود', 'المعتمد والمستندات'], ['_surv'], ['ic-exec', null], ['ic-archive', null]];
   const items = def.map(([k, l, d]) => { const it = k === '_surv' ? surv : by(k); return it ? { ...it, ...(l ? { l } : {}), ...(d ? { d } : {}) } : null; }).filter(Boolean);
   const imp = by('ic-import');
   g.items.splice(0, g.items.length, ...items, { sep: 'أدوات البيانات' }, ...(imp ? [imp] : []));
