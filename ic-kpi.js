@@ -79,7 +79,7 @@ function compute(y, per) {
 
   /* 5) الاستحقاقات في موعدها = المصروفة خلال المهلة ÷ المستحقة حتى تاريخ القياس */
   const en = I.annivs(y).filter(x => I.ENT_K[x.kind] && x.date >= a && x.date <= upto);
-  const onT = en.filter(x => I.entReqs(x, y).some(r => !r.date || r.date <= addDays(x.date, ENT_GRACE)));
+  const onT = en.filter(x => (I.entPaidReqs || I.entReqs)(x, y).some(r => !r.date || r.date <= addDays(x.date, ENT_GRACE)));
   out.ent = en.length ? { v: onT.length / en.length * 100, rows: en, num: onT.length, den: en.length, onT: new Set(onT) } : { v: null, why: 'لا توجد استحقاقات مستحقة حتى تاريخ القياس.' };
 
   /* 7) الالتزام بتكلفة الفعاليات (المتبقي من المخطط) = (المرجعية − الفعلية) ÷ المرجعية، للفعاليات المنفذة اللي لها مرجع قابل للمقارنة وتكلفة فعلية.

@@ -1888,15 +1888,20 @@ const ENT_LINE = { birthday: /ميلاد/, y1: /استقرار|سنة/, y5: /5 �
 function entReqs(a, y) {
   const n = String(a.emp.name || '').trim(), re = ENT_LINE[a.kind];
   if (!re) return [];
-  return [...D.ic_requests.filter(r => IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y && (r.empId ? r.empId === a.emp.id : String(r.beneficiary || '').trim() === n || (empMatchName(r.beneficiary) || {}).id === a.emp.id) && re.test(lineName(r.lineId) + ' ' + r.title)),
+  /* أمر الصرف المباشر يحمل نوع الاستحقاق (entKind) فيُطابق به؛ غيره يُطابق بالبند أو البيان */
+  return [...D.ic_requests.filter(r => IC_COUNT.has(r.status) && yOf(r.date || `${y}`) === y && (r.empId ? r.empId === a.emp.id : String(r.beneficiary || '').trim() === n || (empMatchName(r.beneficiary) || {}).id === a.emp.id) && (r.entKind && ENT_LINE[r.entKind] ? r.entKind === a.kind : re.test(lineName(r.lineId) + ' ' + r.title))),
     /* حركات العهدة والمشتريات المربوطة بالموظف من التواصل الداخلي */
     ...M().entries.filter(e => e.src !== 'ic' && (e.empId === a.emp.id || (e.empName && (empMatchName(e.empName) || {}).id === a.emp.id)) && (e.date ? yOf(e.date) : e.year) === y && re.test(lineName(e.lineId) + ' ' + (e.subItem || '') + ' ' + e.title))];
 }
-const entPaid = (a, y) => entReqs(a, y).length > 0;
-/* المبلغ الفعلي = مجموع الصرف المسجّل (المبالغ الثابتة في الإعدادات تقدير للتخطيط فقط) */
-const entActual = (a, y) => entReqs(a, y).reduce((s, r) => s + num(r.amount), 0);
-const entStChip = (a, y) => entPaid(a, y) ? '<span class="chip good">تم الصرف</span>' : a.date < today() ? '<span class="chip warn">لم يُسجّل صرف</span>' : '<span class="chip mut">قادم</span>';
-const entStText = (a, y) => entPaid(a, y) ? 'تم الصرف' : a.date < today() ? 'لم يُسجّل صرف' : 'قادم';
+/* المسدد فقط يُعد صرفًا للاستحقاق؛ المعتمد غير المسدد «بانتظار السداد» */
+const entIsPaid = r => r.src ? !!r.paid : r.status === 'paid';
+const entPaidReqs = (a, y) => entReqs(a, y).filter(entIsPaid);
+const entPaid = (a, y) => entPaidReqs(a, y).length > 0;
+const entPending = (a, y) => !entPaid(a, y) && entReqs(a, y).length > 0;
+/* المبلغ الفعلي = مجموع الصرف المسدد (المبالغ الثابتة في الإعدادات تقدير للتخطيط فقط) */
+const entActual = (a, y) => entPaidReqs(a, y).reduce((s, r) => s + num(r.amount), 0);
+const entStChip = (a, y) => entPaid(a, y) ? '<span class="chip good">تم الصرف</span>' : entPending(a, y) ? '<span class="chip warn">بانتظار السداد</span>' : a.date < today() ? '<span class="chip warn">لم يُسجّل صرف</span>' : '<span class="chip mut">قادم</span>';
+const entStText = (a, y) => entPaid(a, y) ? 'تم الصرف' : entPending(a, y) ? 'بانتظار السداد' : a.date < today() ? 'لم يُسجّل صرف' : 'قادم';
 const entAmtHtml = (a, y) => entPaid(a, y) ? fmt(entActual(a, y)) : '<span class="hint">—</span>';
 /* استحقاقات الموظف لهذه السنة وحالة صرفها (تظهر عند فتح الموظف) */
 function empEntNote(e) {
@@ -2728,5 +2733,6 @@ window.HRX = { S, D, PAGES, $, $$, esc, num, fmt, pct, today, nowISO, newId, dat
 window.HRX.ic = { M, icYear, spendRows, icReqForm, linkForm, prView, poView, custView, spMeta, spMetaMap, spClosed, IC_ST, PR_ST, IC_COUNT, PR_COUNT, SP_TYPES, PAY_M, B_ST, EV_ST, MONTHS,
   lineName, budName, evName, empById, isEmpLine, exportXlsx, writeMany, save, remove, audit, set, setTab, tabOf, stChip, daysBetween, invKey, fbId, saveFile, LOGO, addBtn, spType,
   eventOpts, lineOpts, yBudgetOpts, openForm, pbar, fmt0, spendGo, currentApproved, eventCost, annivs, ENT_K, entPaid, entActual, monthly, lineChart, copyText, empNorm, prCost, DASH: () => DASH(),
-  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES, entStChip, firstName, followItems, FOLLOW_PRI, cfg: () => set() };
+  entReqs, NAV, upcoming, calendarItems, fmtK, niceStep, evIsDone, evKind, evListHtml, evCalHtml, empForm: r => empForm(r), PAGES, entStChip, firstName, followItems, FOLLOW_PRI, cfg: () => set(),
+  entPending, entPaidReqs, entIsPaid, entStText, ENT_LINE, empMatchName, empFromDesc, empListHtml: () => empListHtml() };
 })();

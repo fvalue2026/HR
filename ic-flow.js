@@ -117,17 +117,21 @@ function confDoc(e, patch) {
   return { ...ex, id: ex.id || lnkId(e.src, e.id), kind: 'link', src: e.src, srcId: e.id, budgetId: e.budgetId || '', lineId: e.lineId || '', subItem: e.subItem || '', empId: e.empId || '', empName: e.empName || '', eventId: e.eventId || '', ...patch, at: X.nowISO() };
 }
 
+/* اقتراح الموظف من الاسم المسجل أو من البيان (مثل «هدية عيد ميلاد فلان») */
+const empGuess = e => { const n = e.empName || (I.empFromDesc ? I.empFromDesc(e.title || '') : ''); const m = n && I.empMatchName ? I.empMatchName(n) : null; return m ? m.id : ''; };
+const isBdLine = (lineId, title) => /ميلاد/.test((lineId ? I.lineName(lineId) : '') + ' ' + (lineId ? '' : title || ''));
 /* تأكيد عملية واحدة: معاينة البند والرصيد قبل وبعد */
 function confirmDlg(e) {
   if (!can('ic')) { toast('التأكيد لفريق التواصل الداخلي.', 'bad'); return; }
   const y = e.year || S.year, budgets = D.ic_budgets.filter(b => Number(b.year) === y);
   const empOpts = [['', '— بدون موظف —'], ...[...D.ic_employees].sort((a, b) => (a.status === 'left') - (b.status === 'left') || String(a.name).localeCompare(String(b.name), 'ar')).map(m => [m.id, m.name + (m.empNo ? ` · ${m.empNo}` : '')])];
   const opt = (v, l, c) => `<option value="${esc(v)}" ${v === c ? 'selected' : ''}>${esc(l)}</option>`;
+  const e0 = e.empId || empGuess(e);
   openModal('تأكيد احتساب المصروف', `<div class="fl-cf">
       <div class="fl-cf-h"><b>${esc(e.title)}</b><span class="hint">${esc(SRC_L[e.src])} · <span class="num">${esc(e.date || '—')}</span>${noOf(e) !== '—' ? ` · <span class="num">${esc(noOf(e))}</span>` : ''}</span><b class="fl-amt num">${f2(e.amount)} <small>ريال</small></b></div>
       <div class="form"><label class="f"><span>الميزانية</span><select class="inp" id="cfB">${budgets.map(b => opt(b.id, b.label + (b.status === 'approved' || b.status === 'closed' ? '' : ' (غير معتمدة)'), e.budgetId)).join('')}</select></label>
         <label class="f"><span>البند</span><select class="inp" id="cfL"></select></label>
-        <label class="f full"><span>الموظف المرتبط (اختياري)</span><select class="inp" id="cfE">${empOpts.map(([v, l]) => opt(v, l, e.empId || '')).join('')}</select></label></div>
+        <label class="f full"><span id="cfEl">الموظف المرتبط (اختياري)</span><select class="inp" id="cfE">${empOpts.map(([v, l]) => opt(v, l, e0)).join('')}</select></label></div>
       <div id="cfP" class="fl-prev"></div></div>`,
     `<span class="actions"><button class="btn" id="cfSrc" type="button">العملية الأصلية</button></span><span class="actions"><button class="btn" data-close type="button">إلغاء</button><button class="btn pri" id="cfOk" type="button">${ico('check')}تأكيد الاحتساب</button></span>`, m => {
       const fillL = () => { const b = $('#cfB', m).value; $('#cfL', m).innerHTML = [['', '— اختاري البند —'], ...I.lineOpts(b)].map(([v, l]) => opt(v, l, e.budgetId === b ? e.lineId || '' : '')).join(''); prev(); };
@@ -140,8 +144,13 @@ function confirmDlg(e) {
           ${bb && !bb.ok ? `<div class="banner warn">${ico('alert')}<span>هذه الميزانية غير معتمدة؛ المبلغ ما يدخل في رصيد الميزانية المعتمدة.</span></div>` : ''}
           ${lAfter !== null && lAfter < 0 ? `<div class="banner bad">${ico('alert')}<span>التأكيد يتجاوز رصيد البند بـ <b class="num">${f2(-lAfter)}</b> ريال.</span></div>` : ''}
           ${bAfter !== null && bAfter < 0 ? `<div class="banner bad">${ico('alert')}<span>التأكيد يتجاوز رصيد الميزانية بـ <b class="num">${f2(-bAfter)}</b> ريال.</span></div>` : ''}`;
-        $('#cfOk', m).disabled = !l;
+        /* هدية عيد الميلاد: الموظف مطلوب عشان يتحدث استحقاقه تلقائيًا */
+        const bd = isBdLine(l, e.title), em = $('#cfE', m).value;
+        $('#cfEl', m).textContent = bd ? 'الموظف (مطلوب لهدية عيد الميلاد)' : 'الموظف المرتبط (اختياري)';
+        if (bd && !em) $('#cfP', m).insertAdjacentHTML('beforeend', `<div class="banner warn">${ico('alert')}<span>اختاري الموظف صاحب عيد الميلاد عشان يتسجل استحقاقه «تم الصرف».</span></div>`);
+        $('#cfOk', m).disabled = !l || (bd && !em);
       };
+      $('#cfE', m).onchange = () => prev();
       $('#cfB', m).onchange = fillL; $('#cfL', m).onchange = prev; fillL();
       $('#cfSrc', m).onclick = () => { closeModal(); openSrc(e); };
       $('#cfOk', m).onclick = async ev => {
@@ -160,15 +169,16 @@ async function setState(e, conf, label) {
 }
 /* تأكيد جماعي بمعاينة: كل عملية على بندها المقترح؛ اللي بدون بند تُستبعد من الدفعة */
 function bulkDlg(list) {
-  const ok = list.filter(e => e.lineId), miss = list.filter(e => !e.lineId), tot = ok.reduce((s, e) => s + e.amount, 0);
+  const empOf = e => e.empId || empGuess(e), okE = e => e.lineId && !(isBdLine(e.lineId) && !empOf(e));
+  const ok = list.filter(okE), miss = list.filter(e => !okE(e)), tot = ok.reduce((s, e) => s + e.amount, 0);
   const byB = {}; ok.forEach(e => { byB[e.budgetId] = (byB[e.budgetId] || 0) + e.amount; });
   openModal('تأكيد جماعي', `<p class="hint">راجعي العمليات والبنود قبل التأكيد. كل عملية تُحتسب مرة واحدة على بندها.</p>
     ${X.table([{ h: 'البيان', v: e => `<b>${esc(e.title)}</b><div class="hint">${esc(SRC_L[e.src])} · <span class="num">${esc(e.date)}</span></div>` }, { h: 'البند', v: e => esc(lineL(e.lineId)) }, { h: 'المبلغ', n: 1, v: e => f2(e.amount) }], ok, { total: ['الإجمالي', '', f2(tot)] })}
     ${Object.entries(byB).map(([b, s]) => { const bb = budBal(b); return bb ? `<div class="fl-pr ${bb.left - s < 0 ? 'bad' : ''}"><span>${esc(bb.b.label)} · الرصيد بعد التأكيد</span><b class="num">${f2(bb.left - s)}</b></div>` : ''; }).join('')}
-    ${miss.length ? `<div class="banner warn">${ico('alert')}<span>${miss.length} عملية بدون بند مقترح ما تدخل في الدفعة؛ أكديها لوحدها بعد اختيار البند.</span></div>` : ''}`,
+    ${miss.length ? `<div class="banner warn">${ico('alert')}<span>${miss.length} عملية بدون بند مقترح (أو هدية ميلاد بدون موظف) ما تدخل في الدفعة؛ أكديها لوحدها.</span></div>` : ''}`,
     `<span></span><span class="actions"><button class="btn" data-close type="button">إلغاء</button><button class="btn pri" id="bkOk" type="button" ${ok.length ? '' : 'disabled'}>تأكيد ${ok.length} عملية · ${f2(tot)} ريال</button></span>`, m => {
       $('#bkOk', m).onclick = async ev => { ev.currentTarget.disabled = true;
-        const ops = ok.map(e => ({ col: 'ic_archive', data: JSON.parse(JSON.stringify({ ...confDoc(e, { conf: 'ok', confAmt: e.amount, confTitle: e.title, confDate: e.date || '', confAt: X.nowISO(), confBy: S.uid || '' }), updatedAt: X.nowISO(), updatedBy: S.uid || '' })) }));
+        const ops = ok.map(e => ({ col: 'ic_archive', data: JSON.parse(JSON.stringify({ ...confDoc(e, { empId: empOf(e), empName: (I.empById(empOf(e)) || {}).name || e.empName || '', conf: 'ok', confAmt: e.amount, confTitle: e.title, confDate: e.date || '', confAt: X.nowISO(), confBy: S.uid || '' }), updatedAt: X.nowISO(), updatedBy: S.uid || '' })) }));
         await I.writeMany(ops, 'جارٍ التأكيد'); I.audit && I.audit('ic', 'المصروفات', 'تأكيد جماعي', `${ok.length} عملية · ${f2(tot)} ريال`);
         S.flSel = new Set(); closeModal(); toast('تم التأكيد', 'good'); };
     });
@@ -415,5 +425,5 @@ function inCard(e, sel, ed) {
 if (OLD) PAGES['ic-spend-adv'] = { html() { return `<p class="fl-back"><a href="#ic-spend" class="btn sm">‹ رجوع للمصروفات</a> <span class="hint">العرض التفصيلي والأدوات المتقدمة</span></p>` + OLD.html(); },
   mount(root) { OLD.mount(root); const a = S._advAct; S._advAct = ''; const map = { xl: 'xl', close: 'closeDlg', log: 'log', hist: 'histDlg' }; if (a && map[a] && root._act && root._act[map[a]]) setTimeout(() => root._act[map[a]](), 0); } };
 
-window.ICF = { gate, fin, load, active, cfg, orderForm, confirmDlg, pendList, reconDlg, markPaid, ORDER_T, f2, isOrder };
+window.ICF = { gate, fin, load, active, cfg, orderForm, confirmDlg, pendList, reconDlg, markPaid, ORDER_T, f2, isOrder, confDoc, empGuess, isBdLine, SRC_L, noOf };
 })();

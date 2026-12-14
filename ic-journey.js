@@ -34,9 +34,9 @@ function timeline(e) {
     if (a.kind === 'yN') continue;
     const reqs = I.ENT_K[a.kind] ? I.entReqs(a, y) : [];
     reqs.forEach(r => used.add((r.src || 'ic') + ':' + r.id));
-    const paid = reqs.length > 0, amt = reqs.reduce((s, r) => s + num(r.amount), 0);
-    items.push({ date: a.date, k: a.kind === 'birthday' ? 'birthday' : a.kind === 'y1' ? 'y1' : 'service', t: a.title, amt: paid ? amt : null,
-      st: !I.ENT_K[a.kind] ? '' : paid ? 'تم الصرف' : a.date < t ? 'لم يُسجّل صرف' : 'قادم', tone: paid ? 'good' : a.date < t ? 'warn' : 'mut', future: a.date > t });
+    const pr = reqs.filter(I.entIsPaid || (() => true)), paid = pr.length > 0, wait = !paid && reqs.length > 0, amt = (paid ? pr : reqs).reduce((s, r) => s + num(r.amount), 0);
+    items.push({ date: a.date, k: a.kind === 'birthday' ? 'birthday' : a.kind === 'y1' ? 'y1' : 'service', t: a.title, amt: paid || wait ? amt : null,
+      st: !I.ENT_K[a.kind] ? '' : paid ? 'تم الصرف' : wait ? 'بانتظار السداد' : a.date < t ? 'لم يُسجّل صرف' : 'قادم', tone: paid ? 'good' : wait || a.date < t ? 'warn' : 'mut', future: a.date > t });
   }
   /* المصروفات غير المحتسبة كاستحقاق: تُصنّف من البيان أو البند */
   for (const r of sp) { if (used.has(r.src + ':' + r.id)) continue;
