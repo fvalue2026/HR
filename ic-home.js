@@ -65,16 +65,16 @@ const ring = (v, o) => K.ring(v === null || v === undefined ? null : Math.max(0,
 PAGES['ic-dashboard'] = {
   html() {
     K.load();
-    const y = S.year, per = P.getPer(), fn = F.fin(y), t = today();
+    const y = S.year, per = P.getPer(), fn = F.fin(y), t = today(), preS = F.pre ? F.pre(y).s : 0;
     const ids = new Set(fn.ids || []);
     /* الأرقام الأساسية: الميزانية المعتمدة فقط */
     const cons = fn.cons;
     const row1 = `<section class="hm-r1" aria-label="الأرقام الأساسية">
       <a class="hm-c" href="#ic-setup"><span class="hm-l">${ico('wallet')}الميزانية المعتمدة</span><b class="num">${f2(fn.A)}</b><small>${fn.appr && fn.appr.length ? esc(fn.appr.map(b => b.label).join('، ')) : 'لا توجد ميزانية معتمدة لهذه السنة'}</small></a>
-      <button type="button" class="hm-c" data-act="sp" data-id="ok"><span class="hm-l">${ico('check')}المصروفات المسددة المؤكدة</span><b class="num good">${f2(fn.spent)}</b><small>ريال · بعد التأكيد فقط</small></button>
+      <button type="button" class="hm-c" data-act="sp" data-id="ok"><span class="hm-l">${ico('check')}المصروفات المسددة المؤكدة</span><b class="num good">${f2(fn.spent)}</b><small>ريال · بعد التأكيد فقط${preS > 0.005 ? ` · السابقة للاعتماد ${f2(preS)} (مستقلة)` : ''}</small></button>
       <div class="hm-c hm-hero"><span class="hm-l">${ico('coin')}الرصيد المتاح</span><b class="num">${f2(fn.avail)}</b>
         <small>الالتزامات المحجوزة <b class="num">${f2(fn.com)}</b> ريال</small>
-        <details class="hm-how"><summary>طريقة الحساب</summary><p>المتاح = المعتمد − المسدد المؤكد − أوامر الصرف المعتمدة غير المسددة. الوارد بانتظار التأكيد (${f2(fn.pendS)} ريال) ما يُخصم إلا بعد تأكيده.</p></details></div>
+        <details class="hm-how"><summary>طريقة الحساب</summary><p>المتاح = المعتمد − المسدد المؤكد − أوامر الصرف المعتمدة غير المسددة. الوارد بانتظار التأكيد (${f2(fn.pendS)} ريال) ما يُخصم إلا بعد تأكيده.${preS > 0.005 ? ` والمصروفات السابقة للاعتماد (${f2(preS)} ريال) رقم مستقل ما يُخصم من المعتمد.` : ''}</p></details></div>
       <a class="hm-c hm-ring" href="#ic-setup"><span class="hm-l">${ico('pie')}نسبة الاستهلاك</span>${cons === null ? '<p class="hint">تظهر بعد اعتماد الميزانية</p>' : ring(cons, { size: 104, stroke: 11, sub: 'من المعتمد', color: cons > 100 ? '#B42318' : 'var(--brand)' })}<small>${cons === null ? '' : 'المسدد + الالتزامات ÷ المعتمد'}</small></a>
     </section>`;
 

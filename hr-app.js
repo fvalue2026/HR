@@ -1033,7 +1033,8 @@ function managementData(mm) {
   const paid = poMonth.reduce((a, o) => a + paidOf(o), 0);
   const late = [];
   prs.forEach(p => { const st = PROC.prStage(p); if (st && st.late) late.push({ kind: 'طلب شراء', no: PROC.displayNo(p), dept: p.dept || '', vendor: '', stage: PROC.stageText(st), href: PROC.prLink(p.id) }); });
-  pos.forEach(o => PROC.poStages(o).filter(st => st.late).forEach(st => late.push({ kind: 'أمر شراء', no: PROC.displayNo(o), dept: o.dept || '', vendor: o.vendorName || '', stage: PROC.stageText(st), href: PROC.poLink(o.id) })));
+  /* كل أمر مرة وحدة: لو تأخر في أكثر من مرحلة (توقيع واستلام) تنجمع مراحله في نفس السطر */
+  pos.forEach(o => { const sts = PROC.poStages(o).filter(st => st.late); if (sts.length) late.push({ kind: 'أمر شراء', no: PROC.displayNo(o), dept: o.dept || '', vendor: o.vendorName || '', stage: sts.map(st => PROC.stageText(st)).join(' · '), href: PROC.poLink(o.id) }); });
   const custodyTx = ready ? (X.D.ctx || []).filter(t => (t.type === 'exp' || t.type === 'fin') && String(t.date || '').slice(0, 7) === mm) : [];
   const custodyByCat = {};
   custodyTx.forEach(t => { const k = t.cat || 'متنوعات'; custodyByCat[k] = (custodyByCat[k] || 0) + num(t.amount); });
@@ -1229,7 +1230,15 @@ PAGES.home = {
     const spR = spendRows(y).filter(r => r.counted), icSpent = spR.filter(r => r.st === 'paid').reduce((a, r) => a + r.amount, 0), icCommitted = spR.filter(r => r.st !== 'paid').reduce((a, r) => a + r.amount, 0);
     const apprB = ic.budgets.filter(b => b.status === 'approved'), icApproved = apprB.reduce((a, b) => a + num(b.amount), 0);
     const inAppr = apprB.reduce((a, b) => a + ic.byB[b.id].spent + ic.byB[b.id].committed, 0);
-    const avail = ap ? num(ap.amount) - ic.byB[ap.id].spent - ic.byB[ap.id].committed : null;
+    let avail = ap ? num(ap.amount) - ic.byB[ap.id].spent - ic.byB[ap.id].committed : null;
+    /* توحيد مع لوحة التواصل وصفحة المصروفات: نفس الحساب (ICF.fin) = الميزانيات المعتمدة للسنة فقط.
+       والمصروفات السابقة للاعتماد (ميزانية بدون اعتماد، أو بدون ميزانية، أو تاريخية) رقم مستقل ما ينخصم من المعتمد */
+    const FN = window.ICF && window.ICF.fin ? window.ICF.fin(y) : null;
+    let icA = ap ? num(ap.amount) : 0, icS = icSpent, icC = icCommitted, preS = Math.max(0, icSpent + icCommitted - inAppr), preN = 0;
+    if (FN) {
+      const PR = window.ICF.pre ? window.ICF.pre(y) : { s: preS, n: 0 };
+      avail = FN.A ? FN.avail : null; icA = FN.A; icS = FN.spent; icC = FN.com; preS = PR.s; preN = PR.n;
+    }
     const prs = D.pr_requests.filter(p => yOf(p.date) === y);
     const prPend = prs.filter(p => p.status === 'submitted').length;
     const emps = D.ic_employees.filter(e => e.status !== 'left');
@@ -1257,8 +1266,9 @@ PAGES.home = {
     if (window.BEN && !ACC.isHidden('ben')) try { alerts.unshift(...window.BEN.alerts()); } catch (e) {}   // مزايا الموظفين
     /* صف الملخص (الميزانية والتواصل والمشتريات والعهدة) فوق، بعد الاختصارات */
     const sumRow = `<div class="grid g4 home-sum">
-        ${stat({ icon: 'wallet', val: avail == null ? '—' : fmt(avail), unit: avail == null ? '' : 'ريال', lbl: 'المتاح في ميزانية التواصل', delta: ap ? `من ${fmt(ap.amount)} · ${esc(ap.label || '')}` : 'لا توجد ميزانية معتمدة لهذه السنة', tone: avail != null && avail < 0 ? 'bad' : '', href: 'ic-dashboard' })}
-        ${stat({ icon: 'mega', val: fmt(icSpent), unit: 'ريال', lbl: `المصروف الفعلي للتواصل ${y}`, delta: `الملتزم به ${fmt(icCommitted)} ريال` + (icSpent + icCommitted - inAppr > 0.5 ? ` · منها قبل الاعتماد ${fmt(icSpent + icCommitted - inAppr)}` : ''), href: 'ic-spend' })}
+        ${stat({ icon: 'wallet', val: avail == null ? '—' : fmt(avail), unit: avail == null ? '' : 'ريال', lbl: 'المتاح في ميزانية التواصل', delta: icA ? `من ${fmt(icA)} ريال معتمدة` + (FN && FN.appr && FN.appr.length ? ` · ${esc(FN.appr.map(b => b.label).join('، '))}` : ap ? ` · ${esc(ap.label || '')}` : '') : 'لا توجد ميزانية معتمدة لهذه السنة', tone: avail != null && avail < 0 ? 'bad' : '', href: 'ic-dashboard' })}
+        ${stat({ icon: 'mega', val: fmt(icS), unit: 'ريال', lbl: `المصروف الفعلي للتواصل ${y}`, delta: `ضمن الميزانية المعتمدة · الملتزم به ${fmt(icC)} ريال`, href: 'ic-spend' })}
+        ${stat({ icon: 'clock', val: fmt(preS), unit: 'ريال', lbl: 'المصروفات السابقة للاعتماد', delta: preS > 0.005 ? `${preN || ''}${preN ? ' حركة · ' : ''}ما تنخصم من الميزانية المعتمدة` : 'لا توجد', href: 'ic-spend' })}
         ${homeProcStat()}
         ${homeCustStat()}
 </div>`;

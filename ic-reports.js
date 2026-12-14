@@ -31,9 +31,11 @@ const sum = rs => rs.reduce((s, r) => s + num(r.amount), 0);
 const evOff = K.evOff, evDone = K.evDone;
 function calc(y, per) {
   const [a, b] = P.perRange(y, per), t = today();
-  const all = P.spRows(y), rows = all.filter(r => r.counted && P.inPer(r.date, y, per));
-  const paid = rows.filter(r => r.paid), com = rows.filter(r => !r.paid);
+  const all = P.spRows(y), rowsAll = all.filter(r => r.counted && P.inPer(r.date, y, per));
   const ic = I.icYear(y), apprB = ic.budgets.filter(x => x.status === 'approved' || x.status === 'closed'), apprIds = new Set(apprB.map(x => x.id));
+  /* نفس حساب لوحة التواصل: المسدد والملتزم من الميزانيات المعتمدة فقط، والسابقة للاعتماد (بدون اعتماد، بدون ميزانية، تاريخية) رقم مستقل */
+  const rows = rowsAll.filter(r => apprIds.has(r.budgetId) && !r.hist), pre = rowsAll.filter(r => !(apprIds.has(r.budgetId) && !r.hist));
+  const paid = rows.filter(r => r.paid), com = rows.filter(r => !r.paid);
   const A = apprB.reduce((s, x) => s + num(x.amount), 0), used = apprB.reduce((s, x) => s + ic.byB[x.id].spent + ic.byB[x.id].committed, 0);
   const lines = ic.lines.filter(l => apprIds.has(l.budgetId)).map(l => { const u = ic.byL[l.id] || { spent: 0, committed: 0 }, yr = u.spent + u.committed;
     return { id: l.id, n: l.name, amt: num(l.amount), per: sum(rows.filter(r => r.lineId === l.id)), yr, pct: num(l.amount) ? yr / num(l.amount) * 100 : null }; })
@@ -46,7 +48,7 @@ function calc(y, per) {
   const entDone = ents.filter(x => I.entPaid(x, y)), entLate = ents.filter(x => !I.entPaid(x, y) && x.date < t);
   const svs = can('ic') && window.ICS ? (S.icSurveys || []).filter(s => s.date && s.date >= a && s.date <= b && s.status !== 'draft').map(s => ({ s, st: ICS.stats(s) })) : null;
   const iss = {}; for (const r of all) if (P.inPer(r.date, y, per) || !r.date) for (const k of P.issuesOf(r, y, {})) iss[k] = (iss[k] || 0) + 1;
-  return { y, per, a, b, t, label: P.perLabel(y, per), rows, paidS: sum(paid), comS: sum(com), A, used, lines, months, evs, costBy,
+  return { y, per, a, b, t, label: P.perLabel(y, per), rows, paidS: sum(paid), comS: sum(com), preS: sum(pre), preN: pre.length, A, used, lines, months, evs, costBy,
     done: evs.filter(evDone), /* المناسبات تذكير فقط: اللي مضت ما تُعد متأخرة */ late: [], up: evs.filter(e => !evDone(e) && e.date >= t), post: evs.filter(e => e.status === 'postponed'),
     cancelled: D.ic_events.filter(e => e.date && yOf(e.date) === y && e.date >= a && e.date <= b && evOff(e)).length,
     ents, entDone, entLate, svs, iss, Kc: K.compute(y, per), act: D.ic_employees.filter(e => e.status !== 'left').length };
@@ -136,7 +138,7 @@ function body(R, txt, on) {
   let n = 0; const sec = (k, title, html) => on.includes(k) ? `<section class="rp-s"><h3><i>${++n}</i>${esc(title)}</h3>${html}</section>` : '';
   const o = R.Kc.overall, cons = R.A ? R.used / R.A * 100 : null;
   const hero = `<div class="rp-hero">${ringSvg(o.v, o.r)}<div style="flex:1"><h4>الأداء العام للتواصل الداخلي</h4><p>${o.v === null ? `اكتمال البيانات ${Math.round(o.coverage)}% — أقل من 60% (بيانات غير كافية) فما تُعرض نتيجة عامة` : `${esc(o.r.l)} · ${esc(o.lvl ? o.lvl.l : '')} · اكتمال البيانات ${Math.round(o.coverage)}%`}</p>
-    <div class="kgrid" style="margin-top:8px">${kv('المسدد في الفترة', fmt0(R.paidS), 'ريال')}${kv('الملتزم به', fmt0(R.comS), 'ريال')}${kv('الفعاليات المنفذة', `${R.done.length} / ${R.evs.length}`)}${kv('الاستحقاقات المنفذة', `${R.entDone.length} / ${R.ents.length}`)}</div></div></div>`;
+    <div class="kgrid" style="margin-top:8px">${kv('المسدد في الفترة', fmt0(R.paidS), 'ريال')}${kv('الملتزم به', fmt0(R.comS), 'ريال')}${R.preS ? kv('السابقة للاعتماد', fmt0(R.preS), 'ريال · ما تنخصم من المعتمد') : ''}${kv('الفعاليات المنفذة', `${R.done.length} / ${R.evs.length}`)}${kv('الاستحقاقات المنفذة', `${R.entDone.length} / ${R.ents.length}`)}</div></div></div>`;
   const kpiT = tbl(['المؤشر', 'المستهدف', 'الفعلي', 'التحقيق', 'الوزن', 'التقييم'], R.Kc.list.map(x => `<tr><td>${esc(x.n)}</td><td class="n">${K.pct1(x.t)}</td><td class="n">${K.pct1(x.v)}</td><td class="n">${K.pct1(x.ach)}</td><td class="n">${x.w}%</td><td>${ch(x.r.c, x.r.l)}</td></tr>`));
   const kpiC = hbars(R.Kc.list.map(x => ({ l: x.n, v: x.ach === null ? null : Math.min(150, x.ach), s: x.ach === null ? 'غير متاح' : K.pct1(x.ach), c: RCOL[x.r.k] })), { max: 120, ref: 100 });
   const bud = `<div class="kgrid">${kv('الميزانية السنوية المعتمدة', fmt0(R.A), 'ريال')}${kv('المستهلك السنوي', fmt0(R.used), R.A ? pc(cons) : '')}${kv('المتاح', fmt0(R.A - R.used), 'ريال')}${kv('المسدد + الملتزم في الفترة', fmt0(R.paidS + R.comS), 'ريال')}</div>
