@@ -794,6 +794,23 @@ for (const [k, [t, sub, yr]] of Object.entries(DPAGE)) PAGES[k] = {
    بأيام تقويمية كما هي لأن تاريخ الانتهاء القانوني لا يتأجل بالويكند.
    ===================================================================== */
 const FOLLOW_PRI = { urgent: ['عاجل', 'bad'], warn: ['قريب من الهدف', 'warn'], normal: ['متابعة', 'mut'], info: ['معلومة', 'mut'] };
+/* كرت تنبيهات الرئيسية: أهم 5 بس، الأحمر ثم الأصفر ثم المعلومات (الترتيب داخل كل لون يبقى زي ما هو)، والباقي في «يحتاج متابعة» */
+const HOME_AL_MAX = 5, AL_RANK = { bad: 0, warn: 1, info: 2 };
+const topAlerts = (list, n = HOME_AL_MAX) => list.map((a, i) => [a, i]).sort((p, q) => ((AL_RANK[p[0][0]] ?? 1) - (AL_RANK[q[0][0]] ?? 1)) || p[1] - q[1]).slice(0, n).map(x => x[0]);
+/* «يحتاج متابعة»: كل طلب أو أمر أو بند يطلع مرة وحدة. لو له أكثر من سبب (مثلًا تأخر توقيع ومشكلة مطابقة) تنجمع في سطر واحد بأعلى أولوية */
+function mergeFollow(items) {
+  const rank = { urgent: 0, warn: 1, normal: 2, info: 3 }, by = new Map(), out = [];
+  for (const x of items) {
+    const k = x.href || (x.act ? x.act + ':' + x.id : '') || (x.type + ':' + x.title);
+    const ex = by.get(k);
+    if (!ex) { const c = { ...x, _d: [x.detail] }; by.set(k, c); out.push(c); continue; }
+    if (!ex._d.includes(x.detail)) ex._d.push(x.detail);
+    if ((rank[x.priority] ?? 2) < (rank[ex.priority] ?? 2)) ex.priority = x.priority;
+    ex.sortAge = Math.max(ex.sortAge || 0, x.sortAge || 0); if (x.age != null) ex.age = Math.max(ex.age || 0, x.age);
+    if (x.due && (!ex.due || x.due < ex.due)) ex.due = x.due;
+  }
+  return out.map(x => { const { _d, ...r } = x; return { ...r, detail: _d.filter(Boolean).join(' · ') }; });
+}
 function followItems() {
   const out = [], X = DASH(), t = today();
   const rank = { urgent: 0, warn: 1, normal: 2, info: 3 };
@@ -841,7 +858,7 @@ function followItems() {
       title: p.title || 'طلب شراء تواصل', detail: 'طلب تواصل بانتظار الاعتماد' + (age == null ? '' : ' · ' + age + ' يوم عمل من هدف 3'),
       meta: [p.dept, p.vendor].filter(Boolean).join(' · '), act: 'icpr', id: p.id, age, due: p.date || '', sortAge: age || 0 });
   });
-  return out.sort((a, b) => (rank[a.priority] - rank[b.priority]) || (b.sortAge - a.sortAge) ||
+  return mergeFollow(out).sort((a, b) => (rank[a.priority] - rank[b.priority]) || (b.sortAge - a.sortAge) ||
     String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.title).localeCompare(String(b.title), 'ar'));
 }
 PAGES['follow-up'] = {
@@ -1226,8 +1243,7 @@ PAGES.home = {
     if (prPend) alerts.push(['warn', `${prPend} طلبات شراء تواصل بانتظار الاعتماد`, 'follow-up']);
     const noQ = prs.filter(p => !['draft', 'rejected', 'cancelled'].includes(p.status) && prCost(p) > num(st.lvl2) && (p.quotes || []).length < num(st.minQuotes));
     if (noQ.length) alerts.push(['warn', `${noQ.length} طلبات شراء فوق ${fmt(st.lvl2)} ريال بعروض أسعار أقل من ${st.minQuotes}`, 'ic-spend']);
-    const bdWeek = annivs(yOf(t)).filter(a => a.kind === 'birthday' && a.date >= t && daysBetween(t, a.date) <= 7);
-    if (bdWeek.length) alerts.push(['info', `${bdWeek.length} أعياد ميلاد خلال 7 أيام: ${bdWeek.map(a => firstName(a.emp.name)).join('، ')}`, 'ic-employees~ent']);
+    /* أعياد الميلاد والاستحقاقات تطلع في مركز تنبيهات التواصل بس (ما تتكرر هنا) */
     const X = DASH();
     const noReq = D.ic_events.filter(e => e.needsProc === 'yes' && e.status === 'planned' && e.date >= t && daysBetween(t, e.date) <= 14 && !eventHasRealRequest(e.id, X ? X.D.prs : []));
     if (noReq.length) alerts.push(['warn', `${noReq.length} فعالية خلال أسبوعين بدون طلب شراء: ${noReq.slice(0, 3).map(e => e.name).join('، ')}`, 'follow-up']);
@@ -1238,7 +1254,8 @@ PAGES.home = {
       `<button class="btn" data-act="rep">${ico('download')}تصدير تقرير الإدارة</button><a class="btn" href="index.html#new">${ico('cart')}طلب شراء رسمي</a><button class="btn pri" data-act="newIC">${ico('plus')}حركة صرف</button>`) +
       morningSummaryHtml() +
       (empty ? `<div class="banner info">${ico('upload')}<span>بيانات التواصل الداخلي لم تُنقل بعد. انقليها من <a href="#sys-backup">النسخ الاحتياطي</a> بملف النسخة من النظام السابق.</span></div>` : '') +
-      (alerts.length ? `<section class="card" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('bell')}</span>تنبيهات<small>${alerts.length} تحتاج متابعة</small></h3></div><div class="pad" style="padding-bottom:4px">${alerts.map(([t2, x, h]) => `<a class="banner ${t2}" href="#${h}" style="text-decoration:none">${ico(t2 === 'info' ? 'gift' : 'alert')}<span>${esc(x)}</span></a>`).join('')}</div></section>` : '') +
+      (alerts.length ? (() => { const sorted = topAlerts(alerts, Infinity), ban = ([t2, x, h]) => `<a class="banner ${t2}" href="#${h}" style="text-decoration:none">${ico(t2 === 'info' ? 'gift' : 'alert')}<span>${esc(x)}</span></a>`;
+        return `<section class="card" style="margin-bottom:16px"><div class="card-h"><h3><span class="ico">${ico('bell')}</span>تنبيهات<small>${alerts.length} تحتاج متابعة</small></h3></div><div class="pad" style="padding-bottom:4px">${sorted.slice(0, HOME_AL_MAX).map(ban).join('')}${sorted.length > HOME_AL_MAX ? `<details class="al-more"><summary class="btn sm" style="margin:2px 0 10px">عرض الكل (${sorted.length})</summary>${sorted.slice(HOME_AL_MAX).map(ban).join('')}</details>` : ''}</div></section>`; })() : '') +
       `<div class="grid g4">
         ${stat({ icon: 'wallet', val: avail == null ? '—' : fmt(avail), unit: avail == null ? '' : 'ريال', lbl: 'المتاح في ميزانية التواصل', delta: ap ? `من ${fmt(ap.amount)} · ${esc(ap.label || '')}` : 'لا توجد ميزانية معتمدة لهذه السنة', tone: avail != null && avail < 0 ? 'bad' : '', href: 'ic-dashboard' })}
         ${stat({ icon: 'mega', val: fmt(icSpent), unit: 'ريال', lbl: `المصروف الفعلي للتواصل ${y}`, delta: `الملتزم به ${fmt(icCommitted)} ريال` + (icSpent + icCommitted - inAppr > 0.5 ? ` · منها قبل الاعتماد ${fmt(icSpent + icCommitted - inAppr)}` : ''), href: 'ic-spend' })}
