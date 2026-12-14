@@ -18,7 +18,7 @@
 <link rel="icon" href="logo.png">
 <script>try{var t=localStorage.getItem('vc-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -27,12 +27,12 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=9"></script>
-<script src="hr-app.js?v=65"></script>
+<script src="hr-app.js?v=66"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=4"></script>
 <script src="onboarding.js?v=3"></script>
 <script src="deptcost.js?v=1"></script>
-<script src="ic-pro.js?v=4"></script>
+<script src="ic-pro.js?v=5"></script>
 <script src="ic-kpi.js?v=4"></script>
 <script src="ic-dash.js?v=3"></script>
 <script src="ic-events.js?v=3"></script>
@@ -40,8 +40,8 @@
 <script src="ic-surveys.js?v=3"></script>
 <script src="ic-alerts.js?v=1"></script>
 <script src="ic-archive.js?v=1"></script>
-<script src="ic-reports.js?v=1"></script>
-<link rel="stylesheet" href="hr-system.css?v=9">
+<script src="ic-reports.js?v=2"></script>
+<link rel="stylesheet" href="hr-system.css?v=10">
 <style>
 /* مكونات مدار قيمة بتصميم النظام */
 :root{--bg2:var(--card);--mut:var(--muted);--fg:var(--ink);--p:var(--brand);--p2:var(--brand);--p3:var(--brand);--line2:var(--line);--ok:var(--good)}
@@ -116,8 +116,8 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 .okbox{background:#E8F5EE;color:#18794E;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.6}
 .ic-link[hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="vc-theme.css?v=23">
-<link rel="stylesheet" href="vc-bento.css?v=2">
+<link rel="stylesheet" href="vc-theme.css?v=24">
+<link rel="stylesheet" href="vc-bento.css?v=3">
 <link rel="stylesheet" href="vc-nav.css?v=3">
 <link rel="stylesheet" href="ic-pro.css?v=11">
 <link rel="stylesheet" href="vc-circles.css?v=2">
@@ -375,9 +375,9 @@ function repDoc(title, en, label, sections){
   const logo = new URL('logo-po.png', location.href).href, made = new Date().toLocaleDateString('ar-SA-u-nu-latn-ca-gregory',{day:'numeric',month:'long',year:'numeric'});
   const body = sections.filter(Boolean).map((x,i)=>`<section${x[3]?' class="long"':''}><h2><i>${i+1}</i>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}</h2><div class="sb">${x[2]}</div></section>`).join('');
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)} — ${esc(label)}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#F7F6FA;color:#1B1530;font-family:'Almarai',Tahoma,sans-serif;font-size:13.5px;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+*{box-sizing:border-box}body{margin:0;background:#F7F6FA;color:#1B1530;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:13.5px;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sheet{max-width:900px;margin:24px auto;background:#fff;border:1px solid #E7E3EF;border-radius:16px;box-shadow:0 14px 34px -14px rgba(40,20,90,.2);overflow:hidden}
 .rh{display:grid;grid-template-columns:220px 1fr 170px;gap:16px;align-items:center;padding:22px 26px;border-bottom:1px solid #E7E3EF}
 .rh img{width:210px;max-width:100%;height:auto;max-height:60px;object-fit:contain}.rh .c{text-align:center}.rh h1{margin:0;color:#442182;font-size:21px}.rh p{margin:2px 0 0;color:#6D6784;font-size:12px;direction:ltr}
