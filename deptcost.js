@@ -297,6 +297,23 @@ function poTable(c, po, year) {
     <p class="hint" style="padding:0 18px 14px;margin:0">أوامر الشراء عمود مستقل عن أرقام الملف، عشان لو ملف التكاليف فيه المشتريات أصلًا ما تنحسب مرتين.</p></section>`;
 }
 
+
+/* التقرير التنفيذي لتكاليف الإدارات: أول صفحة عند الطباعة، بنفس تصميم تقرير المشتريات */
+function execDept(y, c, cA, cB, po, year) {
+  if (!window.EXEC_REPORT || !EXEC_REPORT.deptPage || !c.total) return '';
+  const share = v => c.total ? v / c.total * 100 : null;
+  const depts = c.rows.slice(0, 3).map(r => ({ name: ar(r.d), value: r.total, share: share(r.total) }));
+  const cats = y.cats.map((k, i) => ({ name: ar(k.name), value: c.catTot[i], share: share(c.catTot[i]) }))
+    .sort((x, z) => z.value - x.value).slice(0, 3);
+  const topItem = y.items.map((name, i) => ({ name: ar(name), value: c.itemTot[i] })).sort((x, z) => z.value - x.value)[0];
+  const follow = [];
+  if (topItem && topItem.value) follow.push({ n: '١', text: `أكبر بند تكلفة <b>${esc(topItem.name)}</b> بقيمة <b>${fm(topItem.value)} ريال</b>`, tag: 'أكبر بند' });
+  if (po && po.total) follow.push({ n: '٢', text: `أوامر الشراء على الإدارات الطالبة <b>${fm(po.total)} ريال</b> في <b>${po.n}</b> أمر، منفصلة عن أرقام الملف`, tag: 'أوامر الشراء' });
+  return `<div class="dc-exec-print">${EXEC_REPORT.deptPage({
+    year, label: 'سنة ' + year, logo: 'logo.png', total: c.total, a: cA.total, b: cB.total,
+    deptCount: c.rows.length, itemCount: y.items.length, depts, cats, follow })}</div>`;
+}
+
 const VIEWS = [['C', 'الإجمالي (أ + ب)'], ['A', 'تكاليف الموظفين (أ)'], ['B', 'المصروفات العامة (ب)'], ['G', 'دليل التصنيفات']];
 const bar = (cat, max) => { const pos = cat.map(v => Math.max(0, v)), sum = pos.reduce((a, b) => a + b, 0);
   return `<div class="dc-bar" style="width:${max ? Math.max(1, sum / max * 100).toFixed(2) : 0}%">${pos.map((v, k) => v ? `<i style="width:${(v / sum * 100).toFixed(3)}%;background:${CC[k % CC.length]}"></i>` : '').join('')}</div>`; };
@@ -349,7 +366,7 @@ PAGES['dept-cost'] = {
       ${c.rows.map(r => `<tr><td class="dc-sticky"><b>${esc(ar(r.d))}</b></td>${y.cats.map(k => k.items.map(j => `<td class="n ${r.v[j] ? '' : 'dc-z'}">${r.v[j] ? fm(r.v[j]) : '–'}</td>`).join('')).join('')}<td class="n"><b>${fm(r.total)}</b></td><td class="n">${pc(r.total, c.total)}</td></tr>`).join('')}
       <tr class="dc-tot"><td class="dc-sticky">الإجمالي</td>${y.cats.map(k => k.items.map(j => `<td class="n">${fm(c.itemTot[j])}</td>`).join('')).join('')}<td class="n">${fm(c.total)}</td><td class="n">100%</td></tr></tbody></table></div></details></section>`;
     const notes = y.notes && y.notes.length ? `<section class="card mt pad"><h3 style="margin-top:0">ملاحظات التقرير</h3><ul class="dc-notes" dir="ltr">${y.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : '';
-    return top + strip + poTable(c, po, st.year) + depts + cats + full + notes;
+    return execDept(y, c, cA, cB, po, st.year) + top + strip + poTable(c, po, st.year) + depts + cats + full + notes;
   },
   mount(root) {
     onAct(root, {
@@ -414,6 +431,6 @@ css.textContent = `.dc-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 1
 .dc-sticky{position:sticky;right:0;background:var(--card,#fff);z-index:1;box-shadow:-1px 0 0 var(--line)}.dc-tab thead .dc-sticky{z-index:3}.dc-z{color:var(--muted)}
 .dc-notes{margin:0;padding-inline-start:18px;color:var(--muted);font-size:13.5px;line-height:1.8;text-align:left}
 @media(max-width:700px){.dc-row,.dc-cat summary{grid-template-columns:1fr auto}.dc-row .dc-bar,.dc-cat summary .dc-bar{grid-column:1/-1;order:3}}
-@media print{.dc-row{break-inside:avoid}.dc-tw{max-height:none;overflow:visible}}`;
+.dc-exec-print{display:none}@media print{.dc-exec-print{display:block}.dc-row{break-inside:avoid}.dc-tw{max-height:none;overflow:visible}}`;
 document.head.appendChild(css);
 })();
