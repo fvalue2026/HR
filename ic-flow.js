@@ -91,6 +91,12 @@ function fin(y) {
   const avail = a.A - a.spent - a.com;
   return { ...a, avail, pend, pendS, expected: avail - pendS, cons: a.A ? (a.spent + a.com) / a.A * 100 : null, active: !!f };
 }
+/* المصروفات السابقة للاعتماد: محتسبة في السنة لكن خارج الميزانيات المعتمدة (بدون ميزانية، أو ميزانية ما اعتُمدت، أو تاريخية).
+   رقم مستقل يظهر بجانب أرقام الميزانية ولا يُخصم منها. نفس المصدر في الرئيسية وصفحة المصروفات ولوحة التواصل والتقارير */
+function pre(y) {
+  const ids = agg(y, []).ids, P = window.ICP, rows = (P && P.spRows ? P.spRows(y) : I.spendRows(y)).filter(r => r.counted && (!ids.has(r.budgetId) || r.hist));
+  return { s: rows.reduce((t, r) => t + num(r.amount), 0), n: rows.length, rows };
+}
 /* رصيد البند والميزانية الحالي (بعد المؤكد والملتزم) */
 function lineBal(lineId, y) {
   const l = D.ic_lines.find(x => x.id === lineId); if (!l) return null;
@@ -347,7 +353,7 @@ PAGES[pg] = {
         ${kpi('الرصيد المتاح', f2(fn.avail), fn.cons === null ? '' : `الاستهلاك ${Math.round(fn.cons)}%`, 'hero' + (fn.avail < 0 ? ' neg' : ''), 'coin')}
         ${kpi('بانتظار تأكيدي', f2(fn.pendS), act ? `${fn.pend.length} عملية` : 'الآلية غير مفعلة', fn.pendS ? 'warn' : '', 'bell')}
         ${kpi('الرصيد المتوقع بعد التأكيد', f2(fn.expected), '', fn.expected < 0 ? 'bad' : '', 'line')}</div>
-      <details class="fl-how"><summary>طريقة الحساب</summary><p>الرصيد المتاح = الميزانية المعتمدة − المصروفات المسددة المؤكدة − الالتزامات المعتمدة غير المسددة.<br>الرصيد المتوقع = الرصيد المتاح − المبالغ المسددة الواردة بانتظار تأكيدك على نفس الميزانية.<br>نسبة الاستهلاك = (المؤكد + الالتزامات) ÷ المعتمد. مصروفات ما قبل الاعتماد (التاريخية) ومصروفات ميزانية المشتريات ما تدخل.</p></details>`;
+      <details class="fl-how"><summary>طريقة الحساب</summary><p>${(() => { const pr = pre(y); return pr.s > 0.005 ? `المصروفات السابقة للاعتماد (بدون ميزانية معتمدة أو تاريخية): ${f2(pr.s)} ريال في ${pr.n} حركة، تظهر في «السجل السابق» ولا تُخصم من الرصيد.<br>` : ''; })()}الرصيد المتاح = الميزانية المعتمدة − المصروفات المسددة المؤكدة − الالتزامات المعتمدة غير المسددة.<br>الرصيد المتوقع = الرصيد المتاح − المبالغ المسددة الواردة بانتظار تأكيدك على نفس الميزانية.<br>نسبة الاستهلاك = (المؤكد + الالتزامات) ÷ المعتمد. مصروفات ما قبل الاعتماد (التاريخية) ومصروفات ميزانية المشتريات ما تدخل.</p></details>`;
     const sel = S.flSel || (S.flSel = new Set());
     let body = '';
     if (tab === 'in') {
@@ -425,5 +431,5 @@ function inCard(e, sel, ed) {
 if (OLD) PAGES['ic-spend-adv'] = { html() { return `<p class="fl-back"><a href="#ic-spend" class="btn sm">‹ رجوع للمصروفات</a> <span class="hint">العرض التفصيلي والأدوات المتقدمة</span></p>` + OLD.html(); },
   mount(root) { OLD.mount(root); const a = S._advAct; S._advAct = ''; const map = { xl: 'xl', close: 'closeDlg', log: 'log', hist: 'histDlg' }; if (a && map[a] && root._act && root._act[map[a]]) setTimeout(() => root._act[map[a]](), 0); } };
 
-window.ICF = { gate, fin, load, active, cfg, orderForm, confirmDlg, pendList, reconDlg, markPaid, ORDER_T, f2, isOrder, confDoc, empGuess, isBdLine, SRC_L, noOf };
+window.ICF = { gate, fin, pre, load, active, cfg, orderForm, confirmDlg, pendList, reconDlg, markPaid, ORDER_T, f2, isOrder, confDoc, empGuess, isBdLine, SRC_L, noOf };
 })();

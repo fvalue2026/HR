@@ -80,7 +80,13 @@ function barsVsBudget(d) {
   const [ma, mb] = [Number(d.a.slice(5, 7)), Number(d.b.slice(5, 7))], ms = [];
   for (let m = ma; m <= mb; m++) ms.push(m);
   const pm = ms.map(m => sum(d.paid.filter(r => Number(String(r.date).slice(5, 7)) === m))), cm = ms.map(m => sum(d.com.filter(r => Number(String(r.date).slice(5, 7)) === m)));
-  const avg = d.A ? d.A / 12 : 0, maxV = Math.max(1, avg, ...ms.map((_, i) => pm[i] + cm[i]));
+  /* متوسط الميزانية الشهري = المعتمد ÷ عدد أشهر فترات الميزانيات المعتمدة فعليًا (مثلًا النصف الثاني = 6 أشهر)، والخط يظهر في أشهرها فقط */
+  const y0 = Number(String(d.a).slice(0, 4)), cov = new Set();
+  D.ic_budgets.filter(b => Number(b.year) === y0 && (b.status === 'approved' || b.status === 'closed')).forEach(b => {
+    const s0 = String(b.start || `${y0}-01-01`).slice(0, 10), e0 = String(b.end || `${y0}-12-31`).slice(0, 10);
+    for (let m = 1; m <= 12; m++) { const mm = `${y0}-${String(m).padStart(2, '0')}`; if (`${mm}-31` >= s0 && `${mm}-01` <= e0) cov.add(m); }
+  });
+  const nM = cov.size || 12, avg = d.A ? d.A / nM : 0, maxV = Math.max(1, avg, ...ms.map((_, i) => pm[i] + cm[i]));
   if (!pm.some(Boolean) && !cm.some(Boolean)) return `<div class="empty">لا توجد مصروفات مؤرخة في الفترة</div>`;
   const W = 640, H = 230, pl = 46, pr = 10, pt = 14, pb = 30, cw = (W - pl - pr) / ms.length, bw = Math.min(34, cw * .56);
   const step = I.niceStep ? I.niceStep(maxV / 4) : maxV / 4, top = Math.ceil(maxV / step) * step;
@@ -96,7 +102,9 @@ function barsVsBudget(d) {
       <title>${esc(MONTHS[m - 1])}: مسدد ${fmt(pm[i])} · ملتزم ${fmt(cm[i])} ريال</title></g>
       <text x="${xx(i)}" y="${H - 9}" text-anchor="middle" class="ik-ax">${esc(ms.length > 6 ? MONTHS[m - 1].slice(0, 3) : MONTHS[m - 1])}</text>`;
   });
-  if (avg) g += `<line x1="${pl}" x2="${W - pr}" y1="${yy(avg)}" y2="${yy(avg)}" stroke="#C8327A" stroke-width="2" stroke-dasharray="6 5"/><text x="${pl + 4}" y="${yy(avg) - 6}" class="ik-ax" fill="#C8327A" style="fill:#C8327A">متوسط الميزانية الشهري ${esc(fmt0(avg))}</text>`;
+  if (avg) { const on = ms.map((m, i) => cov.size ? cov.has(m) : true);
+    ms.forEach((m, i) => { if (on[i]) g += `<line x1="${xx(i) - cw / 2}" x2="${xx(i) + cw / 2}" y1="${yy(avg)}" y2="${yy(avg)}" stroke="#C8327A" stroke-width="2" stroke-dasharray="6 5"><title>متوسط الميزانية الشهري ${fmt(avg)} ريال (${nM} أشهر)</title></line>`; }); }
+  if (avg && ms.some((m) => cov.size ? cov.has(m) : true)) g += `<text x="${pl + 4}" y="${yy(avg) - 6}" class="ik-ax" fill="#C8327A" style="fill:#C8327A">متوسط الميزانية الشهري ${esc(fmt0(avg))}</text>`;
   return `<svg class="ik-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="المصروفات الشهرية مقابل الميزانية" style="direction:ltr">${g}</svg>
     <div class="ik-key"><span><i style="background:#442182"></i>مسدد</span><span><i style="background:#B3A5DA"></i>ملتزم به</span>${avg ? '<span><i class="dash"></i>متوسط الميزانية الشهري</span>' : ''}</div>`;
 }

@@ -27,24 +27,24 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=9"></script>
-<script src="hr-app.js?v=74"></script>
+<script src="hr-app.js?v=75"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=4"></script>
 <script src="onboarding.js?v=3"></script>
 <script src="deptcost.js?v=1"></script>
 <script src="ic-pro.js?v=7"></script>
-<script src="ic-flow.js?v=2"></script>
+<script src="ic-flow.js?v=3"></script>
 <script src="ic-kpi.js?v=8"></script>
-<script src="ic-dash.js?v=6"></script>
+<script src="ic-dash.js?v=7"></script>
 <script src="ic-events.js?v=8"></script>
 <script src="ic-journey.js?v=3"></script>
 <script src="ic-ent.js?v=2"></script>
 <script src="ic-surveys.js?v=3"></script>
 <script src="ic-alerts.js?v=4"></script>
 <script src="ic-archive.js?v=1"></script>
-<script src="ic-reports.js?v=5"></script>
+<script src="ic-reports.js?v=6"></script>
 <script src="ic-bud.js?v=2"></script>
-<script src="ic-home.js?v=5"></script>
+<script src="ic-home.js?v=6"></script>
 <script src="ic-cal.js?v=3"></script>
 <link rel="stylesheet" href="hr-system.css?v=12">
 <style>
@@ -555,7 +555,10 @@ function vHome(){
   const prio={urgent:0,warn:1,normal:2,info:3};
   const waiting = [
     ...D.prs.filter(p=>(p.status==='new'||p.status==='approved') && inSelYear(p)).map(p=>{ const st=PROC.prStage(p); return {k:'pr',id:p.id,no:PROC.displayNo(p),stage:st,who:p.dept||'',st:p.status,map:PR_ST}; }),
-    ...D.pos.filter(o=>o.status!=='cancelled' && inSelYear(o)).flatMap(o=>PROC.poStages(o).map(st=>({k:'po',id:o.id,no:PROC.displayNo(o),stage:st,who:o.vendorName||'',st:o.status,map:PO_ST})))
+    /* كل أمر في سطر واحد: مراحله المفتوحة (تأخر توقيع، استلام، فوترة…) تنجمع في نفس السطر بأعلى أولوية، مثل صفحة «يحتاج متابعة» */
+    ...D.pos.filter(o=>o.status!=='cancelled' && inSelYear(o)).map(o=>{ const sts=PROC.poStages(o); if(!sts.length) return null;
+      const top=sts.slice().sort((a,b)=>(prio[a.priority]-prio[b.priority]) || ((b.overdue||b.age||0)-(a.overdue||a.age||0)))[0];
+      return {k:'po',id:o.id,no:PROC.displayNo(o),stage:top,stages:sts,who:o.vendorName||'',st:o.status,map:PO_ST}; }).filter(Boolean)
   ].filter(w=>w.stage).sort((a,b)=>(prio[a.stage.priority]-prio[b.stage.priority]) || ((b.stage.overdue||b.stage.age||0)-(a.stage.overdue||a.stage.age||0)));
   return `<div class="dash-home"><div class="grid k4 dash-home-stats">
     <div class="kpi click" data-tab="proc"><span class="l">طلبات جديدة</span><span class="v">${N(nNew)}</span><span class="s">تنتظر الاعتماد</span></div>
@@ -571,7 +574,7 @@ function vHome(){
   </div><div class="gap"></div>
   <div class="card pad dash-home-follow"><h2>يحتاج متابعة</h2><p class="sub">مراحل الطلبات والأوامر المفتوحة بأيام العمل (بدون الجمعة والسبت)، الأعلى أولوية أولًا · <a href="#follow-up">فتح صفحة المتابعة كاملة</a></p>
    ${waiting.length?`<div class="tw"><table><tr><th>الرقم</th><th>الحالة</th><th>المرحلة والعمر</th><th>الإدارة / المورد</th></tr>
-   ${waiting.slice(0,12).map(w=>`<tr><td><b><a class="proc-link" href="${w.k==='po'?PROC.poLink(w.id):PROC.prLink(w.id)}">${esc(w.no)}</a></b></td><td><span class="st ${w.st}">${esc(w.map[w.st])}</span></td><td>${esc(PROC.stageText(w.stage))}</td><td>${esc(w.who)}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه شي ينتظر 👌</div>'}
+   ${waiting.slice(0,12).map(w=>`<tr><td><b><a class="proc-link" href="${w.k==='po'?PROC.poLink(w.id):PROC.prLink(w.id)}">${esc(w.no)}</a></b></td><td><span class="st ${w.st}">${esc(w.map[w.st])}</span></td><td>${esc((w.stages||[w.stage]).map(st=>PROC.stageText(st)).filter((x,i,a)=>a.indexOf(x)===i).join(' · '))}</td><td>${esc(w.who)}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه شي ينتظر 👌</div>'}
   </div></div>`;
 }
 
