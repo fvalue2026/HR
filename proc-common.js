@@ -199,6 +199,41 @@
   const poSigned = po => !!(po && (po.signedAt || sigAt(po, 1).img));
   const poFresh = po => { const k = firstDate(po && po.createdAt, po && po.date); return !!k && k >= TRACK_FROM; };
   const invoiceList = po => Array.isArray(po && po.inv) ? po.inv.filter(Boolean) : [];
+  /* تجميع أوامر الشراء الشهري: الأمر المجمّع مستند إرسال وسداد للمورد،
+     والقيمة تُحتسب مرة واحدة من الأوامر الأصلية حتى يبقى توزيع الإدارات
+     كما هو؛ لذلك يُستبعد المجمّع نفسه من كل تجميع مالي (countablePOs). */
+  const isGroupPO = po => !!(po && po.isGroup);
+  const countablePOs = pos => (pos || []).filter(o => o && !o.isGroup);
+  const vendorKey = v => String(v || '').trim().toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]+/gu, '');
+  /* أهلية التجميع: نفس المورد، غير ملغى، غير مسدد بالكامل، غير مجمّع
+     سابقًا، وبلا دفعة جزئية في النسخة الأولى. يرجع سبب الاستبعاد أو ''. */
+  function groupBlockReason(po, vendor) {
+    if (!po) return 'غير موجود';
+    if (po.isGroup) return 'أمر مجمّع أصلًا';
+    if (po.groupedInto) return 'ضمن التجميع الشهري ' + po.groupedInto;
+    if (po.status === 'cancelled') return 'ملغى';
+    if (vendor && vendorKey(po.vendorName) !== vendorKey(vendor)) return 'مورد مختلف';
+    const total = Number(po.total) || 0, paid = paidTotal(po);
+    if (total > 0 && paid >= total - 0.5) return 'مسدد بالكامل';
+    if (paid > 0.5) return 'عليه دفعة جزئية';
+    if (!(total > 0)) return 'بلا قيمة';
+    return '';
+  }
+  const groupEligible = (po, vendor) => !groupBlockReason(po, vendor);
+  /* بنود الأمر المجمّع تحمل مرجع كل أمر أصلي، والمبالغ تجمع الأصلية كما هي
+     شاملة الضريبة دون إعادة حساب قد يغيّر التقريب. */
+  function groupTotals(list) {
+    const sum = k => (list || []).reduce((a, o) => a + (Number(o[k]) || 0), 0);
+    return { sub: sum('sub'), discAmt: sum('discAmt'), afterDisc: sum('afterDisc'),
+      vat: sum('vat'), total: sum('total'), count: (list || []).length };
+  }
+  function groupItems(list) {
+    const out = [];
+    (list || []).forEach(o => (o.items || []).forEach(i => out.push({
+      desc: '[' + displayNo(o) + '] ' + String(i.desc || ''), qty: Number(i.qty) || 0,
+      unit: String(i.unit || ''), price: Number(i.price) || 0, srcPoId: o.id, srcPoNo: displayNo(o) })));
+    return out;
+  }
   const invoiceTotal = po => invoiceList(po).reduce((a, x) => a + (Number(x.amount) || 0), 0);
   const paidTotal = po => invoiceList(po).filter(x => x.paid).reduce((a, x) => a + (Number(x.amount) || 0), 0);
 
@@ -212,6 +247,62 @@
     if (m) return Number(m[1]);
     if (/فوري|immediate/i.test(t)) return 0;
     return 30;
+  }
+  /* استحقاق الفاتورة: التاريخ المسجل صراحة أولًا، ثم شروط دفع المورد
+     الصريحة على الأمر، وبدون شرط واضح لا موعد محدد. الفاتورة المسددة
+     بالكامل لا تدخل، والجزئية تدخل برصيدها فقط. */
+  const explicitTermDays = po => {
+    const t = String((po && po.terms) || '');
+    const m = /(\d+)\s*(?:يوم|days?)/i.exec(t);
+    if (m) return Number(m[1]);
+    if (/فوري|immediate/i.test(t)) return 0;
+    return null;
+  };
+  const invoiceRemaining = x => Math.max(0, (Number(x && x.amount) || 0) - (x && x.paid ? (Number(x.amount) || 0) : (Number(x && x.paidAmount) || 0)));
+  function invoiceDue(po, x) {
+    const explicit = firstDate(x && x.dueDate, x && x.due, x && x.due_date);
+    if (explicit) return explicit;
+    const days = explicitTermDays(po), base = firstDate(x && x.date, x && x.at);
+    return days != null && base ? addDays(base, days) : '';
+  }
+  const poRemaining = po => Math.max(0, (Number(po && po.total) || 0) - paidTotal(po));
+  /* قائمة المتبقي للسداد: المجمّع يظهر مرة واحدة بدل أصليته، والأصلية
+     المجمّعة لا تتكرر رصيدًا ولا موعدًا. الموعد أقرب استحقاق فاتورة
+     عليها رصيد، أو شروط المورد، أو غير محدد. */
+  function payableList(pos) {
+    return (pos || []).filter(o => o && o.status !== 'cancelled' && !o.groupedInto)
+      .map(o => {
+        const remaining = poRemaining(o);
+        const dues = invoiceList(o).filter(x => invoiceRemaining(x) > 0.5).map(x => invoiceDue(o, x)).filter(Boolean).sort();
+        let due = dues[0] || '';
+        if (!due && remaining > 0.5) {
+          const days = explicitTermDays(o);
+          const base = firstDate(o.date, o.createdAt, o.receipt && o.receipt.date);
+          if (days != null && base) due = addDays(base, days);
+        }
+        return { po: o, id: o.id, no: displayNo(o), vendorName: o.vendorName || '', dept: o.dept || '',
+          total: Number(o.total) || 0, paid: paidTotal(o), remaining, due, dueLabel: due || 'موعد السداد غير محدد', isGroup: !!o.isGroup };
+      })
+      .filter(r => r.remaining > 0.5)
+      .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || b.remaining - a.remaining);
+  }
+  /* استخراج رقم الفاتورة من نصها: يبحث بجانب «رقم الفاتورة» أو
+     Invoice No. وصيغهما، ويتجاهل الرقم الضريبي ورقم أمر الشراء،
+     ويحتفظ بالرقم نصًا كما هو بحروفه وأصفاره الأولى. تعدد أرقام
+     محتملة مختلفة أو غياب الرقم يعيد فارغًا للإدخال اليدوي. */
+  function extractInvoiceNo(text) {
+    const src = String(text || '').replace(/[\u0660-\u0669]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const label = /(?:رقم\s*(?:ال)?فاتورة(?:\s*الضريبية)?|فاتورة\s*رقم|tax\s*invoice\s*(?:no\.?|number|#)|invoice\s*(?:no\.?|number|#)|inv\.?\s*(?:no\.?|#))/gi;
+    const found = [];
+    let m;
+    while ((m = label.exec(src))) {
+      const rest = src.slice(m.index + m[0].length, m.index + m[0].length + 60);
+      const vm = /^\s*[:#\-–]?\s*([A-Za-z0-9][A-Za-z0-9\-_/]*)/.exec(rest)
+        || /^[^A-Za-z0-9\n]{0,12}\n\s*([A-Za-z0-9][A-Za-z0-9\-_/]*)/.exec(rest);
+      if (vm && /\d/.test(vm[1]) && !found.includes(vm[1])) found.push(vm[1]);
+    }
+    if (found.length === 1) return { no: found[0], candidates: found, ambiguous: false };
+    return { no: '', candidates: found, ambiguous: found.length > 1 };
   }
   function paymentDue(po) {
     const inv = invoiceList(po);
@@ -238,6 +329,7 @@
   /* كل مراحل أمر الشراء القابلة للمتابعة؛ قد يجتمع التوقيع والاستلام معًا حتى لا يخفي أحدهما الآخر. */
   function poStages(po, now) {
     if (!po || po.status === 'cancelled') return [];
+    if (po.groupedInto) return [{ key: 'grouped', label: 'ضمن التجميع الشهري ' + po.groupedInto, started: dateKey(po.groupedAt), age: null, target: null, late: false, near: false, priority: 'info' }];
     const at = now == null ? Date.now() : now;
     const out = [];
     const issued = firstDate(po.createdAt, po.date);
@@ -279,7 +371,7 @@
 
   /* الإجراء المطلوب الآن واحد فقط: التوقيع ثم الاستلام ثم الفاتورة ثم السداد،
      وموعد التوريد حقل مستقل دائمًا، وأي تأخير آخر تنبيه صغير لا مرحلة ثانية. */
-  const ACTION_ORDER = Object.freeze({ signature: 0, receipt: 1, invoice: 2, payment: 3 });
+  const ACTION_ORDER = Object.freeze({ grouped: -1, signature: 0, receipt: 1, invoice: 2, payment: 3 });
   function poAction(po, now) {
     const stages = poStages(po, now);
     if (!stages.length) return null;
@@ -301,20 +393,21 @@
   /* بطاقة المشتريات المفتوحة: إجمالي قيمة الأوامر المفتوحة رقم،
      والمتبقي للسداد رقم مستقل بعد خصم الدفعات المسجلة، وأقرب موعد سداد. */
   function openTotals(pos, now) {
-    const open = (pos || []).filter(o => o && !['closed', 'cancelled'].includes(o.status));
-    let total = 0, paid = 0, remaining = 0, nearestDue = '', oldestAge = null;
+    const open = countablePOs(pos).filter(o => !['closed', 'cancelled'].includes(o.status));
+    let total = 0, paid = 0, remaining = 0, oldestAge = null;
     open.forEach(o => {
       const t = Number(o.total) || 0, pd = paidTotal(o), rem = Math.max(0, t - pd);
       total += t; paid += pd; remaining += rem;
       if (rem > 0.5) {
-        const due = paymentDue(o);
-        if (due && (!nearestDue || due < nearestDue)) nearestDue = due;
         const started = invoiceList(o).map(x => firstDate(x.date, x.at)).filter(Boolean).sort()[0];
         if (started) { const age = businessDaysBetween(started, now == null ? Date.now() : now);
           if (age != null && (oldestAge == null || age > oldestAge)) oldestAge = age; }
       }
     });
-    return { count: open.length, total, paid, remaining, nearestDue, oldestAge };
+    /* أقرب موعد من فواتير عليها رصيد فقط، والمجمّع مرة واحدة */
+    const payables = payableList(pos);
+    const nearestDue = (payables.find(r => r.due) || {}).due || '';
+    return { count: open.length, total, paid, remaining, nearestDue, oldestAge, payables };
   }
 
   /* خانة تقييم الموظف المستقلة: نجوم ونتيجة وتاريخ وصول، أو انتظار واضح */
@@ -356,6 +449,7 @@
       invoice: { count: 0, total: 0, diff: 0, numbers: [], duplicates: [] },
       payment: { paid: 0, remaining: 0, state: 'none', label: 'غير مسدد' } };
     if (!po || po.status === 'cancelled') return empty;
+    if (po.groupedInto) return Object.assign({}, empty, { status: 'grouped', label: 'ضمن التجميع الشهري ' + po.groupedInto, orderTotal: Number(po.total) || 0, vat: Number(po.vat) || 0 });
     const fresh = poFresh(po);
     const total = Number(po.total) || 0;
     const inv = invoiceList(po);
@@ -579,8 +673,20 @@
     poAction,
     actionText,
     openTotals,
+    isGroupPO,
+    countablePOs,
+    vendorKey,
+    groupBlockReason,
+    groupEligible,
+    groupTotals,
+    groupItems,
     paymentDue,
     paymentTermDays,
+    invoiceDue,
+    invoiceRemaining,
+    poRemaining,
+    payableList,
+    extractInvoiceNo,
     approvedVendor,
     evalStars,
     evalSummary,

@@ -271,7 +271,7 @@ function M() {
   if (X) {
     const prMap = Object.fromEntries(X.D.prs.map(p => [p.id, p]));
     for (const o of X.D.pos) {
-      if (o.cat !== 'التواصل الداخلي' || o.status === 'cancelled' || poLinked.has(o.id)) continue;
+      if (o.isGroup || o.cat !== 'التواصل الداخلي' || o.status === 'cancelled' || poLinked.has(o.id)) continue; // المجمّع لا يُحتسب؛ الأصلية تحمل التكلفة
       const d = String(o.date || '').slice(0, 10); if (!d || (from && d < from)) continue;
       const pr = prMap[o.prId] || {}, evId = o.eventId || prEventOf(pr) || '', ev = evId ? D.ic_events.find(e => e.id === evId) : null;
       const b = (o.icBudgetId && D.ic_budgets.find(x => x.id === o.icBudgetId)) || D.ic_budgets.filter(x => (x.start || '') <= d && (x.end || '9999') >= d).sort((a, c) => (c.status === 'approved') - (a.status === 'approved'))[0];
@@ -1368,7 +1368,7 @@ PAGES.home = {
     onAct(root, {
       tab: id => { S.homeTab = id; render(); }, rep: () => reportDlg(),
       newIC: () => icReqForm({}), newEv: () => { if (window.ICE && window.ICE.form) window.ICE.form({}); else location.hash = '#ic-events'; },
-      qaIC: id => icReqForm({ eventId: id }), qaEv: id => evDetail(id)
+      qaIC: id => icReqForm({ eventId: id }), qaEv: id => evDetail(id), payables: () => payablesDlg()
     });
     const X = DASH(); if (X && X.ready()) { X.bind(); kicons(root, 'home'); }
   }
@@ -1445,7 +1445,17 @@ function homeProcStat() {
   const prO = (X.D.prs || []).filter(p => p.status === 'new' || p.status === 'approved').length;
   const ot = PROC.openTotals(X.D.pos || []);
   return stat({ icon: 'cart', val: fmt(prO + ot.count, 0), lbl: 'المشتريات المفتوحة',
-    delta: `${prO} طلب · ${ot.count} أمر · إجمالي قيمة الأوامر المفتوحة ${fmt(ot.total)} ريال · المتبقي للسداد ${fmt(ot.remaining)} ريال${ot.nearestDue ? ' · أقرب موعد سداد ' + ot.nearestDue : ''}`, href: 'proc' });
+    delta: `${prO} طلب · ${ot.count} أمر · إجمالي قيمة الأوامر المفتوحة ${fmt(ot.total)} ريال · <button type="button" data-act="payables" style="background:none;border:0;padding:0;font:inherit;color:inherit;font-weight:700;text-decoration:underline;cursor:pointer">المتبقي للسداد ${fmt(ot.remaining)} ريال</button> · أقرب موعد سداد ${ot.nearestDue || 'موعد السداد غير محدد'}`, href: 'proc' });
+}
+/* قائمة المتبقي للسداد: أوامر عليها رصيد فقط، والمجمّع مرة واحدة بدل أصليته */
+function payablesDlg() {
+  const X = DASH(); if (!X || !X.ready()) return;
+  const rows = PROC.payableList(X.D.pos || []);
+  openModal('المتبقي للسداد', rows.length ? `<div class="tw"><table><thead><tr><th>الأمر</th><th>المورد</th><th class="n">المتبقي</th><th>موعد الاستحقاق</th><th></th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td><b>${esc(r.no)}</b>${r.isGroup ? '<div><span class="chip mut">أمر مجمّع شهري</span></div>' : ''}</td><td>${esc(r.vendorName)}</td><td class="n"><b>${fmt(r.remaining)} ريال</b></td><td>${esc(r.dueLabel)}</td>
+    <td><a class="btn sm" href="${esc(PROC.poLink(r.id))}">فتح التفاصيل</a></td></tr>`).join('')}</tbody></table></div>
+    <p class="hint">الأمر المجمّع يظهر مرة واحدة برصيده وموعد سداده، وأوامره الأصلية تُفتح من تفاصيله.</p>`
+    : '<div class="empty">لا توجد أوامر عليها رصيد متبقٍ للسداد.</div>');
 }
 function homeCustStat() {
   const X = DASH(), c = X && X.ready() && X.custody ? X.custody() : null;
@@ -2820,7 +2830,7 @@ function monthReport(mm) {
   const box = (l, v, s = '') => `<div class="box"><div class="l">${esc(l)}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
   let body = '';
   if (X) {
-    const D2 = X.D, pos = D2.pos.filter(o => o.status !== 'cancelled' && inM(o.date)), tot = pos.reduce((a, o) => a + num(o.total), 0);
+    const D2 = X.D, pos = D2.pos.filter(o => o.status !== 'cancelled' && !o.isGroup && inM(o.date)), tot = pos.reduce((a, o) => a + num(o.total), 0);
     const prM = D2.prs.filter(p => inM(p.date)), rowsM = X.poRows(y).filter(r => inM(r.date)), totM = rowsM.reduce((a, r) => a + r.total, 0), byDept = {}; rowsM.forEach(r => { const k = normDeptHR(r.dept) || '—'; byDept[k] = (byDept[k] || 0) + r.total; });
     const kM = X.kpi(mm), kY = X.kpi(String(y));
     body += `<h2>مؤشرات الأداء</h2><table><tr><th>المؤشر</th><th>المستهدف</th><th>${esc(label)}</th><th>تراكمي ${y}</th></tr>${X.K_DEF.map((d, i) => `<tr><td>${esc(d.name)}</td><td>${esc(d.tgt)}</td><td class="${X.kCellState ? X.kCellState(mm, i, kM.vals[i]) : X.kState(i, kM.vals[i])}">${esc(X.kCell ? X.kCell(mm, i, kM.vals[i]) : X.kFmt(i, kM.vals[i]))}</td><td class="${X.kState(i, kY.vals[i])}">${esc(X.kFmt(i, kY.vals[i]))}</td></tr>`).join('')}</table>`;

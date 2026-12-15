@@ -26,10 +26,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=13"></script>
-<script src="exec-report.js?v=3"></script>
+<script src="proc-common.js?v=14"></script>
+<script src="exec-report.js?v=4"></script>
 <script src="vc-helio.js?v=2"></script>
-<script src="hr-app.js?v=85"></script>
+<script src="hr-app.js?v=86"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
 <script src="onboarding.js?v=4"></script>
@@ -250,7 +250,7 @@ function cusCalc(c){
 const openCus = () => cusSorted().find(c=>c.status==='open');
 
 /* ===== حسابات المشتريات والميزانية ===== */
-const activePOs = () => D.pos.filter(o=>o.status!=='cancelled');
+const activePOs = () => D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup); // المجمّع مستند إرسال؛ القيمة من الأصلية مرة واحدة
 const inYear = (d,y) => ymd(d).slice(0,4)===String(y);
 /* الفترة المختارة (نفس فلتر صفحات التواصل): داخل السنة، ثم داخل النصف/الربع/الشهر إن وُجد */
 const curPer = () => (window.ICP && window.ICP.getPer) ? window.ICP.getPer() : '';
@@ -296,7 +296,7 @@ function vendStats(Y){
   const m = new Map(), get = name => { const k=vKey(name); if(k.length<2) return null;
     let e=m.get(k); if(!e){ e={k, names:new Map(), orders:[]}; m.set(k,e); }
     const n=String(name).trim(); e.names.set(n,(e.names.get(n)||0)+1); return e; };
-  D.pos.filter(o=>o.status!=='cancelled' && live(o) && inP(o.date,Y)).forEach(o=>{ const e=get(o.vendorName); if(!e) return; const r=o.receipt;
+  D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && live(o) && inP(o.date,Y)).forEach(o=>{ const e=get(o.vendorName); if(!e) return; const r=o.receipt;
     e.orders.push({src:'site', id:o.id, no:PROC.displayNo(o), date:ymd(o.date), total:Number(o.total)||0, dept:o.dept||'', exp:o.delivery?ymd(o.delivery):'', act:r?ymd(r.date):'',
       rec:!!r, def:r?(!r.qtyOk||!r.specOk):null, onTime:(r&&o.delivery)?(!!r.qtyOk && ymd(r.date)<=ymd(o.delivery)):null, note:r?(r.note||''):'', status:o.status}); });
   histRows().filter(r=>inP(r.date,Y)).forEach(r=>{ const e=get(r.vendor); if(!e) return;
@@ -354,7 +354,7 @@ function vVend(){
 function cycleStats(Y){
   const pr = D.prs.filter(p=>inP(p.date,Y) && p.createdAt);
   const s1 = pr.filter(p=>p.decidedAt && ['approved','ordered'].includes(p.status)).map(p=>dayDiff(p.createdAt,p.decidedAt));
-  const pos = D.pos.filter(o=>o.status!=='cancelled' && live(o) && inP(o.date,Y));
+  const pos = D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && live(o) && inP(o.date,Y));
   const s2 = pos.map(o=>{ const p=o.prId&&D.prs.find(x=>x.id===o.prId); return p&&p.decidedAt&&o.createdAt ? dayDiff(p.decidedAt,o.createdAt) : null; }).filter(x=>x!=null&&x>=0);
   const s3 = pos.filter(o=>o.receipt&&o.receipt.date).map(o=>dayDiff(o.date,o.receipt.date)).filter(x=>x>=0);
   const s4 = pos.map(o=>{ const p=o.prId&&D.prs.find(x=>x.id===o.prId); return p&&p.createdAt&&o.receipt&&o.receipt.date ? dayDiff(p.createdAt,o.receipt.date) : null; }).filter(x=>x!=null&&x>=0);
@@ -429,7 +429,7 @@ const rRow = (...c) => `<tr>${c.map(x=>Array.isArray(x)?`<td class="n">${x[0]}</
 function procReport(mm){
   const y = mm.slice(0,4), label = monthLabel(mm), t = today();
   const prM = D.prs.filter(p=>inP(p.date,mm)), cnt = k => prM.filter(p=>p.status===k).length;
-  const posM = D.pos.filter(o=>o.status!=='cancelled' && inP(o.date,mm)).sort((a,b)=>ymd(a.date).localeCompare(ymd(b.date)));
+  const posM = D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && inP(o.date,mm)).sort((a,b)=>ymd(a.date).localeCompare(ymd(b.date)));
   const rows = poRows(+y).filter(r=>inP(r.date,mm)), tot = rows.reduce((a,r)=>a+r.total,0), nFile = rows.filter(r=>r.src==='file').length;
   const byDept = {}; rows.forEach(r=>{ const k=deptN(r.dept)||'—'; byDept[k]=(byDept[k]||0)+r.total; });
   const depts = Object.entries(byDept).sort((a,b)=>b[1]-a[1]), dmax = depts.length?depts[0][1]:1;
@@ -507,7 +507,7 @@ function custReport(mm){
 const itemKey = d => vKey(String(d||'').split(/\s[—–-]\s/)[0]);
 function priceLog(){
   const m = new Map();
-  D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.items||[]).forEach(i=>{ const price=Number(i.price)||0, k=itemKey(i.desc); if(!price || k.length<2) return;
+  D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup).forEach(o=>(o.items||[]).forEach(i=>{ const price=Number(i.price)||0, k=itemKey(i.desc); if(!price || k.length<2) return;
     let e=m.get(k); if(!e){ e={k, names:new Map(), buys:[]}; m.set(k,e); }
     const n=String(i.desc).split(/\s[—–-]\s/)[0].trim(); e.names.set(n,(e.names.get(n)||0)+1);
     e.buys.push({price, qty:Number(i.qty)||0, unit:i.unit||'', vendor:o.vendorName||'—', date:ymd(o.date), no:PROC.displayNo(o), id:o.id}); }));
@@ -611,10 +611,10 @@ function vHome(){
 function impactStats(y){
   const Y=String(y);
   const prs=D.prs.filter(p=>inPerY(p.date||p.createdAt,y));
-  const pos=D.pos.filter(o=>o.status!=='cancelled' && inPerY(o.date,y));
+  const pos=D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && inPerY(o.date,y));
   // وفورات موثقة: لكل صنف ووحدة، مقارنة سعر الشراء بسعر الشراء السابق له مباشرة، والفرق الموجب فقط × الكمية
   const groups=new Map();
-  D.pos.filter(o=>o.status!=='cancelled').forEach(o=>(o.items||[]).forEach(i=>{
+  D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup).forEach(o=>(o.items||[]).forEach(i=>{
     const price=Number(i.price)||0, qty=Number(i.qty)||0, k=itemKey(i.desc)+'|'+String(i.unit||'').trim();
     if(!price||!qty||itemKey(i.desc).length<2) return;
     if(!groups.has(k)) groups.set(k,[]);
@@ -663,7 +663,7 @@ function impactCard(y){
     <div class="g-txt"><div class="val num">${val}</div><div class="unit">${unit}</div></div></div>
     <b>${label}</b><p>${note}</p></div>`;};
   const prsY=D.prs.filter(p=>inPerY(p.date||p.createdAt,y));
-  const posY=D.pos.filter(o=>o.status!=='cancelled' && inPerY(o.date,y));
+  const posY=D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && inPerY(o.date,y));
   const cntPr=st=>prsY.filter(p=>p.status===st).length;
   const cntPo=st=>posY.filter(o=>o.status===st).length;
   const evalN=(D.evals||[]).filter(e=>inPerY(e.at||e.receiptDate,y)).length;
@@ -855,7 +855,7 @@ function impactSoft(y, mid){
   const H=window.HELIO; if(!H) return impactCard(y);
   const s=impactStats(y);
   const prsY=D.prs.filter(p=>inPerY(p.date||p.createdAt,y));
-  const posY=D.pos.filter(o=>o.status!=='cancelled' && inPerY(o.date,y));
+  const posY=D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && inPerY(o.date,y));
   const cntPr=st=>prsY.filter(p=>p.status===st).length, cntPo=st=>posY.filter(o=>o.status===st).length;
   const evalN=(D.evals||[]).filter(e=>inPerY(e.at||e.receiptDate,y)).length;
   const deptName=d=>{ const k=window.PROC&&PROC.deptKey?PROC.deptKey(d):''; return k?PROC.deptAr(k):(d||'—'); };
@@ -1097,14 +1097,14 @@ function kpiCalc(m, dept){   // dept: إدارة واحدة، أو بدون = ك
   const h2 = H.filter(r=>r.defect!=null && inP(r.act||r.date,m)), h2bad = h2.filter(r=>r.defect);
   const h3 = H.filter(r=>r.onTime!=null && inP(r.act||r.date,m)), h3ok = h3.filter(r=>r.onTime);
   // 1) الامتثال لدورة الاعتماد: أوامر الشهر (بدون الملغاة)، والعهدة خارج الحساب
-  const pos = D.pos.filter(o=>o.status!=='cancelled' && live(o) && okD(o.dept) && inP(o.date,m));
+  const pos = D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && live(o) && okD(o.dept) && inP(o.date,m));
   // الأوامر المنقولة من Google Sheets فيها رقم الطلب (prNo) بدون prId، وتوقيعها صورة بدون signedAt
   // الأمر المفتوح (بلانكت) لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء، ويبقى مطلوب التوقيع ورقم عرض السعر
   const chk = o => { const ag = agreementFor(o); return {pr:!!(o.prId||String(o.prNo||'').trim()) || !!ag, blanket:!!ag && !(o.prId||String(o.prNo||'').trim()),
     sig:!!(o.signedAt || ((o.sigs||[])[1]||{}).img), quote:!!String(o.quote||'').trim()}; };
   const bad1 = pos.map(o=>({o,c:chk(o)})).filter(x=>!(x.c.pr&&x.c.sig&&x.c.quote));
   // 2 و3) من بيانات الاستلام المسجلة في الشهر
-  const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && live(o) && okD(o.dept) && inP(o.receipt.date,m));
+  const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && !o.isGroup && live(o) && okD(o.dept) && inP(o.receipt.date,m));
   const def = rec.filter(o=>!o.receipt.qtyOk || !o.receipt.specOk);
   const rec3 = rec.filter(o=>o.delivery);
   const acc = rec3.filter(o=>o.receipt.qtyOk && o.receipt.date<=ymd(o.delivery));
@@ -1169,7 +1169,7 @@ function vKpi(){
   ${(()=>{ const n=new Date(), nowQ=`${n.getFullYear()}-Q${Math.ceil((n.getMonth()+1)/3)}`;
      const qRows=[1,2,3,4].map(q=>`${Y}-Q${q}`).filter(q=>q<=nowQ).map(q=>{ const c=kpiCalc(q); return {q, v:[c.k1,c.k2,c.k3,c.k4]}; });
      const dn={}; histRows().filter(r=>inP(r.date,Y)).forEach(r=>{ const k=deptN(r.dept)||'—'; dn[k]=(dn[k]||0)+1; });
-     D.pos.filter(o=>o.status!=='cancelled' && live(o) && inP(o.date,Y)).forEach(o=>{ const k=deptN(o.dept)||'—'; dn[k]=(dn[k]||0)+1; });
+     D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && live(o) && inP(o.date,Y)).forEach(o=>{ const k=deptN(o.dept)||'—'; dn[k]=(dn[k]||0)+1; });
      const dRows=Object.entries(dn).sort((a,b)=>b[1]-a[1]).map(([d,c])=>{ const k=kpiCalc(Y,d); return {d,c,v:[k.k1,k.k2,k.k3]}; });
      const cell=(v,i,p)=>`<td class="kc ${p?kCellState(p,i,v):kState(i,v)}">${N(p?kCell(p,i,v):kFmt(i,v))}</td>`;
      return `<div class="card pad"><h2>حسب الربع · ${Y}</h2><p class="sub">نتيجة كل ربع لحاله. الاتفاقيات تراكمية من بداية السنة حتى نهاية الربع</p>

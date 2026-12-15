@@ -60,6 +60,8 @@ async function dxUpload(kind, id, type, replace) {
   const f = await pickOne('application/pdf,image/*,.doc,.docx,.xls,.xlsx'); if (!f) return;
   if (f.size > DOC_MAX) { toast('الملف أكبر من ٥ ميجابايت. تصغيره أو تقسيمه ثم إعادة المحاولة.'); return; }
   const x = findX(kind, id); if (!x) return;
+  const effType = replace ? replace.type : type;
+  if (kind === 'po' && /فاتورة/.test(effType) && (f.type === 'application/pdf' || f.type.startsWith('image/'))) fillInvoiceNo(f, x.id);
   const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
   const ref = S.db.collection('docs').doc(), n = Math.max(1, Math.ceil(b64.length / DOC_PART));
   const meta = { type: replace ? replace.type : type, name: f.name, mime: f.type || 'application/octet-stream', size: f.size, parts: n, at: Date.now(), by: acct(), locked: false,
@@ -108,6 +110,60 @@ async function dxView(id) {
   } catch (e) { w.querySelector('#dxv-b').innerHTML = `<div class="dxwarn" style="margin:20px">تعذّر تحميل الملف (${esc(e && e.code || 'خطأ')})</div>`; }
 }
 
+
+/* ---------- قراءة رقم الفاتورة تلقائيًا عند الإرفاق ----------
+   PDF نصي عبر PDF.js، والممسوح والصور عبر Tesseract OCR، وكلاهما
+   يعمل في المتصفح مجانًا ولا تُرسل الفاتورة لأي خدمة خارجية؛ تُحمّل
+   المكتبات عند الحاجة فقط. الرقم يعبّأ قابلًا للتعديل قبل الحفظ،
+   وعند التعذر أو تعدد المحتمل يُطلب الإدخال اليدوي دون تعبئة خاطئة. */
+let _ivPending = null;
+const _loadScript = src => new Promise((res, rej) => {
+  if (document.querySelector('script[src="' + src + '"]')) return res();
+  const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+});
+async function _ocrImage(src) {
+  await _loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+  const r = await Tesseract.recognize(src, 'ara+eng');
+  return (r && r.data && r.data.text) || '';
+}
+async function readInvoiceText(f) {
+  if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+    await _loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+    let text = '';
+    for (let i = 1; i <= Math.min(pdf.numPages, 3); i++) {
+      const page = await pdf.getPage(i), tc = await page.getTextContent();
+      text += tc.items.map(x => x.str).join(' ') + '\n';
+    }
+    if (PROC.extractInvoiceNo(text).no || text.trim().length > 40) return text;
+    /* ممسوح ضوئيًا: تصيير الصفحة الأولى وقراءتها OCR */
+    const page = await pdf.getPage(1), vp = page.getViewport({ scale: 2 });
+    const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+    await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    return _ocrImage(cv);
+  }
+  if (f.type.startsWith('image/')) return _ocrImage(f);
+  return '';
+}
+async function fillInvoiceNo(f, poId) {
+  try {
+    toast('جارٍ قراءة رقم الفاتورة…');
+    const ex = PROC.extractInvoiceNo(await readInvoiceText(f));
+    if (ex.no) {
+      _ivPending = { poId, no: ex.no };
+      const el = document.getElementById('iv-no'); if (el) el.value = ex.no;
+      toast('قُرئ رقم الفاتورة ' + ex.no + ' — قابل للتعديل قبل الحفظ');
+    } else {
+      _ivPending = null;
+      toast(ex.ambiguous ? 'ظهر أكثر من رقم محتمل؛ إدخال رقم الفاتورة يدويًا' : 'تعذّرت قراءة رقم الفاتورة؛ إدخاله يدويًا');
+    }
+  } catch (e) {
+    _ivPending = null;
+    toast('تعذّرت قراءة رقم الفاتورة؛ إدخاله يدويًا');
+  }
+}
+
 /* ---------- المطابقة الثلاثية والفوترة والسداد ---------- */
 const invSum = (o, paidOnly) => (o.inv || []).filter(x => !paidOnly || x.paid).reduce((a, x) => a + (Number(x.amount) || 0), 0);
 /* تحذيرات الفاتورة صارت من منطق المطابقة المشترك في proc-common.js حتى لا تختلف بين الصفحات */
@@ -151,14 +207,34 @@ function invSection(o) {
       return `<tr><td>${esc(x.no || '—')}</td><td class="nw">${esc(x.date || '—')}</td><td class="nw">${money(x.amount)}</td><td>${d ? `<button class="sbtn sbtn-outline sm" data-dx="view" data-id="${esc(d.id)}">${esc(d.type)}</button>` : '—'}</td>
         <td class="nw">${x.paid ? `<span class="dxseen">✓ مدفوع ${esc(x.paidDate || '')}</span>` : `<button class="sbtn sbtn-ok sm" data-dx="inv-paid" data-id="${esc(o.id)}" data-i="${esc(x.id)}">تسجيل السداد</button>`}</td>
         <td><button class="sbtn sbtn-bad sm" data-dx="inv-del" data-id="${esc(o.id)}" data-i="${esc(x.id)}">حذف</button></td></tr>`; }).join('')}</tbody></table></div>` : ''}
-   <div class="invf"><div class="field"><label>رقم الفاتورة أو عرض السعر</label><input id="iv-no"></div><div class="field"><label>التاريخ</label><input id="iv-date" type="date" value="${today()}"></div>
+   <div class="invf"><div class="field"><label>رقم الفاتورة أو عرض السعر</label><input id="iv-no" value="${_ivPending && _ivPending.poId === o.id ? esc(_ivPending.no) : ''}"></div>
+    <div class="field"><label>إرفاق وقراءة الرقم</label><button class="sbtn sbtn-outline" data-dx="inv-attach" data-id="${esc(o.id)}">إرفاق فاتورة PDF أو صورة</button></div><div class="field"><label>التاريخ</label><input id="iv-date" type="date" value="${today()}"></div>
     <div class="field"><label>المبلغ شامل الضريبة</label><input id="iv-amt" inputmode="decimal" value="${tI < total ? (total - tI).toFixed(2) : ''}"></div>
     <div class="field"><label>المستند المرفق</label><select id="iv-doc"><option value="">— بدون —</option>${invDocs.map(d => `<option value="${esc(d.id)}">${esc(d.type)} · ${esc(d.name)}</option>`).join('')}</select></div>
     <div class="field"><label>مدفوع؟</label><select id="iv-paid"><option value="0">لم يُدفع بعد</option><option value="1">مدفوع</option></select></div>
     <div class="field"><label>&nbsp;</label><button class="sbtn sbtn-purple" data-dx="inv-add" data-id="${esc(o.id)}">＋ تسجيل</button></div></div></div>`;
 }
 async function invSave(o, inv, a) {
-  try { await S.db.doc('po/' + o.id).update({ inv, log: [...(o.log || []), { t: Date.now(), by: actor(), a }] }); toast('انحفظ'); }
+  try {
+    await S.db.doc('po/' + o.id).update({ inv, log: [...(o.log || []), { t: Date.now(), by: actor(), a }] });
+    /* سداد الأمر المجمّع بالكامل يحدّث حالة سداد الأوامر الأصلية تلقائيًا:
+       فاتورة مسددة بقيمة كل أمر أصلي، دون تغيير رقمه أو مرفقاته أو استلامه */
+    if (o.isGroup && Array.isArray(o.groupedPoIds)) {
+      const paid = inv.filter(x => x.paid).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      if (paid >= (Number(o.total) || 0) - 0.5) {
+        for (const id of o.groupedPoIds) {
+          const orig = S.pos.find(x => x.id === id); if (!orig) continue;
+          const oPaid = (orig.inv || []).filter(x => x.paid).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+          if (oPaid >= (Number(orig.total) || 0) - 0.5) continue;
+          const entry = { id: 'grp' + Date.now().toString(36) + id.slice(-4), no: 'سداد التجميع ' + PROC.displayNo(o),
+            date: today(), amount: Number(orig.total) || 0, docId: '', paid: true, paidDate: today(), at: Date.now(), by: acct(), viaGroup: o.id };
+          await S.db.doc('po/' + id).update({ inv: [...(orig.inv || []), entry],
+            log: [...(orig.log || []), { t: Date.now(), by: actor(), a: 'سُدد ضمن التجميع الشهري ' + PROC.displayNo(o) }] });
+        }
+      }
+    }
+    toast('انحفظ');
+  }
   catch (e) { toast('تعذّر الحفظ: ' + (e && e.code || 'خطأ')); }
 }
 
@@ -279,10 +355,12 @@ document.addEventListener('click', async e => {
   else if (a.startsWith('inv-')) {
     const o = S.pos.find(x => x.id === b.dataset.id); if (!o) return;
     const inv = [...(o.inv || [])];
+    if (a === 'inv-attach') { await dxUpload('po', o.id, 'فاتورة'); return; }
     if (a === 'inv-add') {
       const no = document.getElementById('iv-no').value.trim(), amount = Number(String(document.getElementById('iv-amt').value).replace(/[,،\s]/g, '')) || 0;
       if (!no || !amount) { toast('إدخال الرقم والمبلغ'); return; }
       const paid = document.getElementById('iv-paid').value === '1';
+      _ivPending = null;
       inv.push({ id: 'i' + Date.now().toString(36), no, date: document.getElementById('iv-date').value, amount, docId: document.getElementById('iv-doc').value, paid, paidDate: paid ? today() : '', at: Date.now(), by: acct() });
       await invSave(o, inv, `سجّل ${no} بمبلغ ${money(amount)}${paid ? ' (مدفوع)' : ''}`);
     } else if (a === 'inv-paid') {

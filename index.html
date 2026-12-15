@@ -27,7 +27,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=13"></script>
+<script src="proc-common.js?v=14"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -711,7 +711,7 @@ function render(){
 /* ===== لوحة المتابعة والجداول ===== */
 function vDash(){
   const n = s => S.prs.filter(p=>p.status===s).length;
-  const act = S.pos.filter(o=>o.status!=='cancelled');
+  const act = S.pos.filter(o=>o.status!=='cancelled' && !o.isGroup); // المجمّع لا يضاعف الإجمالي
   const sum = act.reduce((a,o)=>a+(o.total||0),0);
   const prCard = (p,btn) => `<div class="paper" data-pr="${esc(p.id)}"><div class="tape"></div><div class="pm">${esc(PROC.displayNo(p))} · ${esc(p.dept||'—')}</div><div class="pt">${esc((p.purpose||'—').slice(0,60))}</div><div class="pm">${esc(p.requester||'')} · ${(p.items||[]).length} أصناف</div><div class="pfoot"><span class="stamp ${p.status}">${esc(PR_ST[p.status]||p.status)}</span>${btn||''}</div></div>`;
   const newL = S.prs.filter(p=>p.status==='new');
@@ -736,7 +736,7 @@ function poTable(list){
   if (!list.length) return '<div class="empty">لا توجد أوامر شراء.</div>';
   return `<div class="tw vc-wide-table" tabindex="0" aria-label="جدول قابل للتمرير أفقيًا"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>القسم</th><th>مرجع الطلب</th><th>الإجمالي</th><th>الحالة</th><th>الإجراء المطلوب الآن</th><th>موعد التوريد</th><th>المطابقة</th><th>تقييم الموظف</th></tr>`+
    list.map(o=>{ const m=S.admin&&o.status!=='cancelled'?PROC.poMatch(o,S.pos):null;
-     return `<tr class="click" data-po="${esc(o.id)}"><td><b>${esc(PROC.displayNo(o))}</b></td><td>${fmtDate(o.date)}</td><td>${esc(o.vendorName)}</td><td>${esc(o.dept||'—')}</td><td>${esc(o.prNo||'—')}</td><td>${money(o.total)}</td><td>${stBadge(PO_ST,o.status)}</td><td>${esc(PROC.actionText(o)||'—')}</td><td>${esc(o.delivery||'—')}</td><td class="nw">${m?`<span class="p2tag ${m.status==='review'?'late':m.status==='complete'?'':'hold'}">${esc(m.label)}</span>`:'—'}</td><td class="nw">${(()=>{ const ev=evalOfPO(o); return ev?evalCell(ev):['received','closed'].includes(o.status)?'بانتظار التقييم':'—'; })()}</td></tr>`; }).join('')+'</table></div>';
+     return `<tr class="click" data-po="${esc(o.id)}"><td><b>${esc(PROC.displayNo(o))}</b>${o.isGroup?'<div><span class="p2tag">أمر مجمّع شهري</span></div>':o.groupedInto?`<div><span class="p2tag hold">ضمن التجميع الشهري ${esc(o.groupedInto)}</span></div>`:''}</td><td>${fmtDate(o.date)}</td><td>${esc(o.vendorName)}</td><td>${esc(o.dept||'—')}</td><td>${esc(o.prNo||'—')}</td><td>${money(o.total)}</td><td>${stBadge(PO_ST,o.status)}</td><td>${esc(PROC.actionText(o)||'—')}</td><td>${esc(o.delivery||'—')}</td><td class="nw">${m?`<span class="p2tag ${m.status==='review'?'late':m.status==='complete'?'':'hold'}">${esc(m.label)}</span>`:'—'}</td><td class="nw">${(()=>{ const ev=evalOfPO(o); return ev?evalCell(ev):['received','closed'].includes(o.status)?'بانتظار التقييم':'—'; })()}</td></tr>`; }).join('')+'</table></div>';
 }
 function vReqs(){
   if (S.admin && typeof p2View==='function') return p2View('pr');   // الفلاتر المتقدمة (po-phase2.js)
@@ -746,7 +746,7 @@ function vReqs(){
 }
 function vOrders(){
   if (S.admin && typeof p2View==='function') return p2View('po');
-  return `<div class="panel"><div class="row"><h2 style="margin:0">أوامر الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-po">⬇ تصدير Excel</button><button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button></div><div style="height:12px"></div>${poTable(S.pos)}</div>`;
+  return `<div class="panel"><div class="row"><h2 style="margin:0">أوامر الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-po">⬇ تصدير Excel</button>${S.ro?'':'<button class="sbtn sbtn-outline" data-p2="group">تجميع في أمر واحد</button>'}<button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button></div><div style="height:12px"></div>${poTable(S.pos)}</div>`;
 }
 
 
@@ -778,7 +778,7 @@ function exportPO(){
   const L = (S.admin && typeof p2List==='function') ? p2List('po') : S.pos;   // التصدير يطلع النتائج المفلترة
   if (!L.length){ toast('لا توجد أوامر شراء للتصدير'); return; }
   const head = L.map(o=>({'رقم الأمر':PROC.displayNo(o),'التاريخ':fmtDate(o.date),'مرجع الطلب':o.prNo||'','المورد':o.vendorName||'','الرقم الضريبي':o.vendorVAT||'','القسم':o.dept||'','شروط الدفع':o.terms||'','طريقة التسليم':o.method||'',
-    'الإجمالي قبل الخصم':o.sub??0,'نسبة الخصم %':o.discountPct??0,'مبلغ الخصم':o.discAmt??0,'بعد الخصم':o.afterDisc??0,'ضريبة القيمة المضافة':o.vat??0,'الإجمالي شامل الضريبة':o.total??0,'الحالة':PO_ST[o.status]||o.status}));
+    'الإجمالي قبل الخصم':o.sub??0,'نسبة الخصم %':o.discountPct??0,'مبلغ الخصم':o.discAmt??0,'بعد الخصم':o.afterDisc??0,'ضريبة القيمة المضافة':o.vat??0,'الإجمالي شامل الضريبة':o.total??0,'الحالة':PO_ST[o.status]||o.status,'التجميع':o.isGroup?'أمر مجمّع شهري '+(o.groupMonth||''):o.groupedInto?'ضمن التجميع الشهري '+o.groupedInto:''}));
   const lines = [];
   L.forEach(o=>(o.items||[]).forEach(i=>lines.push({'رقم الأمر':PROC.displayNo(o),'المورد':o.vendorName||'','الصنف':i.desc||'','الكمية':i.qty,'الوحدة':i.unit||'','سعر الوحدة':i.price,'الإجمالي':(Number(i.qty)||0)*(Number(i.price)||0)})));
   saveXlsx([['أوامر الشراء',head,[18,12,18,26,18,18,18,16,16,12,12,12,16,18,14]],['أصناف الأوامر',lines,[18,26,32,8,10,12,14]]],'أوامر-الشراء');
@@ -1137,6 +1137,7 @@ function bindDetail(){
     if (b('o-dt')) b('o-dt').onclick = ()=>openDates(o);
     if (b('o-psg')) b('o-psg').onclick = ()=>openProcSign(o);
     if (b('o-sg')) b('o-sg').onclick = ()=>openSign(o);
+    document.querySelectorAll('[data-grp-open]').forEach(x=>x.onclick=()=>openPO(x.dataset.grpOpen));
   }
 }
 
@@ -1536,6 +1537,8 @@ function poDetail(){
     ${SIG_ROLES.map((r,i)=>{ const s=(o.sigs||[])[i]||{}; return `<div class="sig-box"><h3>${r[0]}</h3><p>${r[1]}</p><div class="sig-fields"><div class="val">${esc(s.name||'')}</div><div class="val">${esc(s.date||'')}</div></div><div class="sig-canvas-wrap">${s.img?`<img class="sig-img" src="${s.img}" alt="">`:''}</div>${s.at?`<div class="sig-stamp">✔ وُقّع إلكترونياً — ${esc(fmtDT(s.at))}</div>`:''}</div>`; }).join('')}</div></div></div></div>
    ${o.receipt?receiptBox(o):''}${poFooter}</div>
   <div class="rejbox nopr"><h3 style="margin:0 0 6px">الإجراء المطلوب الآن</h3><div>${esc(PROC.actionText(o)||'لا إجراء مطلوب')}</div><div>موعد التوريد: ${esc(o.delivery||'غير مسجل')}</div></div>
+  ${o.groupedInto?`<div class="rejbox nopr"><h3 style="margin:0 0 6px">ضمن التجميع الشهري</h3><button class="sbtn sbtn-outline" data-grp-open="${esc(o.groupedInto)}">فتح الأمر المجمّع ${esc(o.groupedInto)}</button></div>`:''}
+  ${o.isGroup?`<div class="rejbox nopr"><h3 style="margin:0 0 6px">الأوامر الأصلية في هذا التجميع</h3>${(o.groupedPoIds||[]).map(id=>`<button class="sbtn sbtn-outline" data-grp-open="${esc(id)}" style="margin:2px">${esc((S.pos.find(x=>x.id===id)||{}).no||id)}</button>`).join('')}<div>الرصيد والمتبقي للسداد يظهران على هذا الأمر المجمّع مرة واحدة، وسداده بالكامل يحدّث الأصلية تلقائيًا.</div></div>`:''}
   ${evalBoxPO(o)}
   ${typeof docsSection==='function'?docsSection('po',o)+matchSection(o)+invSection(o):''}
   ${typeof tlSection==='function'?tlSection('po',o):logHtml(o.log)}`;
@@ -1593,7 +1596,7 @@ async function savePDF(btn,mode){
   finally{ document.body.classList.remove('capturing'); if (btn){ btn.disabled=false; btn.textContent=old; } }
 }
 </script>
-<script src="po-docs.js?v=5"></script>
-<script src="po-phase2.js?v=11"></script>
+<script src="po-docs.js?v=6"></script>
+<script src="po-phase2.js?v=12"></script>
 </body>
 </html>

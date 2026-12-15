@@ -21,7 +21,7 @@
       return m.get(k);
     };
     (prs || []).forEach(p => { get(p.dept).n++; });
-    (pos || []).filter(o => o.status !== 'cancelled').forEach(o => { get(o.dept).value += num(o.total); });
+    (pos || []).filter(o => o.status !== 'cancelled' && !o.isGroup).forEach(o => { get(o.dept).value += num(o.total); }); // توزيع الإدارات من الأصلية
     const total = [...m.values()].reduce((a, r) => a + r.value, 0);
     return [...m.values()]
       .map(r => ({ ...r, share: total ? r.value / total * 100 : null }))
@@ -31,7 +31,7 @@
 
   /* إقفال ضمن الهدف: أوامر مقفلة استُلمت في موعد التسليم المطلوب أو قبله، من المقفلة التي لها موعد */
   function onTarget(pos) {
-    const closed = (pos || []).filter(o => o.status === 'closed' && o.delivery && o.receipt && o.receipt.date);
+    const closed = (pos || []).filter(o => !o.isGroup && o.status === 'closed' && o.delivery && o.receipt && o.receipt.date);
     if (!closed.length) return null;
     const ok = closed.filter(o => String(o.receipt.date).slice(0, 10) <= String(o.delivery).slice(0, 10)).length;
     return ok / closed.length * 100;
