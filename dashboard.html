@@ -29,7 +29,7 @@
 <script src="proc-common.js?v=14"></script>
 <script src="exec-report.js?v=5"></script>
 <script src="vc-helio.js?v=2"></script>
-<script src="hr-app.js?v=89"></script>
+<script src="hr-app.js?v=90"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
 <script src="onboarding.js?v=4"></script>
@@ -338,11 +338,12 @@ const inPerY = (d,y) => { if (!inYear(d,y)) return false; const per=curPer(); if
 function actuals(y){
   const m = {};
   const add = (k,v,src) => { if(k==null) return; m[k]=m[k]||{po:0,cus:0}; m[k][src]+=v; };
-  activePOs().filter(o=>inYear(o.date,y)).forEach(o=>add(o.cat||'غير مصنف',Number(o.total)||0,'po'));
+  histRows().filter(r=>inYear(r.date,y)).forEach(r=>add(r.expenseType||'غير مصنف',Number(r.total)||0,'po'));
+  activePOs().filter(o=>live(o)&&inYear(purchaseDate(o),y)).forEach(o=>add(o.cat||'غير مصنف',Number(o.total)||0,'po'));
   D.ctx.filter(t=>(t.type==='exp'||t.type==='fin') && inYear(t.date,y)).forEach(t=>add(CUST2BUD[t.cat||'متنوعات'],Number(t.amount)||0,'cus'));
   return m;
 }
-/* سجل الملف قبل أول طلب في الموقع، ومن يوم الطلب نستخدم الموقع */
+/* توحيد المشتريات قبل تصفية الفترة */
 function poRows(y){
   const h = histRows().filter(r=>inYear(r.date,y)).map(r=>({date:ymd(r.date), dept:r.dept||'—', total:Number(r.total)||0, src:'file'}));
   const s = activePOs().filter(o=>live(o) && inYear(purchaseDate(o),y)).map(o=>({date:purchaseDate(o), dept:o.dept||'—', total:Number(o.total)||0, src:'site'}));
@@ -657,7 +658,7 @@ function render(){ if (window.HR) HR.render(); }
 window.DASH = { D, views:{home:()=>vHome(), proc:()=>vProc(), kpi:()=>vKpi(), vend:()=>vVend(), prices:()=>vPrices(), cust:()=>vCust(), bud:()=>vBud()}, bind:()=>bind(),
   ready:()=>['prs','pos','cus','ctx','budget'].every(k=>D.loaded[k]) || !!D.err,
   custody:()=>{ const c=openCus(); return c?{name:c.name,balance:cusCalc(c).closing}:null; },
-  logout:()=>D.auth.signOut(), impact:y=>impactStats(y), poRows:y=>poRows(y), report:(kind,mm)=>kind==='cust'?custReport(mm):procReport(mm),
+  logout:()=>D.auth.signOut(), impact:y=>impactStats(y), live,purchaseDate,poRows:y=>poRows(y), report:(kind,mm)=>kind==='cust'?custReport(mm):procReport(mm),
   kpi:m=>{ const k=kpiCalc(m); return {vals:[k.k1,k.k2,k.k3,k.k4], k}; }, get K_DEF(){ return K_DEF; }, kFmt:(i,v)=>kFmt(i,v), kState:(i,v)=>kState(i,v), kCell:(p,i,v)=>kCell(p,i,v), kCellState:(p,i,v)=>kCellState(p,i,v),
   cusCalc:c=>cusCalc(c), openCus:()=>openCus(), budgetTotals:()=>budgetTotals(), actuals:y=>actuals(y), BUD_CATS, PR_ST, PO_ST,
   alerts:()=>{ const out=[];
@@ -1060,42 +1061,17 @@ function helioProc(y,pos,ms,depts,cm,nFile,open,recent){
     back:{title:'كل الإدارات', sub:`${y}`, rows:depts.map(([k,v])=>[k,`${int(v)} ريال`, tot?`${Math.round(v/tot*100)}% من الإجمالي`:''])}})+
   `</div>`;
 }
-function reviewPurchases(year,first){
-  const issues=[], groups=new Map();
-  function inspect(record,site){
-    if(isBenefitExpense(record)) return;
-    const date=site?purchaseDate(record):ymd(record.date);
-    const vendor=site?record.vendorName:record.vendor;
-    const amount=Number(record.total);
-    const label=site?`<a class="proc-link" href="${esc(PROC.poLink(record.id))}">${esc(PROC.displayNo(record))}</a>`:'ملف المتابعة';
-    const describe=reason=>`<tr><td>${label}</td><td>${esc(date||'—')}</td><td>${esc(vendor||'—')}</td>
-      <td>${Number.isFinite(amount)?N(money(amount)):'—'}</td><td>${reason}</td></tr>`;
-    if(!/^\d{4}-(0[1-9]|1[0-2])-([012]\d|3[01])$/.test(date)||date.endsWith('-00')){
-      issues.push(describe('تاريخ غير محدد · جميع السنوات')); return;
-    }
-    if(!inPerY(date,year)) return;
-    if(!Number.isFinite(amount)||amount<=0) issues.push(describe('راجع قيمة الشراء'));
-    const key=JSON.stringify([date,vKey(vendor),Math.round(amount*100)]);
-    if(!groups.has(key)) groups.set(key,{file:[],site:[],date});
-    groups.get(key)[site?'site':'file'].push({describe,record});
-  }
-  eligibleHistory().forEach(row=>inspect(row,false));
-  activePOs().forEach(order=>inspect(order,true));
-  for(const group of groups.values()){
-    const useSite=first && group.date>=first;
-    const counted=useSite?group.site:group.file;
-    const omitted=useSite?group.file:group.site;
-    for(const row of omitted.slice(counted.length)){
-      issues.push(row.describe('مستبعد بالتاريخ دون مقابل مطابق'));
-    }
-    const seen=new Set();
-    for(const row of counted){
-      const description=useSite?JSON.stringify(row.record.items||[]):row.record.desc;
-      if(seen.has(description)) issues.push(row.describe('تكرار محتمل داخل المصدر'));
-      seen.add(description);
-    }
-  }
-  return issues;
+function auditOrder(o){
+  return `<a class="proc-link" href="${esc(PROC.poLink(o.id))}">${esc(PROC.displayNo(o))}</a>`;
+}
+function reviewPurchases(year){
+  return reconcilePurchases().issues.filter(({e})=>!e.date||inPerY(e.date,year)).map(({e,reason,related})=>{
+    const o=e.row;
+    return `<tr><td>${e.site?auditOrder(o):'ملف المتابعة'}</td><td>${esc(e.date||'—')}</td>
+      <td>${esc((e.site?o.vendorName:o.vendor)||'—')}<div class="note">${esc(o.desc||'')}</div></td>
+      <td>${Number.isFinite(e.cents)?N(money(e.cents/100)):'—'}</td><td>${reason}
+      ${(related||[]).map(s=>`<div>${auditOrder(s.row)} · ${esc(s.date)} · ${N(money(s.cents/100))}</div>`).join('')}</td></tr>`;
+  });
 }
 function spendAudit(year,rows){
   const sources=Array.from({length:12},()=>({file:0,site:0,count:0,zero:0,excluded:[]}));
@@ -1106,20 +1082,20 @@ function spendAudit(year,rows){
     month.count++;
     if(!row.total) month.zero++;
   }
-  const first=siteStart();
-  for(const row of eligibleHistory()){
-    if(!first||ymd(row.date)<first||!inPerY(row.date,year)) continue;
+  const {matches}=reconcilePurchases();
+  for(const row of matches.keys()){
+    if(!inPerY(row.date,year)) continue;
     sources[Number(ymd(row.date).slice(5,7))-1]?.excluded.push(row);
   }
   const notices={error:'تعذّر تحميل ملف المتابعة. الإجمالي غير مؤكد.',empty:'لا يوجد ملف متابعة مستورد.'};
   const source=D.historyState==='ready' ? `الملف: ${esc(D.hist.file||'سجل المتابعة')} · ${esc(sourceRule())}` : notices[D.historyState]||'جارٍ تحميل السجل التاريخي';
-  const issues=reviewPurchases(year,first);
+  const issues=reviewPurchases(year);
   const fmt=n=>N(money(n));
   return `<details class="proc-fold" id="spend-audit" ${D.auditOpen?'open':''}>
     <summary>مطابقة المصروفات الشهرية · ${year}${issues.length?' · للمراجعة '+issues.length:''}${D.historyState==='error'?' · تعذّر تحميل الملف':''}</summary>
     <div class="pad"><p>${source}</p>
-    <p class="sub">المبالغ بالريال للفترة المختارة. سجلات الملف من تاريخ بدء الموقع مستبعدة لتجنّب التكرار. افتح عدد السجلات لمراجعتها.</p>
-    <p class="note">المطابقة مبدئية حسب التاريخ والمورد والمبلغ. قد يختلف تاريخ الطلب عن تاريخ إصدار الأمر. لا تشمل المراجعة سجلات غائبة عن المصدرين.</p>
+    <p class="sub">المطابقة حسب المورد والمبلغ ورقم الفاتورة، وعند غياب الرقم نستخدم تطابقًا واحدًا بنفس التاريخ. افتح المستبعد لعرض الأمر المقابل.</p>
+    <p class="note">الحالات غير المحسومة تبقى محتسبة وقد ترفع الإجمالي. لا تكشف المطابقة عمليات غائبة عن المصدرين.</p>
     ${issues.length?`<div class="tw"><table><thead><tr><th>المصدر</th><th>التاريخ</th><th>المورد</th><th>المبلغ</th><th>سبب المراجعة</th></tr></thead><tbody>${issues.join('')}</tbody></table></div>`:''}
     <div class="tw"><table><thead><tr><th>الشهر</th><th>ملف المتابعة</th><th>الموقع المحتسب</th><th>الإجمالي</th><th>المستبعد من الملف</th></tr></thead><tbody>
     ${sources.map((m,i)=>{
@@ -1129,7 +1105,7 @@ function spendAudit(year,rows){
       const excluded=m.excluded;
       return `<tr><td>${MONTHS[i]}<div class="note">${status}</div></td><td>${fmt(m.file)}</td><td>${fmt(m.site)}</td>
         <td><b>${fmt(m.file+m.site)}</b></td><td>${excluded.length?`<details><summary>${excluded.length} · ${fmt(excluded.reduce((a,o)=>a+(Number(o.total)||0),0))}</summary>
-          ${excluded.map(o=>`<div>${esc(ymd(o.date))} · ${esc(o.vendor||o.desc||"—")} · ${fmt(o.total)}</div>`).join('')}</details>`:'—'}</td></tr>`;
+          ${excluded.map(o=>`<div>${esc(ymd(o.date))} · ${esc(o.vendor||o.desc||"—")} · ${fmt(o.total)} · ${auditOrder(matches.get(o).order)} · ${matches.get(o).byBill?"رقم الفاتورة":"نفس التاريخ"}</div>`).join('')}</details>`:'—'}</td></tr>`;
     }).join('')}</tbody><tfoot><tr><th>إجمالي الفترة</th>
     ${['file','site'].map(src=>`<th>${fmt(sources.reduce((a,m)=>a+m[src],0))}</th>`).join('')}
     <th>${fmt(rows.reduce((a,r)=>a+r.total,0))}</th><th>خارج الإجمالي</th></tr></tfoot></table></div></div></details>`;
@@ -1325,33 +1301,56 @@ function purchaseDate(record){
   if(!Number.isFinite(ms)||ms<=0) return '';
   return new Date(ms+3*3600000).toISOString().slice(0,10);
 }
-let startCache;
-function siteStart(){
-  // Firestore replaces both arrays on each snapshot.
-  if(startCache && startCache.prs===D.prs && startCache.pos===D.pos) return startCache.date;
-  function earliest(records){
-    let first='';
-    for(const record of records){
-      if(record.status==='cancelled'||record.isGroup||isBenefitExpense(record)) continue;
-      const date=purchaseDate(record);
-      if(date && (!first || date<first)) first=date;
-    }
-    return first;
-  }
-  const date=earliest(D.prs)||earliest(D.pos);
-  startCache={prs:D.prs,pos:D.pos,date};
-  return date;
-}
 function sourceRule(){
-  const first=siteStart();
-  return first ? 'الملف قبل '+first+' · الموقع من '+first+' شاملًا' : 'كل سجلات الملف حتى تسجيل أول طلب في الموقع';
+  return 'أوامر الموقع + عمليات الملف غير المطابقة، باستثناء مزايا الموظفين';
 }
 const eligibleHistory=()=>Array.isArray(D.hist?.rows)?D.hist.rows.filter(r=>!isBenefitExpense(r)):[];
-function histRows(){
-  const first=siteStart();
-  return eligibleHistory().filter(row=>row.date && (!first||ymd(row.date)<first));
+const live=o=>!isBenefitExpense(o)&&!!purchaseDate(o);
+let reconciliationCache;
+function reconcilePurchases(){
+  // Match across all periods first. Firestore replaces the inputs on each snapshot.
+  if(reconciliationCache && reconciliationCache.pos===D.pos && reconciliationCache.hist===D.hist) return reconciliationCache;
+  function entry(row,site){
+    const numbers=(site?(row.inv||[]).map(i=>i.no):[row.invoice])
+      .map(invoiceKey).filter(n=>/[A-Z0-9]/.test(n)&&! /^(0+|NA|N\/A|NONE|NULL|UNDEFINED)$/.test(n));
+    return {row,site,numbers,date:site?purchaseDate(row):ymd(row.date),vendor:vKey(site?row.vendorName:row.vendor),
+      cents:Math.round(Number(row.total)*100)};
+  }
+  const file=eligibleHistory().map(r=>entry(r,false)), site=activePOs().filter(o=>!isBenefitExpense(o)).map(o=>entry(o,true));
+  const matches=new Map(), used=new Set(), issues=[];
+  const valid=e=>e.date && e.vendor && e.cents>0 && Number.isFinite(e.cents);
+  const sameBill=(a,b)=>a.numbers.some(n=>b.numbers.includes(n));
+  const sameValue=(a,b)=>a.vendor===b.vendor && a.cents===b.cents;
+  // Resolve only mutually unique candidates, with invoice evidence taking precedence.
+  for(const byBill of [true,false]){
+    const candidates=new Map(), counts=new Map();
+    for(const f of file){
+      if(!valid(f)||matches.has(f.row)) continue;
+      const list=site.filter(s=>valid(s)&&!used.has(s)&&sameValue(f,s)&&(byBill?sameBill(f,s):
+        f.date===s.date && (!f.numbers.length||!s.numbers.length)));
+      candidates.set(f,list);
+      for(const s of list) counts.set(s,(counts.get(s)||0)+1);
+    }
+    for(const [f,list] of candidates){
+      if(list.length!==1||counts.get(list[0])!==1) continue;
+      used.add(list[0]);
+      matches.set(f.row,{order:list[0].row,byBill});
+    }
+  }
+  for(const e of [...file,...site]){
+    if(!e.date){issues.push({e,reason:'بلا تاريخ · غير محتسب'});continue;}
+    if(!valid(e)){issues.push({e,reason:'راجع المورد أو المبلغ'});continue;}
+    const peers=e.site?site:file;
+    const similar=peers.some(p=>p!==e&&sameValue(p,e)&&(p.date===e.date||sameBill(p,e)));
+    const related=e.site?[]:site.filter(s=>s.vendor===e.vendor&&(sameBill(e,s)||sameValue(e,s)||s.date===e.date));
+    if(similar||(!matches.has(e.row)&&related.length)){
+      issues.push({e,reason:(similar?'تشابه داخل المصدر':'راجع احتمال التكرار أو تقسيم الفاتورة')+
+        (matches.has(e.row)?' · مستبعد من الملف':' · محتسب'),related});
+    }
+  }
+  return reconciliationCache={pos:D.pos,hist:D.hist,matches,issues,rows:file.filter(e=>e.date&&!matches.has(e.row)).map(e=>e.row)};
 }
-const live = o => !isBenefitExpense(o) && !!purchaseDate(o) && purchaseDate(o)>=siteStart();
+function histRows(){ return reconcilePurchases().rows; }
 function kpiCalc(m, dept){   // dept: إدارة واحدة، أو بدون = كل الإدارات
   const okD = x => !dept || deptN(x||'—')===deptN(dept);
   // السجل التاريخي (من ملف متابعة المشتريات)
@@ -1523,7 +1522,7 @@ async function importHistory(f){
     const hi = rows.findIndex(r=>r.some(c=>String(c||'').trim()==='تاريخ الطلب')); if (hi<0) { toast('ما لقيت رأس جدول الطلبات'); return; }
     const H = rows[hi].map(c=>String(c||'').trim()), col = n => H.findIndex(h=>h.startsWith(n));
     const c = {date:col('تاريخ الطلب'),dept:col('الجهة الطالبة'),vendor:col('المورد'),desc:col('وصف الطلب'),exp:col('تاريخ التسليم المتوقع'),act:col('تاريخ التسليم الفعلي'),
-      onTime:col('في الموعد'),defect:col('يوجد عيب'),comp:col('امتثال الاعتماد'),expenseType:col('نوع المصروف'),total:col('قيمة الشراء')};
+      onTime:col('في الموعد'),defect:col('يوجد عيب'),comp:col('امتثال الاعتماد'),invoice:col('رقم الفاتورة'),expenseType:col('نوع المصروف'),total:col('قيمة الشراء')};
     if (c.total<0||c.date<0||c.comp<0||c.defect<0||c.onTime<0) { toast('تحقق من أعمدة المؤشرات وقيمة الشراء'); return; }
     const out = [];
     for (const r of rows.slice(hi+1)) {
@@ -1535,7 +1534,7 @@ async function importHistory(f){
       const amount=String(r[c.total]??'').trim().replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15))
         .replace(/٬/g,'').replace(/٫/g,'.').replace(/^(\d{1,3}(?:,\d{3})+)(\.\d+)?$/,v=>v.replace(/,/g,''));
       if(!amount||!Number.isFinite(Number(amount))){ toast('راجع قيمة الشراء بتاريخ '+date+' قبل استيراد الملف'); return; }
-      out.push({date, expenseType:String(r[c.expenseType]||'').trim(), dept:deptN(r[c.dept]), vendor:String(r[c.vendor]||''), desc:String(r[c.desc]||'').slice(0,120), exp:cellDate(r[c.exp]), act:cellDate(r[c.act]),
+      out.push({date, invoice:String(r[c.invoice]??'').trim(), expenseType:String(r[c.expenseType]||'').trim(), dept:deptN(r[c.dept]), vendor:String(r[c.vendor]||''), desc:String(r[c.desc]||'').slice(0,120), exp:cellDate(r[c.exp]), act:cellDate(r[c.act]),
         onTime:yesNo(r[c.onTime]), defect:yesNo(r[c.defect]), comp:yesNo(r[c.comp]), total:Number(amount)}); }
     if (!out.length) { toast('ما لقيت طلبات في الملف'); return; }
     const included=out.filter(r=>!isBenefitExpense(r));
