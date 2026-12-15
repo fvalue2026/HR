@@ -1,0 +1,171 @@
+/* =====================================================================
+   po-ui.css — واجهة أوامر الشراء الموحدة (مع po-ui.js)
+   نفس بنفسجي مدار قيمة وخط IBM Plex Sans Arabic واتجاه RTL. تتبع الوضع الفاتح والغامق.
+   للرجوع: احذف سطري ربط po-ui.css و po-ui.js من index.html.
+   ===================================================================== */
+:root{--po2-line:light-dark(#E6E0F2,rgba(255,255,255,.1));--po2-mut:light-dark(#6B5E86,#B7A8E6);--po2-ink:light-dark(#241A3D,#EEE8FC);
+  --po2-row:52px;--po2-chip:light-dark(#F3EEFC,rgba(255,255,255,.07))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.num{font-variant-numeric:tabular-nums}
+
+/* رأس الصفحة: عنوان + إجراء رئيسي واحد + «المزيد» */
+.po2-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.po2-head h2{margin:0!important;font-size:20px!important}
+.po2-head .sp{flex:1}
+
+/* قائمة الإجراءات الثانوية */
+.po2-more{position:relative;display:inline-block}
+.po2-more>summary{list-style:none;cursor:pointer;display:grid;place-items:center;min-width:34px;height:34px;padding:0 10px;border-radius:10px;
+  border:1px solid var(--po2-line);background:light-dark(#fff,rgba(255,255,255,.05));color:var(--po2-ink);font-weight:700;font-size:14px;user-select:none}
+.po2-more>summary::-webkit-details-marker{display:none}
+.po2-more>summary:hover{background:var(--po2-chip)}
+.po2-more>summary:focus-visible{outline:2px solid #7A5BC4;outline-offset:2px}
+.po2-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;min-width:200px;padding:6px;border-radius:12px;
+  background:light-dark(#fff,#221A3A);border:1px solid var(--po2-line);box-shadow:0 14px 34px -16px rgba(46,22,96,.4);display:flex;flex-direction:column}
+.po2-menu button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;font-size:13.5px;color:var(--po2-ink);text-align:right;white-space:nowrap}
+.po2-menu button:hover,.po2-menu button:focus-visible{background:var(--po2-chip)}
+
+/* الجدول */
+.po2-list{overflow-x:auto;border:1px solid var(--po2-line);border-radius:12px}
+.po2t{width:100%;border-collapse:collapse;font-size:13.5px;color:var(--po2-ink)}
+.po2t th{position:sticky;top:0;text-align:right;font-size:12px;font-weight:600;color:var(--po2-mut);padding:10px 12px;
+  background:light-dark(#F7F4FD,rgba(255,255,255,.04));border-bottom:1px solid var(--po2-line);white-space:nowrap}
+.po2t td{padding:8px 12px;height:var(--po2-row);border-bottom:1px solid var(--po2-line);vertical-align:middle}
+.po2t tbody tr:last-child td{border-bottom:0}
+.po2t tbody tr.click{cursor:pointer}
+.po2t tbody tr.click:hover td{background:light-dark(#FAF8FE,rgba(255,255,255,.03))}
+.po2-n{text-align:left!important;white-space:nowrap}
+.po2-amt b{font-weight:700}
+.po2-amt small{font-size:11px;color:var(--po2-mut);font-weight:500}
+.po2-no{font-weight:700;color:light-dark(#442182,#D9CEFA);text-decoration:none;white-space:nowrap}
+.po2-no:hover{text-decoration:underline}
+.po2-sub{margin-top:3px;font-size:11.5px;color:var(--po2-mut);display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.po2-unset{color:var(--po2-mut);font-style:normal}
+.po2-act{width:46px;text-align:left!important}
+
+/* الإجراء التالي: وسم واحد بلون حالته */
+.po2-next{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.5;background:#EDE6FA;color:#442182}
+.po2-next.t-near{background:#FFF4DF;color:#9A5B00}
+.po2-next.t-late{background:#FDECEA;color:#B42318}
+.po2-next.t-ok{background:#E8F5EE;color:#18794E}
+.po2-next.t-off{background:light-dark(#F1EFF5,rgba(255,255,255,.08));color:var(--po2-mut)}
+
+/* ملخص الأمر أعلى التفاصيل */
+.po2-sum{display:grid;grid-template-columns:repeat(4,minmax(0,auto)) minmax(0,1.6fr);gap:0;margin:12px 0 10px;border:1px solid var(--po2-line);border-radius:12px;
+  background:light-dark(#fff,rgba(255,255,255,.04));overflow:hidden}
+.po2-c{padding:12px 16px;display:flex;flex-direction:column;gap:3px;min-width:0;border-inline-start:1px solid var(--po2-line)}
+.po2-c:first-child{border-inline-start:0}
+.po2-c>span{font-size:11.5px;color:var(--po2-mut)}
+.po2-c>b{font-size:15px;color:var(--po2-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.po2-c small{font-size:11.5px;color:var(--po2-mut)}
+.po2-cnext>b{white-space:normal;justify-self:start;align-self:flex-start}
+
+/* التبويبات */
+.po2-tabs{display:flex;gap:4px;border-bottom:1px solid var(--po2-line);margin-bottom:12px;overflow-x:auto;scrollbar-width:none}
+.po2-tabs::-webkit-scrollbar{display:none}
+.po2-tabs button{all:unset;cursor:pointer;padding:10px 14px;font-size:13.5px;font-weight:600;color:var(--po2-mut);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.po2-tabs button[aria-selected=true]{color:light-dark(#442182,#fff);border-bottom-color:light-dark(#442182,#C9B8EC)}
+.po2-tabs button:focus-visible{outline:2px solid #7A5BC4;outline-offset:-2px;border-radius:6px}
+.po2-pane>*+*{margin-top:12px}
+
+/* الاعتمادات */
+.po2-ap{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--po2-line)}
+.po2-ap:first-of-type{border-top:0}
+.po2-ap b{display:block;font-size:14px}
+.po2-ap small{display:block;font-size:12px;color:var(--po2-mut)}
+.po2-ap .sp{flex:1}
+.po2-dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--po2-chip);color:var(--po2-mut)}
+.po2-ap.ok .po2-dot{background:#E8F5EE;color:#18794E}
+.po2-apv{text-align:left;font-size:13.5px}
+.po2-note{padding:10px 12px;border-radius:10px;background:var(--po2-chip);font-size:13.5px}
+.po2-rcv{margin-top:10px}
+
+/* الأوامر الأصلية في المجمّع */
+.po2-grp{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.po2-gi{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;border:1px solid var(--po2-line);background:light-dark(#fff,rgba(255,255,255,.04))}
+.po2-gi:hover{border-color:#B7A8E6}
+.po2-gi:focus-visible{outline:2px solid #7A5BC4;outline-offset:2px}
+.po2-gi b{color:light-dark(#442182,#D9CEFA)}
+.po2-gi span{font-size:12px;color:var(--po2-mut)}
+
+/* الجوال */
+@media (max-width:760px){
+  .po2-head h2{font-size:18px!important}
+  .po2-list{border:0;overflow:visible}
+  .po2t thead{display:none}
+  .po2t,.po2t tbody,.po2t tr,.po2t td{display:block;width:auto}
+  .po2t tbody tr{position:relative;border:1px solid var(--po2-line);border-radius:12px;margin-bottom:10px;padding:10px 12px;background:light-dark(#fff,rgba(255,255,255,.04))}
+  .po2t td{height:auto;border:0;padding:4px 0;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;text-align:right!important}
+  .po2t td::before{content:attr(data-l);font-size:12px;color:var(--po2-mut);flex:none}
+  .po2t td:first-child{padding-left:44px}
+  .po2t td:first-child::before{display:none}
+  .po2t td:first-child{flex-direction:column;align-items:flex-start;gap:2px}
+  .po2t td.po2-act{position:absolute;top:8px;left:8px;padding:0;width:auto}
+  .po2t td.po2-act::before{display:none}
+  .po2-sum{grid-template-columns:1fr 1fr}
+  .po2-c{border-inline-start:0;border-top:1px solid var(--po2-line)}
+  .po2-c:nth-child(-n+2){border-top:0}
+  .po2-c:nth-child(even){border-inline-start:1px solid var(--po2-line)}
+  .po2-cnext{grid-column:1/-1;border-inline-start:0!important}
+}
+@media print{.po2-tabs,.po2-sum,.po2-more{display:none!important}.po2-pane[hidden]{display:none!important}}
+
+/* داخل نافذة الأمر: نفس عرض الورقة، والتبويبات على شريط فاتح فوق الخلفية المعتمة */
+.po2-date{white-space:nowrap}
+@media (max-width:760px){.po2t td>.po2-nx{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:left}}
+/* الوضع الغامق: الملخص صلب فوق الخلفية المعتمة، وبطاقات أرقام الفوترة (.invk) وجدولها تتبع الوضع */
+.invk div{background:light-dark(#F7F6FB,rgba(255,255,255,.06))!important}
+.invk span{color:light-dark(#6E6787,#B7A8E6)!important}
+.invk b{color:light-dark(inherit,#F4F0FD)}
+.invk .due b{color:light-dark(#C2352B,#F59A92)!important}
+
+/* =====================================================================
+   رأس الأمر: بطاقة وحدة ثابتة (العنوان والإجراءات والملخص والتبويبات)
+   ===================================================================== */
+.ov .po2-card,.ov .po2-pane{max-width:900px;margin-left:auto;margin-right:auto}
+.po2-card{position:sticky;top:-22px;z-index:6;margin-bottom:14px;border-radius:16px;overflow:visible;
+  background:light-dark(#fff,#1E1733);border:1px solid light-dark(#E9E3F5,rgba(201,184,236,.16));
+  box-shadow:0 1px 2px rgba(20,10,60,.05),0 16px 40px -24px rgba(20,10,60,.35)}
+.po2-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px 12px}
+.po2-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1}
+.po2-kicker{font-size:12px;color:var(--po2-mut);font-weight:600;width:100%;line-height:1}
+.po2-title h2{margin:0!important;font-size:21px!important;font-weight:700!important;color:var(--po2-ink)!important;letter-spacing:.2px}
+.po2-lock{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:#E8F5EE;color:#18794E}
+.po2-actions{display:flex;align-items:center;gap:8px}
+.po2-actions .sbtn{height:38px;padding:0 16px;border-radius:10px;font-size:13.5px;white-space:nowrap}
+.po2-actions .po2-hmore>summary{height:38px;padding:0 14px;font-size:13.5px;font-weight:600;white-space:nowrap}
+.po2-x{all:unset;cursor:pointer;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:16px;color:var(--po2-mut)}
+.po2-x:hover{background:var(--po2-chip);color:var(--po2-ink)}
+.po2-x:focus-visible{outline:2px solid #7A5BC4;outline-offset:2px}
+.po2-menu hr{border:0;border-top:1px solid var(--po2-line);margin:4px 6px}
+.po2-mi{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;font-size:13.5px;color:var(--po2-ink);text-align:right;white-space:nowrap}
+.po2-mi:hover,.po2-mi:focus-visible{background:var(--po2-chip)}
+.po2-mi.danger{color:#B42318}
+.po2-mi.danger:hover{background:#FDECEA}
+.po2-card .po2-sum{margin:0;border:0;border-top:1px solid var(--po2-line);border-radius:0;background:transparent;
+  grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.5fr)}
+.po2-card .po2-c{padding:12px 20px}
+.po2-card .po2-c>b{font-size:15px}
+.po2-card .po2-tabs{margin:0;padding:0 12px;border-top:1px solid var(--po2-line);border-bottom:0}
+.po2-card .po2-tabs button{padding:12px 12px 11px;border-bottom:2px solid transparent;margin-bottom:0}
+.po2-pane .dxbox,.po2-pane .rejbox{box-shadow:0 1px 2px rgba(20,10,60,.04),0 10px 28px -22px rgba(20,10,60,.3)}
+
+/* شريط «يحتاج إجراء» في القائمة: أصغر وأهدأ */
+#f2-flags{gap:6px!important}
+#f2-flags .chip{height:30px!important;padding:0 10px!important;font-size:12.5px!important;font-weight:500!important;border-radius:8px!important;
+  background:transparent!important;border:1px solid var(--po2-line)!important;color:var(--po2-ink)!important;box-shadow:none!important}
+#f2-flags .chip.on{background:light-dark(#EDE6FA,rgba(201,184,236,.18))!important;border-color:light-dark(#C9B8EC,rgba(201,184,236,.4))!important;color:light-dark(#442182,#fff)!important}
+#f2-flags .p2cn{background:var(--po2-chip)!important;color:var(--po2-mut)!important;font-weight:600}
+#f2-flags .p2fl{font-size:12px;color:var(--po2-mut);font-weight:600}
+
+@media (max-width:760px){
+  .po2-card{top:-22px;border-radius:14px}
+  .po2-top{padding:14px 14px 10px}
+  .po2-title h2{font-size:18px!important}
+  .po2-actions{width:100%}
+  .po2-actions .po2-primary,.po2-actions [data-po2-tab]{flex:1}
+  .po2-actions .po2-x{position:absolute;top:10px;left:10px}
+  .po2-card .po2-sum{grid-template-columns:1fr 1fr}
+  .po2-card .po2-c{padding:10px 14px}
+}
+.po2-pane>.dxbox,.po2-pane>.rejbox{max-width:none!important;margin-left:0!important;margin-right:0!important}
