@@ -111,16 +111,61 @@
 @media print{.po2-tabs,.po2-sum,.po2-more{display:none!important}.po2-pane[hidden]{display:none!important}}
 
 /* داخل نافذة الأمر: نفس عرض الورقة، والتبويبات على شريط فاتح فوق الخلفية المعتمة */
-.ov .po2-sum,.ov .po2-tabs,.ov .po2-pane{max-width:900px;margin-left:auto;margin-right:auto}
-.ov .po2-sum{margin-top:0}
-.ov .po2-tabs{background:light-dark(#fff,#1E1733);border:0;border-radius:12px;padding:4px;gap:2px}
-.ov .po2-tabs button{border:0;margin:0;border-radius:9px;padding:9px 14px}
-.ov .po2-tabs button[aria-selected=true]{background:light-dark(#EDE6FA,rgba(201,184,236,.18))}
 .po2-date{white-space:nowrap}
 @media (max-width:760px){.po2t td>.po2-nx{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:left}}
 /* الوضع الغامق: الملخص صلب فوق الخلفية المعتمة، وبطاقات أرقام الفوترة (.invk) وجدولها تتبع الوضع */
-.ov .po2-sum{background:light-dark(#fff,#1E1733)}
 .invk div{background:light-dark(#F7F6FB,rgba(255,255,255,.06))!important}
 .invk span{color:light-dark(#6E6787,#B7A8E6)!important}
 .invk b{color:light-dark(inherit,#F4F0FD)}
 .invk .due b{color:light-dark(#C2352B,#F59A92)!important}
+
+/* =====================================================================
+   رأس الأمر: بطاقة وحدة ثابتة (العنوان والإجراءات والملخص والتبويبات)
+   ===================================================================== */
+.ov .po2-card,.ov .po2-pane{max-width:900px;margin-left:auto;margin-right:auto}
+.po2-card{position:sticky;top:-22px;z-index:6;margin-bottom:14px;border-radius:16px;overflow:visible;
+  background:light-dark(#fff,#1E1733);border:1px solid light-dark(#E9E3F5,rgba(201,184,236,.16));
+  box-shadow:0 1px 2px rgba(20,10,60,.05),0 16px 40px -24px rgba(20,10,60,.35)}
+.po2-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px 12px}
+.po2-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1}
+.po2-kicker{font-size:12px;color:var(--po2-mut);font-weight:600;width:100%;line-height:1}
+.po2-title h2{margin:0!important;font-size:21px!important;font-weight:700!important;color:var(--po2-ink)!important;letter-spacing:.2px}
+.po2-lock{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:#E8F5EE;color:#18794E}
+.po2-actions{display:flex;align-items:center;gap:8px}
+.po2-actions .sbtn{height:38px;padding:0 16px;border-radius:10px;font-size:13.5px;white-space:nowrap}
+.po2-actions .po2-hmore>summary{height:38px;padding:0 14px;font-size:13.5px;font-weight:600;white-space:nowrap}
+.po2-x{all:unset;cursor:pointer;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:16px;color:var(--po2-mut)}
+.po2-x:hover{background:var(--po2-chip);color:var(--po2-ink)}
+.po2-x:focus-visible{outline:2px solid #7A5BC4;outline-offset:2px}
+.po2-menu hr{border:0;border-top:1px solid var(--po2-line);margin:4px 6px}
+.po2-mi{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;font-size:13.5px;color:var(--po2-ink);text-align:right;white-space:nowrap}
+.po2-mi:hover,.po2-mi:focus-visible{background:var(--po2-chip)}
+.po2-mi.danger{color:#B42318}
+.po2-mi.danger:hover{background:#FDECEA}
+.po2-card .po2-sum{margin:0;border:0;border-top:1px solid var(--po2-line);border-radius:0;background:transparent;
+  grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.5fr)}
+.po2-card .po2-c{padding:12px 20px}
+.po2-card .po2-c>b{font-size:15px}
+.po2-card .po2-tabs{margin:0;padding:0 12px;border-top:1px solid var(--po2-line);border-bottom:0}
+.po2-card .po2-tabs button{padding:12px 12px 11px;border-bottom:2px solid transparent;margin-bottom:0}
+.po2-pane .dxbox,.po2-pane .rejbox{box-shadow:0 1px 2px rgba(20,10,60,.04),0 10px 28px -22px rgba(20,10,60,.3)}
+
+/* شريط «يحتاج إجراء» في القائمة: أصغر وأهدأ */
+#f2-flags{gap:6px!important}
+#f2-flags .chip{height:30px!important;padding:0 10px!important;font-size:12.5px!important;font-weight:500!important;border-radius:8px!important;
+  background:transparent!important;border:1px solid var(--po2-line)!important;color:var(--po2-ink)!important;box-shadow:none!important}
+#f2-flags .chip.on{background:light-dark(#EDE6FA,rgba(201,184,236,.18))!important;border-color:light-dark(#C9B8EC,rgba(201,184,236,.4))!important;color:light-dark(#442182,#fff)!important}
+#f2-flags .p2cn{background:var(--po2-chip)!important;color:var(--po2-mut)!important;font-weight:600}
+#f2-flags .p2fl{font-size:12px;color:var(--po2-mut);font-weight:600}
+
+@media (max-width:760px){
+  .po2-card{top:-22px;border-radius:14px}
+  .po2-top{padding:14px 14px 10px}
+  .po2-title h2{font-size:18px!important}
+  .po2-actions{width:100%}
+  .po2-actions .po2-primary,.po2-actions [data-po2-tab]{flex:1}
+  .po2-actions .po2-x{position:absolute;top:10px;left:10px}
+  .po2-card .po2-sum{grid-template-columns:1fr 1fr}
+  .po2-card .po2-c{padding:10px 14px}
+}
+.po2-pane>.dxbox,.po2-pane>.rejbox{max-width:none!important;margin-left:0!important;margin-right:0!important}

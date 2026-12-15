@@ -82,16 +82,43 @@
 
   /* ---------- التفاصيل ---------- */
   const TABS = [['overview', 'نظرة عامة'], ['approvals', 'الاعتمادات'], ['receiving', 'الاستلام'], ['invoices', 'الفواتير والسداد'], ['log', 'سجل النشاط']];
-  function summary(o) {
-    const n = next(o), remain = P.poRemaining ? P.poRemaining(o) : Math.max(0, (Number(o.total) || 0) - 0);
-    const cell = (l, v) => `<div class="po2-c"><span>${l}</span><b>${v}</b></div>`;
-    return `<section class="po2-sum nopr" aria-label="ملخص أمر الشراء">
-      ${cell('رقم الأمر', `<span class="num">${E(P.displayNo(o))}</span>`)}
-      ${cell('المورد', E(o.vendorName || NOT_SET))}
-      ${cell('الإجمالي', amt(o.total))}
-      ${cell('المتبقي للسداد', amt(remain))}
-      <div class="po2-c po2-cnext"><span>الإجراء التالي</span><b class="po2-next t-${n.tone}">${E(n.label)}</b>
-        <small>المسؤول: ${E(n.owner)} · المهلة: ${n.due ? `<span class="num">${E(n.due)}</span>` : n.done ? '—' : NOT_SET}${n.alerts && n.alerts.length ? ' · ' + n.alerts.map(E).join(' · ') : ''}</small></div>
+  /* رأس الأمر: بطاقة وحدة ثابتة فوق فيها العنوان والحالة، وزر الخطوة التالية وPDF و«المزيد»، والملخص والتبويبات.
+     أزرار الشريط القديم نفسها (بنفس المعرّفات) تنتقل هنا، فربطها في bindDetail ما يتغير. */
+  function headerCard(o, toolbarHtml, tabsHtml) {
+    const n = next(o), remain = P.poRemaining ? P.poRemaining(o) : 0;
+    const tpl = document.createElement('template'); tpl.innerHTML = toolbarHtml;
+    const btns = [...tpl.content.querySelectorAll('.toolbar-actions button')];
+    const pick = sel => btns.find(b => b.matches(sel));
+    const pdf = btns.find(b => /savePDF\(this\)/.test(b.getAttribute('onclick') || ''));
+    const close = pick('#x');
+    let primary = null, primaryHtml = '';
+    if (n.key === 'signature') primary = pick(/مسؤول/.test(n.label) ? '#o-psg' : '#o-sg') || pick('#o-psg') || pick('#o-sg');
+    else if (n.key === 'receipt') primary = pick('#o-rc');
+    else if (n.key === 'invoice' || n.key === 'payment') primaryHtml = `<button type="button" class="sbtn sbtn-purple" data-po2-tab="invoices">${n.key === 'payment' ? 'تسجيل السداد' : 'تسجيل الفاتورة'}</button>`;
+    else if (pick('#o-cl')) primary = pick('#o-cl');
+    const used = new Set([primary, pdf, close].filter(Boolean));
+    const danger = btns.filter(b => !used.has(b) && b.matches('#o-cn'));
+    const rest = btns.filter(b => !used.has(b) && !danger.includes(b));
+    const asItem = b => { const c = b.cloneNode(true); c.className = 'po2-mi'; c.type = 'button'; c.textContent = c.textContent.replace(/^[✍🖨⬇✉]\s*/u, ''); return c.outerHTML; };
+    if (primary) { primary.className = 'sbtn sbtn-purple po2-primary'; primary.textContent = primary.textContent.replace(/^[✍✉]\s*/u, ''); primaryHtml = primary.outerHTML; }
+    if (pdf) { pdf.className = 'sbtn sbtn-outline po2-pdf'; pdf.textContent = 'حفظ PDF'; }
+    const menu = rest.length || danger.length ? `<details class="po2-more po2-hmore"><summary aria-label="إجراءات أخرى">المزيد ⋯</summary><div class="po2-menu" role="menu">${rest.map(asItem).join('')}${danger.length ? '<hr>' + danger.map(b => asItem(b).replace('class="po2-mi"', 'class="po2-mi danger"')).join('') : ''}</div></details>` : '';
+    const st = (typeof stBadge === 'function' && typeof PO_ST !== 'undefined') ? stBadge(PO_ST, o.status) : '';
+    const cell = (l, v, cls) => `<div class="po2-c ${cls || ''}"><span>${l}</span><b>${v}</b></div>`;
+    return `<section class="po2-card nopr" aria-label="أمر الشراء ${E(P.displayNo(o))}">
+      <div class="po2-top">
+        <div class="po2-title"><span class="po2-kicker">أمر شراء</span><h2><span class="num">${E(P.displayNo(o))}</span></h2>${st}${o.isGroup ? '<span class="p2tag">مجمّع شهري</span>' : ''}${o.signedAt ? '<span class="po2-lock">معتمد وموقّع</span>' : ''}${o.replacedBy ? `<span class="p2tag hold">مستبدل بالأمر ${E(o.replacedBy)}</span>` : ''}</div>
+        <div class="po2-actions">${primaryHtml}${pdf ? pdf.outerHTML : ''}${menu}${close ? `<button class="po2-x" id="x" type="button" aria-label="إغلاق" title="إغلاق">✕</button>` : ''}</div>
+      </div>
+      <div class="po2-sum">
+        ${cell('المورد', E(o.vendorName || NOT_SET))}
+        ${cell('الإدارة الطالبة', E((P.deptName ? P.deptName(o.dept) : o.dept) || NOT_SET))}
+        ${cell('الإجمالي', amt(o.total))}
+        ${cell('المتبقي للسداد', amt(remain))}
+        <div class="po2-c po2-cnext"><span>الإجراء التالي</span><b class="po2-next t-${n.tone}">${E(n.label)}</b>
+          <small>المسؤول: ${E(n.owner)} · المهلة: ${n.due ? `<span class="num">${E(n.due)}</span>` : n.done ? '—' : NOT_SET}${n.alerts && n.alerts.length ? ' · ' + n.alerts.map(E).join(' · ') : ''}</small></div>
+      </div>
+      ${tabsHtml}
     </section>`;
   }
   function approvals(o) {
@@ -104,7 +131,7 @@
     const fresh = P.poFresh(o);
     return `<div class="dxbox nopr"><div class="dxhead"><div><b>الاعتمادات والتوقيعات</b><div class="dxsub">${fresh ? 'التوقيع بالترتيب: مسؤول المشتريات ثم المفوّض بالاعتماد' : 'الأوامر قبل 8 ديسمبر 2026 ما يُتابع توقيعها في النظام'}</div></div></div>
       ${row(roles[0], 0, done0)}${row(roles[1], 1, done1)}
-      <p class="dxsub" style="margin:10px 0 0">أزرار التوقيع في الشريط أعلى الصفحة، والتوقيعات نفسها تطلع في ورقة الأمر تحت «نظرة عامة».</p></div>`;
+      <p class="dxsub" style="margin:10px 0 0">زر التوقيع في رأس الأمر فوق، والتوقيعات نفسها تطلع في ورقة الأمر تحت «نظرة عامة».</p></div>`;
   }
   function receiving(o) {
     const rb = typeof receiptBox === 'function' && o.receipt ? receiptBox(o) : '';
@@ -118,7 +145,7 @@
     const s0 = ST(), cur = (s0 && s0.poTab && s0.poTab.id === o.id) ? s0.poTab.tab : 'overview';
     const pane = (k, html) => `<div class="po2-pane" data-pane="${k}" role="tabpanel" aria-labelledby="po2t-${k}"${k === cur ? '' : ' hidden'}>${html}</div>`;
     const tabs = `<div class="po2-tabs nopr" role="tablist" aria-label="أقسام أمر الشراء">${TABS.map(([k, l]) => `<button type="button" role="tab" id="po2t-${k}" data-po2-tab="${k}" aria-selected="${k === cur}"${k === cur ? '' : ' tabindex="-1"'}>${l}</button>`).join('')}</div>`;
-    return parts.toolbar + summary(o) + tabs
+    return headerCard(o, parts.toolbar, tabs)
       + pane('overview', parts.group + parts.sheet + parts.docs)
       + pane('approvals', approvals(o))
       + pane('receiving', receiving(o) + parts.match + parts.evalBox)
@@ -143,7 +170,8 @@
     const s0 = ST(); if (s0 && s0.ov && s0.ov.type === 'po') s0.poTab = { id: s0.ov.id, tab };
   }
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-po2-tab]'); if (t) { showTab(t.dataset.po2Tab); return; }
+    const mi = e.target.closest('.po2-mi'); if (mi) { const d = mi.closest('details'); if (d) setTimeout(() => { d.open = false; }, 0); }
+    const t = e.target.closest('[data-po2-tab]'); if (t) { showTab(t.dataset.po2Tab); const c = t.closest('.ov'); if (c && !t.closest('.po2-tabs')) c.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     const op = e.target.closest('[data-po2-open]');
     if (op) { e.preventDefault(); e.stopPropagation(); const x = byRef(op.dataset.po2Open); if (x && typeof openPO === 'function') { const d = op.closest('details'); if (d) d.open = false; openPO(x.id); } return; }
     const pr = e.target.closest('[data-po2-pr]');
