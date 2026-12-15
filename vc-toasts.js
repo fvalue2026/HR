@@ -1,4 +1,4 @@
-/* vc-toasts.js — إشعارا مدار قيمة المعتمدان (بطاقة لافندر مربعة على يمين الشاشة من تحت):
+/* vc-toasts.js — إشعارا مدار قيمة المعتمدان (بطاقة صغيرة فاتحة أسفل يمين الشاشة، التنسيق في vc-toasts.css):
    1) أهم ما يحتاج الانتباه اليوم: مرة واحدة عند أول فتح للرئيسية في اليوم، وبس إذا فيه
       شيء يحتاج انتباه فعلًا، من ملخص اليوم الحالي (morningItems) دون أرقام جديدة.
    2) طلب جديد وصل: لحظة وصول سجل جديد أثناء الوجود داخل المنصة، من «جديدة اليوم»
@@ -25,21 +25,30 @@
     var t = queue.shift();
     showing = true;
     var el = document.createElement('div');
-    el.className = 'vc-toast';
-    el.setAttribute('role', 'status');
+    var tone = TONES[t.tone] ? t.tone : 'info';
+    el.className = 'vc-toast tone-' + tone;
+    el.setAttribute('role', tone === 'warn' ? 'alert' : 'status');
     el.innerHTML =
-      '<div class="vt-head"><span class="vt-dot" aria-hidden="true"><i></i></span>' +
+      '<span class="vt-ico" aria-hidden="true">' + TONES[tone].ico + '</span>' +
+      '<div class="vt-body"><span class="vt-lbl">' + TONES[tone].label + '</span>' +
       '<h3>' + esc(t.title) + '</h3>' +
-      '<button type="button" class="vt-x" aria-label="إغلاق الإشعار">×</button></div>' +
       '<div class="vt-rows">' + t.rows.map(function (r) {
         return '<div class="vt-row">' + esc(r) + '</div>';
       }).join('') + '</div>' +
-      '<button type="button" class="vt-act">' + esc(t.action) + '</button>';
+      '<button type="button" class="vt-act">' + esc(t.action) + '</button></div>' +
+      '<button type="button" class="vt-x" aria-label="إغلاق الإشعار">×</button>';
     document.body.appendChild(el);
+    document.body.style.setProperty('--vt-h', (el.offsetHeight + 12) + 'px');
     el.querySelector('.vt-x').onclick = function () { dismiss(el); };
     el.querySelector('.vt-act').onclick = function () { dismiss(el); t.onAction(); };
     el._timer = setTimeout(function () { dismiss(el); }, t.duration || 9000);
   }
+  /* حالة الإشعار: اللون في الأيقونة والوسم بس (info بنفسجي، success أخضر، warn كهرماني) */
+  var TONES = {
+    info: { label: 'إشعار', ico: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>' },
+    success: { label: 'تم', ico: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.6 2.5L16 9.5"/></svg>' },
+    warn: { label: 'تنبيه', ico: '<svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17h.01"/></svg>' }
+  };
   function push(t) {
     if (queue.length >= 3) return; /* لا تكديس: الزائد يبقى في «جديدة اليوم» */
     queue.push(t);
@@ -66,7 +75,7 @@
     attentionDone = true;
     X.lsSet(DAY_KEY, today());
     push({
-      title: 'أهم ما يحتاج الانتباه اليوم', rows: rows, action: 'فتح يحتاج متابعة',
+      title: 'أهم ما يحتاج الانتباه اليوم', rows: rows, action: 'فتح يحتاج متابعة', tone: 'warn',
       duration: 12000,
       onAction: function () { location.hash = '#follow-up'; }
     });
@@ -99,7 +108,7 @@
       push({
         title: 'سجلات جديدة وصلت',
         rows: [fresh.length + ' سجلات جديدة في المنصة', 'التفاصيل في «جديدة اليوم»'],
-        action: 'فتح جديدة اليوم',
+        action: 'فتح جديدة اليوم', tone: 'info',
         onAction: function () { location.hash = '#new-today'; }
       });
       return;
@@ -108,7 +117,7 @@
       push({
         title: item.group === 'المشتريات' ? 'طلب جديد وصل' : 'جديد في ' + item.group,
         rows: [item.title, item.meta || 'وصل الآن وبانتظار المراجعة'],
-        action: 'فتح السجل',
+        action: 'فتح السجل', tone: 'info',
         onAction: function () { openRecord(item); }
       });
     });

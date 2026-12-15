@@ -1,40 +1,48 @@
-/* vc-toasts.css — إشعارا مدار قيمة المعتمدان: بطاقة مربعة أكثر لا مستطيلة،
-   لافندر واضحة، على يمين الشاشة من تحت. للرجوع: حذف سطر ربطها من dashboard.html. */
-.vc-toast{position:fixed;bottom:26px;right:26px;z-index:80;width:308px;min-height:262px;
-  display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:18px;
-  background:linear-gradient(150deg,#F1EBFD,#DCD0F6);color:#2b1a4d;
-  border:2px solid #b7a3e6;border-top:7px solid #442182;
-  box-shadow:0 22px 48px rgba(68,33,130,.36);
+/* vc-toasts.css — إشعار مدار قيمة أسفل يمين الشاشة (تصميم ديسمبر 2026):
+   بطاقة صغيرة فاتحة، إطار لافندر رفيع، زوايا 12px وظل ناعم. الأيقونة يمين، والعنوان العريض تحتها الرسالة،
+   وزر الإغلاق يسار. لون الحالة في الأيقونة والوسم بس، والخلفية محايدة.
+   الحالات: info بنفسجي، success أخضر، warn كهرماني. للرجوع: حذف سطر ربطه من dashboard.html. */
+.vc-toast{--vt-tone:#442182;--vt-tint:#EDE6FA;
+  position:fixed;bottom:24px;right:24px;z-index:80;width:min(360px,calc(100vw - 48px));box-sizing:border-box;
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:4px 12px;
+  padding:14px 14px 14px 12px;border-radius:12px;direction:rtl;text-align:right;
+  background:light-dark(#FFFFFF,#1E1733);color:light-dark(#2B1A4D,#EEE8FC);
+  border:1px solid light-dark(#DCD0F6,rgba(201,184,236,.24));
+  box-shadow:0 12px 32px -14px rgba(46,22,96,.32),0 2px 6px rgba(46,22,96,.07);
   font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;
-  animation:vc-toast-rise .55s cubic-bezier(.2,.9,.25,1.12)}
-.vc-toast.leaving{transition:opacity .3s ease,transform .3s ease;opacity:0;transform:translateY(24px)}
-@keyframes vc-toast-rise{from{opacity:0;transform:translateY(64px)}to{opacity:1;transform:translateY(0)}}
-.vc-toast .vt-head{display:flex;align-items:flex-start;gap:12px}
-.vc-toast .vt-dot{position:relative;width:42px;height:42px;flex-shrink:0;border-radius:50%;
-  background:radial-gradient(circle at 34% 28%,#cdb4f5,#6a3fc0 72%);display:grid;place-items:center}
-.vc-toast .vt-dot i{width:10px;height:10px;border-radius:50%;background:#ffd678;box-shadow:0 0 10px #ffd678}
-.vc-toast .vt-dot::after{content:'';position:absolute;inset:-5px;border:2px solid rgba(255,214,120,.55);
-  border-radius:50%;animation:vc-toast-pulse 1.8s ease-out infinite}
-@keyframes vc-toast-pulse{0%{transform:scale(.82);opacity:1}100%{transform:scale(1.18);opacity:0}}
-.vc-toast h3{font-size:19px;font-weight:700;color:#2b1a4d;line-height:1.5;padding-top:4px;margin:0}
-.vc-toast .vt-x{margin-inline-start:auto;flex-shrink:0;width:36px;height:36px;border-radius:10px;
-  border:1.5px solid #b7a3e6;background:#fff;color:#442182;font-size:17px;font-weight:700;cursor:pointer}
-.vc-toast .vt-rows{display:flex;flex-direction:column;gap:9px}
-.vc-toast .vt-row{background:rgba(255,255,255,.62);border:1.5px solid rgba(183,163,230,.75);
-  border-radius:12px;padding:11px 14px;font-size:15px;font-weight:600;color:#3d2a66;line-height:1.55}
-.vc-toast .vt-act{margin-top:auto;width:100%;background:#442182;color:#fff;border:0;border-radius:12px;
-  padding:13px 18px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;
-  box-shadow:0 8px 18px rgba(68,33,130,.30)}
-.vc-toast .vt-act:hover{background:#371a6b}
-.vc-toast .vt-x:focus-visible,.vc-toast .vt-act:focus-visible{outline:3px solid #442182;outline-offset:2px}
-@media(max-width:640px){
-  .vc-toast{bottom:14px;right:14px;width:min(300px,calc(100vw - 64px));min-height:252px;padding:18px}
-  .vc-toast h3{font-size:18px}
-  .vc-toast .vt-row{font-size:14.5px}
+  animation:vt-in 200ms cubic-bezier(.2,.7,.3,1) both}
+.vc-toast.tone-success{--vt-tone:#18794E;--vt-tint:#E8F5EE}
+.vc-toast.tone-warn{--vt-tone:#9A5B00;--vt-tint:#FFF4DF}
+.vc-toast.leaving{transition:opacity 160ms ease,transform 160ms ease;opacity:0;transform:translateY(6px)}
+@keyframes vt-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* الأيقونة يمين */
+.vc-toast .vt-ico{grid-row:1;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+  background:light-dark(var(--vt-tint),color-mix(in srgb,var(--vt-tone) 22%,transparent));color:light-dark(var(--vt-tone),#fff)}
+.vc-toast .vt-ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* الوسم والعنوان والرسالة */
+.vc-toast .vt-body{grid-column:2;min-width:0;display:flex;flex-direction:column;gap:2px}
+.vc-toast .vt-lbl{font-size:11.5px;font-weight:600;color:light-dark(var(--vt-tone),color-mix(in srgb,var(--vt-tone) 45%,#fff));line-height:1.4}
+.vc-toast h3{margin:0!important;font-size:14.5px!important;font-weight:700!important;line-height:1.5;color:light-dark(#2B1A4D,#F4F0FD)!important;overflow-wrap:anywhere}
+.vc-toast .vt-rows{display:flex;flex-direction:column;gap:1px;margin-top:2px}
+.vc-toast .vt-row{font-size:13px;font-weight:400;line-height:1.6;color:light-dark(#5B4C7A,#C9BDEA);overflow-wrap:anywhere}
+.vc-toast .vt-act{justify-self:start;align-self:start;margin-top:6px;padding:0;border:0;background:none;cursor:pointer;
+  font:inherit;font-size:13px;font-weight:600;color:light-dark(#442182,#D9CEFA);text-decoration:underline;text-underline-offset:3px;text-decoration-color:light-dark(rgba(68,33,130,.35),rgba(217,206,250,.4))}
+.vc-toast .vt-act:hover{text-decoration-color:currentColor}
+/* زر الإغلاق يسار */
+.vc-toast .vt-x{grid-column:3;grid-row:1;width:28px;height:28px;margin:-4px 0 0 -4px;border-radius:8px;border:0;cursor:pointer;
+  background:transparent;color:light-dark(#7A6A99,#B7A8E6);font-size:17px;line-height:1;display:grid;place-items:center}
+.vc-toast .vt-x:hover{background:light-dark(#F3EEFC,rgba(255,255,255,.08));color:light-dark(#442182,#fff)}
+.vc-toast .vt-x:focus-visible,.vc-toast .vt-act:focus-visible{outline:2px solid #7A5BC4;outline-offset:2px}
+
+/* الجوال: هوامش 16px، وفوق المنطقة الآمنة أسفل الشاشة */
+@media (max-width:640px){
+  .vc-toast{left:16px;right:16px;width:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  /* الإشعارات الصغيرة (حفظ، خطأ...) تطلع فوقه بدل ما تتراكب عليه */
+  body:has(.vc-toast) .toasts{bottom:calc(16px + env(safe-area-inset-bottom,0px) + var(--vt-h,140px))}
 }
 @media (prefers-reduced-motion:reduce){
   .vc-toast{animation:none}
   .vc-toast.leaving{transition:none;transform:none}
-  .vc-toast .vt-dot::after{animation:none}
 }
 @media print{.vc-toast{display:none}}
