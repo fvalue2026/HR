@@ -169,3 +169,13 @@
   .po2-card .po2-c{padding:10px 14px}
 }
 .po2-pane>.dxbox,.po2-pane>.rejbox{max-width:none!important;margin-left:0!important;margin-right:0!important}
+/* طلب الشراء: ورقته أضيق (760px)، فالرأس والتبويبات بنفس عرضها */
+.ov .po2-card.po2-w760,.ov .po2-pane.po2-w760{max-width:760px}
+.po2-link{all:unset;cursor:pointer;color:light-dark(#442182,#D9CEFA);font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-color:light-dark(rgba(68,33,130,.3),rgba(217,206,250,.35));font-variant-numeric:tabular-nums}
+.po2-link:hover{text-decoration-color:currentColor}
+.po2-link:focus-visible{outline:2px solid #7A5BC4;outline-offset:2px;border-radius:4px}
+.po2-purp{max-width:260px;line-height:1.55}
+.po2-actions .po2-reject{color:#B42318!important;border-color:light-dark(#F3C9C4,rgba(244,154,146,.35))!important}
+@media (max-width:760px){.po2-actions .po2-reject{flex:0 0 auto}}
+.po2-link{white-space:nowrap}
+.po2-ev{white-space:nowrap;color:light-dark(#9A5B00,#F5C26B);font-weight:600}

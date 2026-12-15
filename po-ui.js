@@ -1,5 +1,6 @@
 /* =====================================================================
    po-ui.js — توحيد واجهة أوامر الشراء في مكتب المشتريات (ديسمبر 2026)
+   - طلبات الشراء بنفس الشكل (prTable وprWrapDetail): الإجراء التالي من PROC.prStage أو من أمر الشراء المرتبط.
    - القائمة: رقم الأمر، المورد، الإدارة الطالبة، الإجمالي، الإجراء التالي، المسؤول عنه، موعد التوريد، وقائمة إجراءات واحدة.
    - التفاصيل: ملخص صغير فوق (الرقم، المورد، الإجمالي، المتبقي، الإجراء التالي)، وتبويبات:
      نظرة عامة، الاعتمادات، الاستلام، الفواتير والسداد، سجل النشاط.
@@ -163,11 +164,101 @@
     return '';
   }
 
+
+  /* =====================================================================
+     طلبات الشراء بنفس الواجهة: القائمة، ورأس الطلب، والتبويبات
+     ===================================================================== */
+  const PR_OWNER = { approval: 'المشتريات (الاعتماد)', order: 'المشتريات (إصدار أمر الشراء)' };
+  function prNext(p) {
+    const s0 = ST() || {}, pos = (s0.pos || []).filter(o => o.prId === p.id && o.status !== 'cancelled');
+    if (p.status === 'rejected') return { label: 'مرفوض', owner: '—', due: '', tone: 'off', done: true };
+    const st = P.prStage(p);
+    if (st) {
+      if (p.onHold) return { label: 'موقوف مؤقتًا', owner: 'المشتريات', due: p.holdUntil || '', tone: 'off', key: st.key, sub: p.holdUntil ? 'المتابعة: ' + p.holdUntil : '' };
+      const left = st.target != null && st.age != null ? Math.max(0, st.target - (st.baseAge || 0)) : null;
+      const due = st.started && left != null ? addBusinessDays(st.started, left) : '';
+      return { label: st.label, owner: PR_OWNER[st.key] || NOT_SET, due, tone: st.late ? 'late' : st.near ? 'near' : 'act', key: st.key };
+    }
+    const open = pos.map(o => ({ o, n: next(o) })).find(x => !x.n.done);
+    if (open) return Object.assign({}, open.n, { label: open.n.label, sub: 'أمر الشراء ' + P.displayNo(open.o) });
+    if (pos.length) return { label: 'مكتمل', owner: '—', due: '', tone: 'ok', done: true };
+    return { label: 'لا إجراء مطلوب', owner: '—', due: '', tone: 'off', done: true };
+  }
+  function prRowMenu(p, pos) {
+    const links = pos.map(o => `<button type="button" data-po2-open="${E(o.id)}">فتح أمر الشراء ${E(P.displayNo(o))}</button>`);
+    links.push(`<button type="button" data-po2-copy="${E(P.displayNo(p))}">نسخ رقم الطلب</button>`);
+    return `<details class="po2-more" onclick="event.stopPropagation()"><summary aria-label="إجراءات أخرى للطلب ${E(P.displayNo(p))}" title="إجراءات أخرى">⋯</summary><div class="po2-menu" role="menu">${links.join('')}</div></details>`;
+  }
+  function prTable(list, evalCellFn) {
+    if (!list.length) return '<div class="empty">ما فيه طلبات تطابق الفلاتر.</div>';
+    const s0 = ST() || {};
+    const st = (typeof stBadge === 'function' && typeof PR_ST !== 'undefined') ? p => stBadge(PR_ST, p.status) : () => '';
+    return `<div class="po2-list"><table class="po2t"><thead><tr><th>رقم الطلب</th><th>مقدّم الطلب</th><th>الإدارة الطالبة</th><th>الغرض</th><th>الإجراء التالي</th><th>المسؤول</th><th>تقييم الموظف</th><th class="po2-act"><span class="sr">إجراءات</span></th></tr></thead><tbody>` +
+      list.map(p => {
+        const n = prNext(p), pos = (s0.pos || []).filter(o => o.prId === p.id), dept = P.deptName ? P.deptName(p.dept) : p.dept;
+        const purpose = String(p.purpose || '').trim();
+        return `<tr class="click" data-pr="${E(p.id)}">
+          <td data-l="رقم الطلب"><a class="po2-no" href="#requests" data-po2-pr="${E(p.id)}">${E(P.displayNo(p))}</a>
+            <div class="po2-sub">${st(p)}${p.date ? ` <span class="num">${E(p.date)}</span>` : ''}</div></td>
+          <td data-l="مقدّم الطلب">${E(p.requester || NOT_SET)}</td>
+          <td data-l="الإدارة الطالبة">${E(dept || NOT_SET)}</td>
+          <td data-l="الغرض" class="po2-purp" title="${E(purpose)}"><div class="po2-nx">${E(purpose.length > 70 ? purpose.slice(0, 70) + '…' : purpose || '—')}<div class="po2-sub">${(p.items || []).length} ${(p.items || []).length > 2 && (p.items || []).length < 11 ? 'أصناف' : 'صنف'}</div></div></td>
+          <td data-l="الإجراء التالي"><div class="po2-nx"><span class="po2-next t-${n.tone}">${E(n.label)}</span>${n.sub ? `<div class="po2-sub">${E(n.sub)}</div>` : ''}${n.due ? `<div class="po2-sub">المهلة: <span class="num">${E(n.due)}</span></div>` : !n.done ? `<div class="po2-sub">المهلة: <span class="po2-unset">${NOT_SET}</span></div>` : ''}</div></td>
+          <td data-l="المسؤول">${n.owner === NOT_SET ? `<span class="po2-unset">${NOT_SET}</span>` : E(n.owner)}</td>
+          <td data-l="تقييم الموظف">${evalCellFn ? evalCellFn(p) : '—'}</td>
+          <td class="po2-act">${prRowMenu(p, pos)}</td></tr>`;
+      }).join('') + '</tbody></table></div>';
+  }
+  function prWrapDetail(p, parts) {
+    const s0 = ST() || {}, pos = (s0.pos || []).filter(o => o.prId === p.id).sort((x, y) => String(x.no).localeCompare(String(y.no)));
+    const n = prNext(p);
+    const tpl = document.createElement('template'); tpl.innerHTML = parts.toolbar;
+    const btns = [...tpl.content.querySelectorAll('.toolbar-actions button')].filter(b => !b.hasAttribute('data-gopo'));
+    const pick = sel => btns.find(b => b.matches(sel));
+    const pdf = btns.find(b => /savePDF\(this\)/.test(b.getAttribute('onclick') || '')), close = pick('#x');
+    const primary = pick('#a-ok') || pick('#a-po'), reject = pick('#a-no');
+    const used = new Set([primary, reject, pdf, close].filter(Boolean));
+    const danger = btns.filter(b => !used.has(b) && b.matches('#a-del'));
+    const rest = btns.filter(b => !used.has(b) && !danger.includes(b));
+    const asItem = (b, cls) => { const c = b.cloneNode(true); c.className = 'po2-mi' + (cls ? ' ' + cls : ''); c.type = 'button'; c.textContent = c.textContent.replace(/^[✍🖨⬇✉⏸▶]\s*/u, ''); return c.outerHTML; };
+    let actions = '';
+    if (primary) { primary.className = 'sbtn sbtn-purple po2-primary'; actions += primary.outerHTML; }
+    if (reject) { reject.className = 'sbtn sbtn-outline po2-reject'; actions += reject.outerHTML; }
+    if (pdf) { pdf.className = 'sbtn sbtn-outline po2-pdf'; pdf.textContent = 'حفظ PDF'; actions += pdf.outerHTML; }
+    if (rest.length || danger.length) actions += `<details class="po2-more po2-hmore"><summary aria-label="إجراءات أخرى">المزيد ⋯</summary><div class="po2-menu" role="menu">${rest.map(b => asItem(b)).join('')}${danger.length ? (rest.length ? '<hr>' : '') + danger.map(b => asItem(b, 'danger')).join('') : ''}</div></details>`;
+    if (close) actions += `<button class="po2-x" id="x" type="button" aria-label="إغلاق" title="إغلاق">✕</button>`;
+    const st = (typeof stBadge === 'function' && typeof PR_ST !== 'undefined') ? stBadge(PR_ST, p.status) : '';
+    const cell = (l, v, cls) => `<div class="po2-c ${cls || ''}"><span>${l}</span><b>${v}</b></div>`;
+    const posCell = pos.length ? pos.map(o => `<button type="button" class="po2-link" data-po2-open="${E(o.id)}">${E(P.displayNo(o))}</button>`).join(' ') : `<span class="po2-unset">لا يوجد</span>`;
+    const TABS_PR = [['overview', 'نظرة عامة'], ['orders', `أوامر الشراء${pos.length ? ' (' + pos.length + ')' : ''}`], ...(parts.evalBox ? [['eval', 'تقييم الموظف']] : []), ['log', 'سجل النشاط']];
+    /* نموذج تقييم الموظف (للموظف صاحب الطلب) يفتح على تبويبه مباشرة عشان ما يضيع */
+    const def = parts.evalBox && /id="evbox"/.test(parts.evalBox) ? 'eval' : 'overview';
+    const cur = (s0.prTab && s0.prTab.id === p.id && TABS_PR.some(t => t[0] === s0.prTab.tab)) ? s0.prTab.tab : def;
+    const tabs = `<div class="po2-tabs" role="tablist" aria-label="أقسام طلب الشراء">${TABS_PR.map(([k, l]) => `<button type="button" role="tab" id="po2t-${k}" data-po2-tab="${k}" aria-selected="${k === cur}"${k === cur ? '' : ' tabindex="-1"'}>${l}</button>`).join('')}</div>`;
+    const pane = (k, html) => `<div class="po2-pane po2-w760" data-pane="${k}" role="tabpanel" aria-labelledby="po2t-${k}"${k === cur ? '' : ' hidden'}>${html}</div>`;
+    const orders = pos.length ? `<div class="dxbox nopr"><div class="dxhead"><div><b>أوامر الشراء المرتبطة</b><div class="dxsub">اضغطي الأمر لفتحه</div></div></div>${table(pos)}</div>` : `<div class="dxbox nopr"><div class="dxsub">ما صدر أمر شراء لهذا الطلب بعد.</div></div>`;
+    const card = `<section class="po2-card po2-w760 nopr" aria-label="طلب الشراء ${E(P.displayNo(p))}">
+      <div class="po2-top"><div class="po2-title"><span class="po2-kicker">طلب شراء</span><h2><span class="num">${E(P.displayNo(p))}</span></h2>${st}${p.onHold ? '<span class="p2tag hold">موقوف مؤقتًا</span>' : ''}</div><div class="po2-actions">${actions}</div></div>
+      <div class="po2-sum">
+        ${cell('مقدّم الطلب', E(p.requester || NOT_SET))}
+        ${cell('الإدارة الطالبة', E((P.deptName ? P.deptName(p.dept) : p.dept) || NOT_SET))}
+        ${cell('تاريخ الطلب', p.date ? `<span class="num">${E(p.date)}</span>` : NOT_SET)}
+        ${cell('أوامر الشراء', posCell)}
+        <div class="po2-c po2-cnext"><span>الإجراء التالي</span><b class="po2-next t-${n.tone}">${E(n.label)}</b>
+          <small>${n.sub ? E(n.sub) + ' · ' : ''}المسؤول: ${E(n.owner)} · المهلة: ${n.due ? `<span class="num">${E(n.due)}</span>` : n.done ? '—' : NOT_SET}</small></div>
+      </div>${tabs}</section>`;
+    return card + (parts.rejBox || '')
+      + pane('overview', parts.sheet + (parts.rejNote || '') + (parts.docs || ''))
+      + pane('orders', orders)
+      + (parts.evalBox ? pane('eval', parts.evalBox) : '')
+      + pane('log', parts.log);
+  }
+
   function showTab(tab) {
     const L = document.getElementById('layer'); if (!L) return;
     L.querySelectorAll('[data-po2-tab]').forEach(b => { const on = b.dataset.po2Tab === tab; b.setAttribute('aria-selected', on); if (on) b.removeAttribute('tabindex'); else b.tabIndex = -1; });
     L.querySelectorAll('.po2-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
-    const s0 = ST(); if (s0 && s0.ov && s0.ov.type === 'po') s0.poTab = { id: s0.ov.id, tab };
+    const s0 = ST(); if (s0 && s0.ov && s0.ov.type === 'po') s0.poTab = { id: s0.ov.id, tab }; if (s0 && s0.ov && s0.ov.type === 'pr') s0.prTab = { id: s0.ov.id, tab };
   }
   document.addEventListener('click', e => {
     const mi = e.target.closest('.po2-mi'); if (mi) { const d = mi.closest('details'); if (d) setTimeout(() => { d.open = false; }, 0); }
@@ -192,5 +283,5 @@
   window.addEventListener('beforeprint', () => showTab('overview'));
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wrapPrint); else wrapPrint();
 
-  window.POUI = { next, table, head, wrapDetail, groupBox, showTab, NOT_SET };
+  window.POUI = { next, table, head, wrapDetail, groupBox, showTab, prNext, prTable, prWrapDetail, NOT_SET };
 })();
