@@ -1281,13 +1281,13 @@ function managementCsv(d) {
 function managementReportHtml(mm) {
   const d = managementData(mm), X = DASH();
   const money = n => fmt(n, 2);
-  const T = (cols, rows) => rows.length ? `<table><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="mut">لا توجد بيانات.</p>';
+  const T = (cols, rows) => rows.length ? `<table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="mut">لا توجد بيانات.</p>';
   const box = (l, v, s = '') => `<div class="box"><div class="l">${esc(l)}</div><div class="v">${v}</div>${s ? `<div class="s">${esc(s)}</div>` : ''}</div>`;
   const kpi = (X && X.K_DEF && d.kpiMonth && d.kpiYear) ? T(['المؤشر', 'المستهدف', d.label, `تراكمي ${d.y}`],
     X.K_DEF.map((def, i) => [esc(def.name), esc(def.tgt), esc(X.kCell ? X.kCell(d.mm, i, d.kpiMonth.vals[i]) : X.kFmt(i, d.kpiMonth.vals[i])), esc(X.kFmt(i, d.kpiYear.vals[i]))])) : '<p class="mut">لا توجد بيانات مؤشرات.</p>';
   const budget = d.budget ? T(['التصنيف', 'الميزانية', 'المصروف', 'المتبقي', 'النسبة'],
     d.budget.map(r => [esc(r.category), fmt(r.budget, 0), fmt(r.used, 0), fmt(r.remaining, 0), r.pct == null ? '—' : r.pct.toFixed(1) + '%'])) : '<p class="mut">لا ميزانية معروضة لهذه الفترة في المنصة.</p>';
-  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير الإدارة — ${esc(d.label)}</title>
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير الإدارة — ${esc(d.label)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet"><style>
 *{box-sizing:border-box}body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;max-width:920px;margin:28px auto;color:#1B1530;line-height:1.65;padding:0 16px;background:#fff}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:3px solid #442182;padding-bottom:14px}.hd img{width:210px;max-width:42vw;height:auto;max-height:64px;object-fit:contain}
@@ -1299,7 +1299,8 @@ footer{display:flex;justify-content:space-between;gap:12px;border-top:1px solid 
 @media(max-width:700px){.boxes{grid-template-columns:1fr 1fr}.hd{align-items:flex-start}table{font-size:12px}}
 @media print{body{margin:0;max-width:none}.pb{display:none}@page{size:A4;margin:12mm}h2{break-after:avoid}table,.boxes{break-inside:auto}}
 </style></head><body>
-${d.exec && window.EXEC_REPORT ? EXEC_REPORT.page(d.exec) : ''}
+${window.EXEC_REPORT?.preview?.('تقرير الإدارة · '+d.label,!!d.exec)||'<div class="pb"><button onclick="print()">طباعة أو حفظ PDF</button></div>'}
+${d.exec && window.EXEC_REPORT ? EXEC_REPORT.page(d.exec) : ''}<div class="report-details">
 <header class="hd"><div><h1>تقرير الإدارة — ${esc(d.label)}</h1><div class="mut">قيمة المالية · الموارد البشرية والمشتريات · تاريخ الإصدار ${esc(dateAr(today()))}</div></div><img src="${LOGO}" alt="قيمة المالية"></header>
 <h2>الملخص</h2><div class="boxes">
 ${box('طلبات الشراء', d.prMonth.length, `بانتظار الاعتماد ${d.prStatus.new || 0}`)}
@@ -1327,7 +1328,7 @@ ${box('فعاليات الشهر', d.events.length, `${d.events.filter(evIsDone)
 ${box('رضا الانضمام', d.onb.avg == null ? '—' : d.onb.avg.toFixed(2), d.onb.scores ? `من 5 · ${d.onb.scores} رد` : 'لا ردود في الشهر')}</div>
 <p class="mut">تقييم الموظف النهائي لعملية الشراء: ${d.procEval.avg == null ? '—' : d.procEval.avg.toFixed(2)} من 5 · ${d.procEval.count} تقييم · نسبة الاستجابة ${d.procEval.eligible ? Math.round(d.procEval.count / d.procEval.eligible * 100) : 0}%.</p>
 <footer><span>تقرير الإدارة — قيمة المالية</span><span dir="ltr">Value Capital · Internal Use Only</span></footer>
-<div class="pb"><button onclick="print()">طباعة أو حفظ PDF</button></div></body></html>`;
+</div></body></html>`;
 }
 function openManagementPrint(mm) {
   const html = managementReportHtml(mm), name = `تقرير-الإدارة-${repMonth(mm)}.html`;
@@ -1341,11 +1342,11 @@ PAGES['management-report'] = {
     const mm = repMonth(S.reportMonth || today().slice(0, 7)); S.reportMonth = mm;
     const d = managementData(mm);
     const rows = managementSummaryRows(d);
-    return head('تصدير تقرير الإدارة', 'اختر الشهر، راجع الملخص، ثم اطبع أو احفظ PDF أو نزّل Excel أو CSV. التصدير يبدأ بضغطتك فقط.') +
+    return head('تقرير الإدارة', 'اختر فترة التقرير ثم راجع الملخص وحدد صيغة التصدير.') +
       `<section class="card pad vc-report-tools">
-        <label class="f"><span>الشهر والسنة</span><input class="inp" type="month" id="mgMonth" value="${esc(mm)}"></label>
+        <label class="f"><span>الشهر والسنة</span><input class="inp" type="month" required dir="ltr" id="mgMonth" value="${esc(mm)}"></label>
         <div class="actions">
-          <button class="btn pri" data-act="mgPrint">${ico('file')}طباعة / PDF</button>
+          <button class="btn pri" data-act="mgPrint">${ico('file')}معاينة وطباعة PDF</button>
           <button class="btn" data-act="mgExcel">${ico('download')}Excel</button>
           <button class="btn" data-act="mgCsv">${ico('download')}CSV للملخص</button>
         </div>
@@ -1363,11 +1364,19 @@ PAGES['management-report'] = {
   },
   mount(root) {
     const input = $('#mgMonth', root);
-    if (input) input.onchange = () => { S.reportMonth = repMonth(input.value); render(); };
+    if (input) input.onchange = () => {
+      if (!input.reportValidity()) return;
+      S.reportMonth = input.value;
+      render();
+    };
+    const run = action => () => {
+      if (!input.reportValidity()) return;
+      action(input.value);
+    };
     onAct(root, {
-      mgPrint: () => openManagementPrint(S.reportMonth),
-      mgExcel: () => exportXlsx(`تقرير-الإدارة-${repMonth(S.reportMonth)}.xlsx`, managementSheets(managementData(S.reportMonth))),
-      mgCsv: () => saveFile(`ملخص-تقرير-الإدارة-${repMonth(S.reportMonth)}.csv`, new Blob([managementCsv(managementData(S.reportMonth))], { type: 'text/csv;charset=utf-8' }))
+      mgPrint: run(openManagementPrint),
+      mgExcel: run(mm => exportXlsx(`تقرير-الإدارة-${mm}.xlsx`, managementSheets(managementData(mm)))),
+      mgCsv: run(mm => saveFile(`ملخص-تقرير-الإدارة-${mm}.csv`, new Blob([managementCsv(managementData(mm))], { type: 'text/csv;charset=utf-8' })))
     });
   }
 };
@@ -2896,13 +2905,18 @@ function reportDlg() { location.hash = 'management-report'; }
 /* التقارير الشهرية من لوحة المشتريات والعهدة: تنفتح في تبويب جديد للطباعة أو الحفظ PDF */
 function monthRepDlg(kind) {
   const d = new Date(), m0 = (d.getDate() <= 7 ? new Date(d.getFullYear(), d.getMonth() - 1, 1) : d), mv = `${m0.getFullYear()}-${String(m0.getMonth() + 1).padStart(2, '0')}`;
-  openModal('التقرير الشهري', `<label class="f">الشهر<input class="inp" type="month" id="mrM" value="${mv}"></label>
-    <div class="f" style="margin-top:12px">التقرير<div class="seg" id="mrK" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
-      <label class="btn"><input type="radio" name="mrk" value="proc" ${kind !== 'cust' ? 'checked' : ''}> تقرير المشتريات</label>
-      <label class="btn"><input type="radio" name="mrk" value="cust" ${kind === 'cust' ? 'checked' : ''}> تقرير العهدة</label></div></div>
-    <p class="hint">ينفتح في تبويب جديد، ومنه تطبعينه أو تحفظينه PDF.</p>`,
-    `<span></span><span class="actions"><button class="btn" data-close>إلغاء</button><button class="btn pri keep" id="mrGo">${ico('file')}فتح التقرير</button></span>`,
-    m => { $('#mrGo', m).onclick = () => { const X = DASH(); if (!X) return; const v = $('#mrM', m).value || mv, kk = ($('input[name=mrk]:checked', m) || {}).value || kind;
+  openModal('إعداد التقرير الشهري', `<fieldset class="report-choice"><legend>نوع التقرير</legend>
+
+      <label><input type="radio" name="mrk" value="proc" ${kind !== 'cust' ? 'checked' : ''}> تقرير المشتريات</label>
+      <label><input type="radio" name="mrk" value="cust" ${kind === 'cust' ? 'checked' : ''}> تقرير العهدة</label></fieldset>
+    <div class="report-controls"><label class="f"><span>الشهر والسنة</span><input class="inp" type="month" required dir="ltr" id="mrM" value="${mv}"></label></div>
+    <p class="hint">تفتح المعاينة في تبويب جديد للطباعة أو الحفظ بصيغة PDF.</p>`,
+    `<span></span><span class="actions"><button class="btn" data-close>إلغاء</button><button class="btn pri keep" id="mrGo">${ico('file')}معاينة التقرير</button></span>`,
+    m => { $('#mrGo', m).onclick = () => {
+      const X = DASH(), input = $('#mrM', m);
+      if (!input.reportValidity()) return;
+      if (!X || !X.ready()) { toast('انتظر اكتمال تحميل بيانات التقرير', 'warn'); return; }
+      const v = input.value, kk = $('input[name=mrk]:checked', m).value;
       const html = X.report(kk, v), name = `${kk === 'cust' ? 'تقرير-العهدة' : 'تقرير-المشتريات'}-${v}.html`, url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
       const w = window.open(url, '_blank'); if (!w) saveFile(name, html); setTimeout(() => URL.revokeObjectURL(url), 60000); closeModal(); }; });
 }
