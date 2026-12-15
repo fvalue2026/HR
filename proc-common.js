@@ -445,7 +445,8 @@
   const DEPTS = DEPT_LIST.map(d => d[1]);
   /* الأسماء القديمة في قائمة أوامر الشراء ← إدارة التقرير. «الشؤون القانونية» ما لها مقابل بعد، فتطلع «غير مربوطة» */
   const DEPT_OLD = { 'الموارد البشرية': 'HR & Administration', 'المشتريات': 'HR & Administration', 'تقنية المعلومات': 'Operations & IT', 'العمليات': 'Operations & IT',
-    'الالتزام والمخاطر': 'Compliance & AML', 'التسويق': 'Business Development & CRM', 'خدمة العملاء': 'Business Development & CRM' };
+    'الالتزام والمخاطر': 'Compliance & AML', 'التسويق': 'Business Development & CRM', 'خدمة العملاء': 'Business Development & CRM',
+    'BD': 'Business Development & CRM', 'Business Development': 'Business Development & CRM', 'علاقات العملاء': 'Business Development & CRM' };
   const dnorm = v => String(v == null ? '' : v).trim().toLowerCase().replace(/[ً-ٰٟ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ');
   const DEPT_KW = [['Custody', /حفظ|custody/], ['Assets', /اصول|assets?\b|asset management/], ['Investment Banking', /استثمار|مصرفي|investment/],
     ['Executive Management', /تنفيذي|executive|ceo/], ['Compliance & AML', /التزام|امتثال|مخاطر|غسل|compliance|aml/],
@@ -456,9 +457,13 @@
     const hit = DEPT_LIST.find(d => dnorm(d[0]) === n || dnorm(d[1]) === n); if (hit) return hit[0];
     const old = Object.keys(DEPT_OLD).find(k => dnorm(k) === n); if (old) return DEPT_OLD[old];
     if (/قانوني|legal/.test(n)) return '';
+    /* «تطوير الأعمال وعلاقات العملاء» و«BD» إدارة واحدة بأي طريقة كتابة */
+    if (/(^|[\s&/\-])(bd|b\.?\s?d\.?)($|[\s&/\-])/.test(n) || /business\s*(development|dev\b)/.test(n)) return 'Business Development & CRM';
     const kw = DEPT_KW.find(([, re]) => re.test(n)); return kw ? kw[0] : '';
   }
   const deptAr = key => (DEPT_LIST.find(d => d[0] === key) || [, key])[1];
+  /* الاسم الموحد للعرض والتجميع: أي صيغة معروفة ترجع لاسم الإدارة العربي، وغير المعروف يبقى كما كُتب */
+  const deptName = name => { const k = deptKey(name); return k ? deptAr(k) : String(name == null ? '' : name).trim(); };
 
   const api = Object.freeze({
     PR_ST,
@@ -494,7 +499,8 @@
     DEPTS,
     DEPT_LIST,
     deptKey,
-    deptAr
+    deptAr,
+    deptName
   });
 
   global.PROC = api;

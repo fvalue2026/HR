@@ -167,7 +167,7 @@ function dbErr(e) {
 }
 /* توحيد اسم إدارة الموارد البشرية (رأس المال البشري، الموارد البشريه، HR...) */
 const HR_DEPT = 'إدارة الموارد البشرية';
-const normDeptHR = d => { const s = String(d ?? '').trim(); return /رأس\s*المال\s*البشري|الموارد\s*البشري[ةه]|^hr$|human\s*(capital|resources)/i.test(s) ? HR_DEPT : s; };
+const normDeptHR = d => { const s = String(d ?? '').trim(); if (/رأس\s*المال\s*البشري|الموارد\s*البشري[ةه]|^hr$|human\s*(capital|resources)/i.test(s)) return HR_DEPT; return (window.PROC && PROC.deptKey && PROC.deptKey(s) === 'Business Development & CRM') ? 'تطوير الأعمال وعلاقات العملاء' : s; }; // BD = تطوير الأعمال وعلاقات العملاء
 const fixDept = r => { if (r && typeof r.dept === 'string' && r.dept) r.dept = normDeptHR(r.dept); return r; };
 async function save(col, rec, label) {
   const meta = COLS[col];
@@ -2820,7 +2820,7 @@ function monthReport(mm) {
   let body = '';
   if (X) {
     const D2 = X.D, pos = D2.pos.filter(o => o.status !== 'cancelled' && inM(o.date)), tot = pos.reduce((a, o) => a + num(o.total), 0);
-    const prM = D2.prs.filter(p => inM(p.date)), rowsM = X.poRows(y).filter(r => inM(r.date)), totM = rowsM.reduce((a, r) => a + r.total, 0), byDept = {}; rowsM.forEach(r => { byDept[r.dept] = (byDept[r.dept] || 0) + r.total; });
+    const prM = D2.prs.filter(p => inM(p.date)), rowsM = X.poRows(y).filter(r => inM(r.date)), totM = rowsM.reduce((a, r) => a + r.total, 0), byDept = {}; rowsM.forEach(r => { const k = normDeptHR(r.dept) || '—'; byDept[k] = (byDept[k] || 0) + r.total; });
     const kM = X.kpi(mm), kY = X.kpi(String(y));
     body += `<h2>مؤشرات الأداء</h2><table><tr><th>المؤشر</th><th>المستهدف</th><th>${esc(label)}</th><th>تراكمي ${y}</th></tr>${X.K_DEF.map((d, i) => `<tr><td>${esc(d.name)}</td><td>${esc(d.tgt)}</td><td class="${X.kCellState ? X.kCellState(mm, i, kM.vals[i]) : X.kState(i, kM.vals[i])}">${esc(X.kCell ? X.kCell(mm, i, kM.vals[i]) : X.kFmt(i, kM.vals[i]))}</td><td class="${X.kState(i, kY.vals[i])}">${esc(X.kFmt(i, kY.vals[i]))}</td></tr>`).join('')}</table>`;
     body += `<h2>المشتريات</h2><div class="boxes">${box('طلبات الشراء', prM.length, `${prM.filter(p => p.status === 'new').length} بانتظار الاعتماد`)}${box('المشتريات المنفذة', rowsM.length, 'ملف المتابعة + أوامر الموقع')}${box('قيمة المشتريات', fmt(totM), 'ريال')}</div>

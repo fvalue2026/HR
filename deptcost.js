@@ -15,6 +15,7 @@ const AR = {
   'Executive Management': 'الإدارة التنفيذية', 'Investment Banking': 'المصرفية الاستثمارية', 'Assets': 'إدارة الأصول',
   'Operations & IT': 'العمليات وتقنية المعلومات', 'HR & Administration': 'الموارد البشرية والإدارية', 'Business Development & CRM': 'تطوير الأعمال وعلاقات العملاء',
   'Compliance & AML': 'الالتزام ومكافحة غسل الأموال', 'Finance': 'المالية', 'Custody': 'الحفظ',
+  'BD': 'تطوير الأعمال وعلاقات العملاء', 'Business Development': 'تطوير الأعمال وعلاقات العملاء', 'BD & CRM': 'تطوير الأعمال وعلاقات العملاء',
   'Compensation & Payroll': 'التعويضات والرواتب', 'Government Expenses': 'المصروفات الحكومية', 'Employee Benefits': 'مزايا الموظفين',
   'Systems & Technology': 'الأنظمة والتقنية', 'Internal Communication': 'التواصل الداخلي', 'Electricity & Phone Bills': 'الكهرباء والاتصالات',
   'Petty Cash & Miscellaneous': 'العهدة والمتنوعات', 'End of Service': 'مكافأة نهاية الخدمة', 'Salaries & Bonus': 'الرواتب والمكافآت',
@@ -59,7 +60,7 @@ function parseWB(wb) {
   const titleRow = sheets.flatMap(s => s.rows.slice(0, 6)).find(r => /department cost|تكاليف الادارات|تصنيف الميزانيه|budget/i.test(norm((r || []).join(' '))));
   const title = txt((titleRow || sheets[0].rows[0] || []).find(v => txt(v))) || 'Department Cost Report';
   const year = ((title + ' ' + allText).match(/20\d\d/) || [String(new Date().getFullYear())])[0];
-  const DEPTS = ['Executive Management','Investment Banking','Assets','Operations & IT','HR & Administration','Business Development & CRM','Compliance & AML','Finance','Custody',
+  const DEPTS = ['Executive Management','Investment Banking','Assets','Operations & IT','HR & Administration','Business Development & CRM','BD','Business Development','Compliance & AML','Finance','Custody',
     'الإدارة التنفيذية','المصرفية الاستثمارية','إدارة الأصول','العمليات وتقنية المعلومات','الموارد البشرية والإدارية','تطوير الأعمال وعلاقات العملاء','الالتزام ومكافحة غسل الأموال','المالية','الحفظ'];
   const isDept = v => DEPTS.some(d => norm(d) === norm(v));
 
@@ -258,7 +259,15 @@ function parseWB(wb) {
 function calc(y, view) {
   const depts = [...new Set([...Object.keys(y.A || {}), ...Object.keys(y.B || {})])];
   const vec = d => { const a = (y.A || {})[d] || [], b = (y.B || {})[d] || []; return y.items.map((_, i) => view === 'A' ? n0(a[i]) : view === 'B' ? n0(b[i]) : n0(a[i]) + n0(b[i])); };
-  const rows = depts.map(d => { const v = vec(d), cat = y.cats.map(c => c.items.reduce((s, i) => s + v[i], 0)); return { d, v, cat, total: v.reduce((s, x) => s + x, 0) }; })
+  /* «BD» و«تطوير الأعمال وعلاقات العملاء» صف واحد: تُجمع الصيغ المختلفة لنفس الإدارة قبل العرض */
+  const merged = {};
+  depts.forEach(d => {
+    const k = (window.PROC && PROC.deptKey && PROC.deptKey(d)) || d;
+    const name = (window.PROC && PROC.deptName) ? PROC.deptName(d) : ar(d);
+    const cur = merged[k] || (merged[k] = { d: name, v: y.items.map(() => 0) });
+    vec(d).forEach((v, i) => { cur.v[i] += v; });
+  });
+  const rows = Object.values(merged).map(r => { const cat = y.cats.map(c => c.items.reduce((s, i) => s + r.v[i], 0)); return { d: r.d, v: r.v, cat, total: r.v.reduce((s, x) => s + x, 0) }; })
     .sort((a, b) => b.total - a.total);
   const total = rows.reduce((s, r) => s + r.total, 0);
   const catTot = y.cats.map((_, k) => rows.reduce((s, r) => s + r.cat[k], 0));
