@@ -83,3 +83,43 @@
   box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 1px 0 0 rgba(255,255,255,.10),0 24px 48px -30px rgba(46,22,96,.6)!important}
 .brandbox{background:radial-gradient(160px 120px at 50% 72%,rgba(168,147,238,.22),transparent 70%)!important}
 }
+
+/* ---------- حركة التنقل وزر إخفاء القائمة (ديسمبر 2026) ----------
+   نفس التصميم الحالي تمامًا، والتعديل حركة وزر إخفاء فقط:
+   مؤشر نشط ينزلق بين عناصر القائمة، محتوى يتلاشى وينزلق خفيفًا عند تبديل القسم،
+   وقائمة تنساب إخفاءً وإظهارًا والمحتوى يتسع ويضيق معها. للرجوع: احذفي هذا الجزء. */
+@media screen {
+.app{transition:grid-template-columns .38s cubic-bezier(.22,.9,.28,1)}
+.side{transition:transform .38s cubic-bezier(.22,.9,.28,1),opacity .3s ease,margin .38s ease}
+.nav{position:relative}
+.nav a{transition:background .2s ease,color .2s ease}
+.nav .sub:not([hidden]){animation:navSubIn .28s ease both}
+@keyframes navSubIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+/* المؤشر المنزلق: نفس لسان الصفحة المفتوحة بلون خلفية الصفحة */
+.nav-ind{position:absolute;inset-inline:0;margin-inline-end:14px;border-radius:0 var(--nv-r) var(--nv-r) 0;
+  background:var(--nv-page);opacity:.55;pointer-events:none;z-index:0;
+  transition:top .36s cubic-bezier(.22,.9,.28,1),height .36s cubic-bezier(.22,.9,.28,1),opacity .36s ease}
+.nav-ind.go{opacity:0}
+.nav a{position:relative;z-index:1}
+/* انتقال المحتوى عند تبديل القسم */
+.main.page-enter{animation:pageEnter .34s ease both}
+@keyframes pageEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* زر إخفاء/إظهار القائمة ظاهر دائمًا بنفس شكل أزرار الشريط الحالي */
+.btn.menu-btn{display:inline-flex!important}
+/* خلفية معتمة لدرج الجوال */
+#sideScrim{position:fixed;inset:0;background:rgba(20,12,44,.45);opacity:0;pointer-events:none;transition:opacity .3s ease;z-index:39}
+#sideScrim.on{opacity:1;pointer-events:auto}
+}
+@media screen and (min-width:901px){
+  body.nav-hidden .app{grid-template-columns:0 minmax(0,1fr)!important}
+  body.nav-hidden .side{transform:translateX(112%);opacity:0;margin-inline:0;pointer-events:none;visibility:hidden;transition:transform .38s cubic-bezier(.22,.9,.28,1),opacity .3s ease,margin .38s ease,visibility 0s .38s}
+  #sideScrim{display:none}
+}
+@media screen and (max-width:900px){
+  .side{transition:transform .34s cubic-bezier(.22,.9,.28,1)!important}
+}
+@media (prefers-reduced-motion: reduce){
+  .app,.side,.nav a,.nav-ind,#sideScrim{transition:none!important}
+  .nav .sub:not([hidden]),.main.page-enter{animation:none!important}
+  .nav-ind{display:none!important}
+}
