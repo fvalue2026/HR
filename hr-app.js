@@ -114,7 +114,7 @@ const S = {
   db: null, uid: null, me: null, isOwner: false, settings: { ...DEF_SETTINGS },
   loaded: new Set(), ready: false, slow: false, readonly: false, unsub: [],
   year: (() => { const y = Number(lsGet('vc-hr-year', '')) || Number(today().slice(0, 4)); return (!BUDGET_2027_APPROVED && y === 2027) ? Number(today().slice(0, 4)) : y; })(),
-  route: 'home', open: JSON.parse(lsGet('vc-hr-nav2', '{"ic":true,"proc":true,"fin":true,"sys":false}')),
+  route: 'home', navGroup: lsGet('vc-hr-group',''), navRoute: null,
   f: {}, ver: 0, calMonth: null, upTab: 'up', homeTab: 'chart',
   tabs: (() => { try { return JSON.parse(lsGet('vc-hr-tabs', '{}')) || {}; } catch (e) { return {}; } })()
 };
@@ -730,6 +730,11 @@ function moveNavTab(nav, previous) {
 
 function renderNav() {
   const r = S.route;
+  const activeGroup = NAV.find(n => n.items?.some(i => i.k === r))?.g;
+  if (S.navRoute !== r) {
+    S.navRoute = r;
+    if (activeGroup) S.navGroup = activeGroup;
+  }
   const nav = $('#nav');
   const previousLink = nav.querySelector('a[aria-current="page"]');
   const movingTab = nav.querySelector('.nav-ind');
@@ -747,11 +752,17 @@ function renderNav() {
     if (!n.items) return a(n);
     if (n.g === 'sys' && !S.isOwner) return '';
     if (ACC.isHidden(AREA_OF_GROUP[n.g])) return '';
-    const open = S.open[n.g] ?? (n.g !== 'sys' || n.items.some(i => i.k === r));
-    return `<button class="grp" data-grp="${n.g}" aria-expanded="${open}">${esc(n.l)}<span class="pm">${open ? '−' : '+'}</span></button>
+    const open = S.navGroup === n.g;
+    return `<button class="grp${activeGroup === n.g ? ' current-section' : ''}" data-grp="${n.g}" aria-expanded="${open}">${esc(n.l)}<span class="pm">${open ? '−' : '+'}</span></button>
       <div class="sub" ${open ? '' : 'hidden'}>${n.items.filter(i => !(i.k && ACC.isPageHidden && ACC.isPageHidden(i.k)) && !(i.k && ACC.canSeePage && !ACC.canSeePage(S.uid, i.k))).map(a).join('')}</div>`;
   }).join('');
-  $$('#nav .grp').forEach(b => b.onclick = () => { S.open[b.dataset.grp] = b.getAttribute('aria-expanded') !== 'true'; lsSet('vc-hr-nav2', JSON.stringify(S.open)); renderNav(); });
+  $$('#nav .grp').forEach(b => b.onclick = () => {
+    const key = b.dataset.grp;
+    S.navGroup = S.navGroup === key ? '' : key;
+    lsSet('vc-hr-group', S.navGroup);
+    renderNav();
+    $('#nav [data-grp="' + key + '"]')?.focus({preventScroll:true});
+  });
   $$('#nav a').forEach(x => x.addEventListener('click', () => { $('#side').classList.toggle('open', false);
     const sc = document.getElementById('sideScrim'); if (sc) sc.classList.remove('on');
     $('#menuB').setAttribute('aria-expanded', String(!matchMedia('(max-width:900px)').matches && !document.body.classList.contains('nav-hidden'))); }));

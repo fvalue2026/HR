@@ -29,7 +29,7 @@
 <script src="proc-common.js?v=14"></script>
 <script src="exec-report.js?v=5"></script>
 <script src="vc-helio.js?v=2"></script>
-<script src="hr-app.js?v=91"></script>
+<script src="hr-app.js?v=92"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
 <script src="onboarding.js?v=4"></script>
@@ -49,7 +49,7 @@
 <script src="ic-home.js?v=7"></script>
 <script src="ic-cal.js?v=4"></script>
 <script src="vc-toasts.js?v=2"></script>
-<link rel="stylesheet" href="hr-system.css?v=12">
+<link rel="stylesheet" href="hr-system.css?v=13">
 <style>
 /* مكونات مدار قيمة بتصميم النظام */
 :root{--bg2:var(--card);--mut:var(--muted);--fg:var(--ink);--p:var(--brand);--p2:var(--brand);--p3:var(--brand);--line2:var(--line);--ok:var(--good)}
@@ -265,7 +265,68 @@ const pctCls = p => p>=100?'bad':p>=80?'warn':'ok';
 /* ===== الحالة ===== */
 const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:Number(today().slice(0,4)), prs:[], pos:[], evals:[], cus:[], ctx:[], budget:null,
   loaded:{}, err:'', sel:null, edit:null, unsub:[], ags:[], agErr:'', agEdit:null, hist:null, km:today().slice(0,7), ky:Number(today().slice(0,4)) };
-
+const procPrefs=['vendQuery','vendSort','vendGrade','priceQuery','prSort','kpiPeriod','kpiIndex','kpiTab'];
+const prefsKey=()=> 'vc-proc-filters:'+D.user.uid;
+function restoreProcPrefs(){
+  let saved;
+  try { saved=JSON.parse(sessionStorage.getItem(prefsKey())); } catch {}
+  for(const key of procPrefs){
+    const value=saved?.[key];
+    D[key]=['kpiIndex','kpiTab'].includes(key)?(Number.isInteger(value)&&value>=0&&value<(key==='kpiTab'?6:4)?value:0):
+      typeof value==='string'?value:'';
+  }
+}
+function saveProcPrefs(){
+  try { sessionStorage.setItem(prefsKey(),JSON.stringify(Object.fromEntries(procPrefs.map(k=>[k,D[k]])))); } catch {}
+}
+function purchaseSync(){
+  const date=ms=>new Date(ms).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Riyadh'});
+  const orders=D.poError?'تعذّرت المزامنة':D.poLocal?'بيانات محلية بانتظار المزامنة':D.poSync?date(D.poSync):'جارٍ التحميل';
+  const file=D.historyState==='error'?'تعذّر التحميل':D.historyState==='empty'?'لا يوجد ملف':
+    D.historyState!=='ready'?'جارٍ التحميل':D.hist?.importedAt?date(D.hist.importedAt):'تاريخ غير متاح';
+  return `<p class="proc-sync">آخر مزامنة للأوامر · ${esc(orders)} &nbsp; | &nbsp; استيراد الملف · ${esc(file)}</p>`;
+}
+function spendButton(label,value,month='',src='',dept=''){
+  return `<button type="button" class="spend-value" data-spend="${esc(label)}" data-month="${esc(month)}" data-source="${src}" data-department="${esc(dept)}" aria-haspopup="dialog" aria-label="عرض عمليات ${esc(label)}">${value}</button>`;
+}
+function openSpend(label,month='',src='',dept=''){
+  const rows=shownPurchases.filter(r=>(!month||r.date.startsWith(month))&&(!src||r.src===src)&&(!dept||purchaseDepartment(r.dept)===dept))
+    .sort((a,b)=>b.date.localeCompare(a.date));
+  const total=rows.reduce((s,r)=>s+r.total,0);
+  const dlg=document.createElement('dialog');
+  dlg.className='proc-detail'; dlg.dir='rtl'; dlg.setAttribute('aria-labelledby','proc-detail-title');
+  dlg.innerHTML=`<header><div><h2 id="proc-detail-title">${esc(label)}</h2>
+    <div>${rows.length} عملية · ${N(money(total))} ريال</div></div><button class="btn sm" autofocus>إغلاق</button></header>
+    ${rows.length?`<div class="tw"><table><thead><tr><th>التاريخ</th><th>المصدر</th><th>المورد</th><th>الإدارة</th><th>الفاتورة</th><th>المبلغ (ريال)</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${r.src==='file'?'ملف المتابعة':'الموقع · '+auditOrder(r.record)}</td>
+    <td>${esc(r.vendor||'—')}</td><td>${esc(purchaseDepartment(r.dept))}</td><td>${esc(r.bill||'—')}</td><td>${N(money(r.total))}</td></tr>`).join('')}</tbody></table></div>`:'<p>لا توجد عمليات محتسبة.</p>'}`;
+  dlg.querySelector('button').onclick=()=>dlg.close();
+  const dismiss=()=>dlg.close();
+  window.addEventListener('hashchange',dismiss);
+  dlg.onclose=()=>{window.removeEventListener('hashchange',dismiss);dlg.remove();};
+  document.body.append(dlg); dlg.showModal();
+}
+let shownPurchases=[];
+function bindSpend(){
+  document.querySelectorAll('[data-spend]').forEach(b=>b.onclick=()=>{
+    const d=b.dataset;
+    openSpend(d.spend,d.month,d.source,d.department);
+  });
+  function activate(el,label,go){
+    el.setAttribute('role','button'); el.tabIndex=0; el.setAttribute('aria-label',label);
+    el.classList.add('spend-chart'); el.onclick=go;
+    el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};
+  }
+  document.querySelectorAll('[data-hc="proc-month"] .hc-vbc').forEach((el,i)=>{
+    const key=D.year+'-'+String(i+1).padStart(2,'0'), label=MONTHS[i]+' '+D.year;
+    if(shownPurchases.some(r=>r.date.startsWith(key))) activate(el,label,()=>openSpend(label,key));
+  });
+  document.querySelectorAll('[data-hc="proc-dept"] .hc-hr').forEach(el=>{
+    const dept=el.querySelector('.t').textContent;
+    activate(el,dept,()=>openSpend(dept,'','',dept));
+  });
+}
+const purchaseDepartment = d=>{ const k=window.PROC&&PROC.deptKey?PROC.deptKey(d):''; return k?PROC.deptAr(k):(d||'—'); }; // الإدارة بأسمائها التسع (القديم ينضم لمقابله)
 (function init(){
   const tabs=window.BUDGET_2027_APPROVED?['home','proc','cust','bud','kpi','vend']:['home','proc','cust','kpi','vend'];
   window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(tabs.includes(h)){ D.tab=h; render(); } });
@@ -274,9 +335,10 @@ const D = { db:null, auth:null, user:null, owner:false, tab:'home', year:Number(
   catch(e){ $('#app').innerHTML='<div class="login"><b>تعذّر الاتصال بقاعدة البيانات</b></div>'; return; }
   D.auth.onAuthStateChanged(u => {
     D.unsub.forEach(f=>f()); D.unsub=[];
+    document.querySelector('dialog.proc-detail')?.close(); shownPurchases=[]; D.poLocal=false; D.poSync=null; D.poError=false;
     if (!u || u.isAnonymous) { D.user=null; if (window.HR) HR.stop(); renderLogin(); return; }
     if (window.VC_ACCESS && !VC_ACCESS.isTeam(u.email)) { D.user=null; if (window.HR) HR.stop(); D.auth.signOut(); renderLogin('هذا الحساب مو ضمن فريق القسم. عند الحاجة إلى الدخول، يتم التواصل مع إدارة النظام.'); return; }
-    D.user=u; D.owner=OWNERS.includes((u.email||'').toLowerCase()); subscribe(); HR.start(D.db, u);
+    D.user=u; restoreProcPrefs(); D.owner=OWNERS.includes((u.email||'').toLowerCase()); subscribe(); HR.start(D.db, u);
   });
 })();
 
@@ -306,7 +368,13 @@ function subscribe(){
   const onErr = name => e => { D.err = 'لا توجد صلاحية على بيانات '+name+' ('+(e&&e.code||'خطأ')+'). التأكد من إضافة البريد في قواعد Firebase.'; render(); };
   const sub = (name, ref, key, map) => D.unsub.push(ref.onSnapshot(s => { D[key]=s.docs.map(d=>map?map(d):({id:d.id,...d.data()})); D.loaded[key]=true; softRender(); }, onErr(name)));
   sub('طلبات الشراء', D.db.collection('pr'), 'prs', d=>normDept({id:d.id,...d.data()}));
-  sub('أوامر الشراء', D.db.collection('po'), 'pos', d=>normDept({id:d.id,...d.data()}));
+  D.unsub.push(D.db.collection('po').onSnapshot({includeMetadataChanges:true},s=>{
+    D.pos=s.docs.map(d=>normDept({id:d.id,...d.data()}));
+    D.loaded.pos=true;
+    D.poLocal=s.metadata.fromCache||s.metadata.hasPendingWrites;
+    if(!D.poLocal) D.poSync=Date.now();
+    softRender();
+  },e=>{D.poError=true;onErr('أوامر الشراء')(e); }));
   D.unsub.push(D.db.collection('proc_eval').onSnapshot(s=>{ D.evals=s.docs.map(d=>({id:d.id,...d.data()})); D.evalErr=''; softRender(); }, e=>{ D.evalErr=(e&&e.code)||'error'; softRender(); }));
   sub('العهد', D.db.collection('custody'), 'cus');
   sub('حركات العهدة', D.db.collection('custodyTx'), 'ctx');
@@ -344,9 +412,9 @@ function actuals(y){
   return m;
 }
 /* توحيد المشتريات قبل تصفية الفترة */
-function poRows(y){
-  const h = histRows().filter(r=>inYear(r.date,y)).map(r=>({date:ymd(r.date), dept:r.dept||'—', total:Number(r.total)||0, src:'file'}));
-  const s = activePOs().filter(o=>live(o) && inYear(purchaseDate(o),y)).map(o=>({date:purchaseDate(o), dept:o.dept||'—', total:Number(o.total)||0, src:'site'}));
+function poRows(y,details=false){
+  const h = histRows().filter(r=>inYear(r.date,y)).map(r=>({date:ymd(r.date), dept:r.dept||'—', total:Number(r.total)||0, src:'file',...(details?{vendor:r.vendor,bill:r.invoice}:{})}));
+  const s = activePOs().filter(o=>live(o) && inYear(purchaseDate(o),y)).map(o=>({date:purchaseDate(o), dept:o.dept||'—', total:Number(o.total)||0, src:'site',...(details?{vendor:o.vendorName,bill:(o.inv||[]).map(i=>i.no||i.invoiceNo).filter(Boolean).join('، '),record:o}:{})}));
   return h.concat(s);
 }
 function monthSpend(y){
@@ -1017,7 +1085,7 @@ function impactSoft(y, mid){
     ${H.panel({id:'pb-ags',title:'تجديدات الاتفاقيات',sub:'تنتهي خلال السنة الجاية',body:agList})}
 
   </div>`;
-  return `<section class="hp" aria-label="لوحة المشتريات">${bar}${mid||''}
+  return `<section class="hp" aria-label="لوحة المشتريات">${bar}${purchaseSync()}${mid||''}
     <details class="proc-fold" ${D.procAnalysis?'open':''} id="proc-analysis">
       <summary>تحليلات الأداء والإنفاق وتجديدات الاتفاقيات</summary>
       <div class="proc-fold-body">${kpis}${row1}${row2}</div>
@@ -1038,12 +1106,12 @@ function helioProc(y,pos,ms,depts,cm,nFile,open,recent){
   return `<div class="hc-row">`+
   H.card({id:'proc-month', title:'الصرف الشهري', sub:`${y} · ملف المتابعة + أوامر الموقع`, badge:'شامل الضريبة',
     chart:H.vbars(ms,{labels:ms.map((_,i)=>String(i+1)),cur:cm>=0?cm:top}),
-    foot:[{l:`إجمالي المشتريات ${y}`,v:H.num(tot),u:'ريال'},{l:'عدد الطلبات',v:H.num(pos.length)}],
+    foot:[{l:`إجمالي المشتريات ${y}`,v:spendButton('إجمالي المشتريات '+y,H.num(tot,'auto')),u:'ريال'},{l:'عدد الطلبات',v:H.num(pos.length)}],
     back:{title:'الصرف الشهري بالتفصيل', sub:`${y}`, rows:[
-      ['أعلى شهر', ms[top]?`${int(ms[top])} ريال`:'—', ms[top]?MONTHS[top]:''],
+      ['أعلى شهر', ms[top]?spendButton(MONTHS[top]+' '+y,money(ms[top])+' ريال',y+'-'+String(top+1).padStart(2,'0')):'—', ms[top]?MONTHS[top]:''],
       ['المتوسط الشهري',nMon?`${money(tot/nMon)} ريال`:'—','الأشهر المختارة حتى اليوم'],
       ['عدد الطلبات', int(pos.length), nFile?`${nFile} من ملف المتابعة و${pos.length-nFile} من الموقع`:''],
-      ...selectedMonths.map(m=>[MONTHS[Number(m.slice(5))-1],money(ms[Number(m.slice(5))-1])]),
+      ...selectedMonths.map(m=>[MONTHS[Number(m.slice(5))-1],spendButton(MONTHS[Number(m.slice(5))-1]+' '+y,money(ms[Number(m.slice(5))-1]),m)]),
       ...ps.slice().sort((a,b)=>(Number(b.total)||0)-(Number(a.total)||0)).slice(0,5).map((o,i)=>[`أكبر أمر ${i+1}: ${o.dept||'—'}`, `${int(o.total)} ريال`, `${o.vendorName||''} · ${PROC.displayNo(o)} · ${ymd(o.date)}`])],
       note:'بدون الأوامر الملغاة · المبالغ شاملة الضريبة'}})+
   H.card({id:'proc-pay', title:'السداد', sub:`${y} · أوامر الموقع فقط`, badge:`${ps.length} أمر`,
@@ -1057,8 +1125,8 @@ function helioProc(y,pos,ms,depts,cm,nFile,open,recent){
       note:'يتسجّل المفوتر والمدفوع من «الفوترة والسداد» داخل كل أمر في مكتب المشتريات'}})+
   H.card({id:'proc-dept', title:'الصرف حسب الإدارة', sub:`${y} · ملف المتابعة + أوامر الموقع`, badge:depts.length?`${depts.length} إدارة`:'',
     chart:H.hbars(depts.map(([l,v])=>({l,v})),{max:5}),
-    foot:depts.length?[{l:'أعلى إدارة',v:esc(depts[0][0])},{l:'صرفها',v:H.num(depts[0][1])}]:[],
-    back:{title:'كل الإدارات', sub:`${y}`, rows:depts.map(([k,v])=>[k,`${int(v)} ريال`, tot?`${Math.round(v/tot*100)}% من الإجمالي`:''])}})+
+    foot:depts.length?[{l:'أعلى إدارة',v:esc(depts[0][0])},{l:'صرفها',v:spendButton(depts[0][0],H.num(depts[0][1],'auto'),'','',depts[0][0])}]:[],
+    back:{title:'كل الإدارات', sub:`${y}`, rows:depts.map(([k,v])=>[k,spendButton(k,money(v)+' ريال','','',k), tot?`${Math.round(v/tot*100)}% من الإجمالي`:''])}})+
   `</div>`;
 }
 function auditOrder(o){
@@ -1103,18 +1171,18 @@ function spendAudit(year,rows){
       if(!inPerY(key+'-01',year)) return '';
       const status=m.zero?m.zero+' بقيمة صفرية':m.count?'':key>today().slice(0,7)?'لم يبدأ':'لا توجد سجلات محتسبة';
       const excluded=m.excluded;
-      return `<tr><td>${MONTHS[i]}<div class="note">${status}</div></td><td>${fmt(m.file)}</td><td>${fmt(m.site)}</td>
-        <td><b>${fmt(m.file+m.site)}</b></td><td>${excluded.length?`<details><summary>${excluded.length} · ${fmt(excluded.reduce((a,o)=>a+(Number(o.total)||0),0))}</summary>
+      return `<tr><td>${MONTHS[i]}<div class="note">${status}</div></td><td>${spendButton('الملف · '+key,fmt(m.file),key,'file')}</td><td>${spendButton('الموقع · '+key,fmt(m.site),key,'site')}</td>
+        <td><b>${spendButton('إجمالي '+key,fmt(m.file+m.site),key)}</b></td><td>${excluded.length?`<details><summary>${excluded.length} · ${fmt(excluded.reduce((a,o)=>a+(Number(o.total)||0),0))}</summary>
           ${excluded.map(o=>`<div>${esc(ymd(o.date))} · ${esc(o.vendor||o.desc||"—")} · ${fmt(o.total)} · ${auditOrder(matches.get(o).order)} · ${matches.get(o).byBill?"رقم الفاتورة":"نفس التاريخ"}</div>`).join('')}</details>`:'—'}</td></tr>`;
     }).join('')}</tbody><tfoot><tr><th>إجمالي الفترة</th>
-    ${['file','site'].map(src=>`<th>${fmt(sources.reduce((a,m)=>a+m[src],0))}</th>`).join('')}
-    <th>${fmt(rows.reduce((a,r)=>a+r.total,0))}</th><th>خارج الإجمالي</th></tr></tfoot></table></div></div></details>`;
+    ${['file','site'].map(src=>`<th>${spendButton(src==='file'?'ملف المتابعة':'الموقع',fmt(sources.reduce((a,m)=>a+m[src],0)),'',src)}</th>`).join('')}
+    <th>${spendButton('إجمالي الفترة',fmt(rows.reduce((a,r)=>a+r.total,0)))}</th><th>خارج الإجمالي</th></tr></tfoot></table></div></div></details>`;
 }
 function vProc(){
   const y = D.year, cnt = (arr,k)=>arr.filter(x=>x.status===k).length;
-  const pos = poRows(y).filter(r=>inPerY(r.date,y)), nFile = pos.filter(r=>r.src==='file').length;
-  const dName = d=>{ const k=window.PROC&&PROC.deptKey?PROC.deptKey(d):''; return k?PROC.deptAr(k):(d||'—'); }; // الإدارة بأسمائها التسع (القديم ينضم لمقابله)
-  const byDept = {}; pos.forEach(r=>{ const k=dName(r.dept); byDept[k]=(byDept[k]||0)+r.total; });
+  const pos = poRows(y,true).filter(r=>inPerY(r.date,y)), nFile = pos.filter(r=>r.src==='file').length;
+  shownPurchases=pos;
+  const byDept = {}; pos.forEach(r=>{ const k=purchaseDepartment(r.dept); byDept[k]=(byDept[k]||0)+r.total; });
   const depts = Object.entries(byDept).sort((a,b)=>b[1]-a[1]), dmax = depts.length?depts[0][1]:1;
   const ms = pos.reduce((a,r)=>{ const m=+r.date.slice(5,7); if(m) a[m-1]+=r.total; return a; }, Array(12).fill(0));
   const mmax = Math.max(...ms,1), cm = new Date().getFullYear()===y ? new Date().getMonth() : -1;
@@ -1571,6 +1639,7 @@ async function saveAg(){
 function bind(){
   const on = (sel,ev,fn) => { const el=$(sel); if(el) el[ev]=fn; };
   if (window.HELIO) HELIO.mount(); // بطاقات هيليو: الحركة أول مرة والقلب
+  bindSpend();
   on('#out','onclick',()=>D.auth.signOut());
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ location.hash=b.dataset.tab; });
   document.querySelectorAll('[data-yr]').forEach(b=>b.onclick=()=>{ D.year=D.ky=+b.dataset.yr; render(); });
@@ -1586,7 +1655,7 @@ function bind(){
   document.querySelectorAll('[data-pitem]').forEach(r=>{ const go=()=>{ D.prSel = D.prSel===r.dataset.pitem ? '' : r.dataset.pitem; render(); setTimeout(()=>{ const d=$('#pr-det'); if(d) d.scrollIntoView({behavior:'smooth',block:'start'}); },60); };
     r.onclick=go; r.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }; });
   on('#pr-x','onclick',()=>{ D.prSel=''; render(); });
-  on('#pr-sort','onchange',e=>{ D.prSort=e.target.value; render(); });
+  on('#pr-sort','onchange',e=>{ D.prSort=e.target.value; saveProcPrefs(); render(); });
   function filterPrices(){
     const query=vKey(D.priceQuery||'');
     document.querySelectorAll('tr[data-pitem]').forEach(row=>{
@@ -1595,9 +1664,9 @@ function bind(){
   }
   if($('#pr-q')){
     filterPrices();
-    on('#pr-q','oninput',event=>{ D.priceQuery=event.target.value; filterPrices(); });
+    on('#pr-q','oninput',event=>{ D.priceQuery=event.target.value; saveProcPrefs(); filterPrices(); });
   }
-  on('#vd-sort','onchange',e=>{ D.vendSort=e.target.value; render(); });
+  on('#vd-sort','onchange',e=>{ D.vendSort=e.target.value; saveProcPrefs(); render(); });
   const filterVendors=()=>{
     const query=vKey(D.vendQuery||'');
     let visible=0;
@@ -1609,8 +1678,8 @@ function bind(){
     if($('#vd-empty')) $('#vd-empty').hidden=visible>0;
   };
   if($('#vd-q')){
-    on('#vd-q','oninput',e=>{ D.vendQuery=e.target.value; filterVendors(); });
-    on('#vd-grade','onchange',e=>{ D.vendGrade=e.target.value; filterVendors(); });
+    on('#vd-q','oninput',e=>{ D.vendQuery=e.target.value; saveProcPrefs(); filterVendors(); });
+    on('#vd-grade','onchange',e=>{ D.vendGrade=e.target.value; saveProcPrefs(); filterVendors(); });
     filterVendors();
   }
   document.querySelectorAll('.f-cat').forEach(s=>s.onchange=async()=>{ const o=D.pos.find(x=>x.id===s.dataset.po); if(!o) return;
@@ -1658,14 +1727,14 @@ function bind(){
   const icRow=()=>{ const r=$('#t-icrow'); if(!r) return; const ty=$('#t-type').value; r.hidden = !($('#t-cat').value===IC_CAT && (ty==='exp'||ty==='fin')); };
   on('#t-cat','onchange',icRow); on('#t-type','onchange',icRow); on('#t-date','onchange',icOptsRefresh);
   on('#kp-period','onchange',event=>{
-    D.kpiPeriod=event.target.value;
+    D.kpiPeriod=event.target.value; saveProcPrefs();
     render();
     $('#kp-period')?.focus({preventScroll:true});
   });
   function bindKpiChoices(control, panel, key){
     const buttons=document.querySelectorAll(control);
     buttons.forEach((button,index)=>button.onclick=()=>{
-      D[key]=index;
+      D[key]=index; saveProcPrefs();
       buttons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
       document.querySelectorAll(panel).forEach((item,i)=>item.hidden=i!==index);
     });
