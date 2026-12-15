@@ -516,7 +516,7 @@ body.capturing{padding:0!important}
 <link rel="stylesheet" href="vc-theme.css?v=24">
 <link rel="stylesheet" href="vc-bento.css?v=3">
 <link rel="stylesheet" href="vc-glass.css?v=9">
-<link rel="stylesheet" href="po-ui.css?v=2">
+<link rel="stylesheet" href="po-ui.css?v=4">
 <script defer src="vc-splash.js?v=2" data-mode="auto"></script>
 </head>
 <body>
@@ -1093,21 +1093,22 @@ function prDetail(){
   const p = S.prs.find(x=>x.id===S.ov.id); if(!p) return '';
   const pos = S.pos.filter(o=>o.prId===p.id).sort((x,y)=>String(x.no).localeCompare(String(y.no)));
   const mine = p.requesterId && p.requesterId===S.uid;
-  return `<div class="stool w760"><div class="toolbar-brand">طلب شراء ${esc(PROC.displayNo(p))}</div><div class="toolbar-actions">
+  const toolbar = `<div class="stool w760"><div class="toolbar-brand">طلب شراء ${esc(PROC.displayNo(p))}</div><div class="toolbar-actions">
     ${S.admin&&p.status==='new'?`<button class="sbtn sbtn-ok" id="a-ok">اعتماد</button><button class="sbtn sbtn-bad" id="a-no">رفض</button>`:''}
     ${S.admin&&p.status==='approved'?`<button class="sbtn sbtn-purple" id="a-po">إصدار أمر شراء</button>`:''}
     ${S.admin&&(p.status==='approved'||p.status==='rejected')?`<button class="sbtn sbtn-outline" id="a-re">إعادته إلى «جديد»</button>`:''}
     ${(mine&&p.status==='new'&&!S.admin)?`<button class="sbtn sbtn-outline" id="a-del">سحب الطلب</button>`:''}
     ${typeof p2HoldBtns==='function'?p2HoldBtns(p):''}
     ${pos.map(po=>`<button class="sbtn sbtn-outline" data-gopo="${esc(po.id)}">أمر الشراء ${esc(PROC.displayNo(po))} · ${esc(po.vendorName)}</button>`).join('')}
-    <button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>
-  ${prSheetRO(p)}
-  ${p.status==='rejected'&&p.reason?`<div class="rejnote nopr"><b>سبب الرفض:</b> ${esc(p.reason)}</div>`:''}
-  <div class="rejbox nopr" id="rej" style="display:none"><label style="font-size:12px;font-weight:700">سبب الرفض</label><textarea id="rej-t"></textarea><div class="row" style="margin-top:8px"><button class="sbtn sbtn-bad" id="rej-go">تأكيد الرفض</button></div></div>
-  ${evalSection(p)}
-  ${typeof docsSection==='function'?docsSection('pr',p):''}
-  ${typeof tlSection==='function'?tlSection('pr',p):logHtml(p.log)}`;
+    <button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>`;
+  const rejNote = `${p.status==='rejected'&&p.reason?`<div class="rejnote nopr"><b>سبب الرفض:</b> ${esc(p.reason)}</div>`:''}`;
+  const rejBox = `<div class="rejbox nopr" id="rej" style="display:none"><label style="font-size:12px;font-weight:700">سبب الرفض</label><textarea id="rej-t"></textarea><div class="row" style="margin-top:8px"><button class="sbtn sbtn-bad" id="rej-go">تأكيد الرفض</button></div></div>`;
+  const evalBox = evalSection(p), docs = typeof docsSection==='function'?docsSection('pr',p):'', log = typeof tlSection==='function'?tlSection('pr',p):logHtml(p.log);
+  /* واجهة موحدة (po-ui.js): رأس الطلب والملخص والتبويبات، بنفس الأزرار والمعرّفات */
+  if (window.POUI && POUI.prWrapDetail) return POUI.prWrapDetail(p, { toolbar, sheet: prSheetRO(p), rejNote, rejBox, evalBox, docs, log });
+  return toolbar + prSheetRO(p) + rejNote + rejBox + evalBox + docs + log;
 }
+
 const actor = () => 'مسؤول المشتريات' + (S.email ? ' · ' + S.email : '');
 async function prAct(p, patch, act){
   try { await S.db.doc('pr/'+p.id).update({...patch, log:[...(p.log||[]),{t:Date.now(),by:actor(),a:act}]}); }
@@ -1605,7 +1606,7 @@ async function savePDF(btn,mode){
 }
 </script>
 <script src="po-docs.js?v=6"></script>
-<script src="po-phase2.js?v=13"></script>
-<script src="po-ui.js?v=2"></script>
+<script src="po-phase2.js?v=15"></script>
+<script src="po-ui.js?v=4"></script>
 </body>
 </html>

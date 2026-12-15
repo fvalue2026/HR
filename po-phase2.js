@@ -352,6 +352,7 @@ function p2List(kind) { const f = S.f2[kind] || {}; return (kind === 'pr' ? S.pr
 const p2Active = f => !!(f.q || f.st || f.dept || f.per || f.ven || f.min || f.max || (f.fl && f.fl.length));
 
 function p2PrTable(list) {
+  if (window.POUI && POUI.prTable) return POUI.prTable(list, p => { const ev = typeof evalOf === 'function' ? evalOf(p.id) : null; return ev ? `<b title="${esc(PROC.evalSummary(ev))}" class="po2-ev">${esc(PROC.evalStars(ev.overall))} <span class="num">${ev.overall}/5</span></b>` : p.evalReady ? '<span class="po2-unset">بانتظار التقييم</span>' : '—'; });   // القائمة الموحدة (po-ui.js): النجوم بس، والتفاصيل عند التمرير وداخل الطلب
   if (!list.length) return '<div class="empty">ما فيه طلبات تطابق الفلاتر.</div>';
   return `<div class="tw vc-wide-table" tabindex="0" aria-label="جدول قابل للتمرير أفقيًا"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>القسم</th><th>الغرض</th><th>الأصناف</th><th>الحالة</th><th>تقييم الموظف</th></tr>` +
     list.map(p => `<tr class="click" data-pr="${esc(p.id)}"><td><b>${esc(PROC.displayNo(p))}</b></td><td>${fmtDate(p.date)}</td><td>${esc(p.requester)}</td><td>${esc(p.dept)}</td><td>${esc((p.purpose || '').slice(0, 60))}</td><td>${(p.items || []).length}</td>
@@ -384,7 +385,8 @@ function p2View(kind) {
       ${f.per === 'c' ? `<span class="p2rng"><input type="date" data-f="from" value="${esc(f.from || '')}" aria-label="من"><span>إلى</span><input type="date" data-f="to" value="${esc(f.to || '')}" aria-label="إلى"></span>` : ''}
       ${kind === 'po' ? `<span class="p2rng"><input data-f="min" inputmode="decimal" value="${esc(f.min || '')}" placeholder="المبلغ من" aria-label="المبلغ من"><span>–</span><input data-f="max" inputmode="decimal" value="${esc(f.max || '')}" placeholder="إلى" aria-label="المبلغ إلى"></span>` : ''}</div>
     <div class="p2frow" id="f2-flags">${p2Flags(kind)}</div></div>`;
-  const head = kind === 'pr' ? `<div class="row"><h2 style="margin:0">جميع طلبات الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-pr">⬇ تصدير Excel</button></div>`
+  const head = kind === 'pr' ? (window.POUI ? POUI.head('طلبات الشراء', '<a class="sbtn sbtn-purple" href="#new">＋ طلب شراء جديد</a>', ['<button type="button" id="x-pr">تصدير Excel</button>'])
+      : `<div class="row"><h2 style="margin:0">جميع طلبات الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-pr">⬇ تصدير Excel</button></div>`)
     : window.POUI ? POUI.head('أوامر الشراء', '<button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button>',
         ['<button type="button" id="x-po">تصدير Excel</button>', ...(S.ro ? [] : ['<button type="button" data-p2="group">تجميع في أمر واحد</button>'])])   // رأس موحد: إجراء رئيسي واحد والباقي في «المزيد» (po-ui.js)
     : `<div class="row"><h2 style="margin:0">أوامر الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-po">⬇ تصدير Excel</button>${S.ro ? '' : '<button class="sbtn sbtn-outline" data-p2="group">تجميع في أمر واحد</button>'}<button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button></div>`;
