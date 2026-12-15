@@ -684,11 +684,63 @@ function shell() {
   mqMobile.addEventListener ? mqMobile.addEventListener('change', () => { setSide(false); syncMenuBtn(); }) : mqMobile.addListener(() => { setSide(false); syncMenuBtn(); });
   $('#gq').addEventListener('keydown', e => { if (e.key === 'Enter') globalSearch(e.target.value.trim()); });
 }
-let navPrev = null; /* موضع العنصر النشط السابق لانزلاق المؤشر إليه */
+function moveNavTab(nav, previous) {
+  const current = nav.querySelector('a[aria-current="page"]');
+  if (!previous || !current || !current.offsetHeight ||
+      (previous.href === current.getAttribute('href') && !previous.moving) ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      matchMedia('(max-width:900px)').matches || document.body.classList.contains('nav-hidden')) return;
+
+  nav.querySelectorAll('.sub').forEach(group => { group.style.animation = 'none'; });
+  const target = current.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+  const distance = target - previous.top;
+  if (Math.abs(distance) < 1 && Math.abs(previous.height - current.offsetHeight) < 1) return;
+  const tab = document.createElement('div');
+  tab.className = 'nav-ind';
+  tab.setAttribute('aria-hidden', 'true');
+  nav.appendChild(tab);
+  nav.classList.add('flowing');
+  const duration = Math.min(460, 320 + Math.abs(distance) * 0.25);
+  const stretch = Math.min(40, Math.abs(distance) * 0.34);
+  const navTop = nav.getBoundingClientRect().top;
+  const items = Array.from(nav.querySelectorAll('a,button.grp'))
+    .filter(item => item.offsetHeight)
+    .map(item => ({item, center: item.getBoundingClientRect().top - navTop + item.offsetHeight / 2}));
+  const start = performance.now();
+  function frame(now) {
+    if (tab.parentNode !== nav || !nav.isConnected) return;
+    const t = Math.min(1, Math.max(0, (now - start) / duration));
+    if (t === 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      tab.remove();
+      nav.classList.remove('flowing');
+      items.forEach(({item}) => item.classList.remove('over-tab'));
+      return;
+    }
+    const progress = 1 - Math.pow(1 - t, 3) * Math.cos(t * 2.1);
+    const extra = stretch * Math.pow(Math.sin(Math.PI * t), 2);
+    const top = previous.top + distance * progress - (distance < 0 ? extra : 0);
+    const height = previous.height + (current.offsetHeight - previous.height) * progress + extra;
+    tab.style.transform = 'translateY(' + top + 'px)';
+    tab.style.height = height + 'px';
+    items.forEach(({item, center}) => item.classList.toggle('over-tab', center >= top && center <= top + height));
+    requestAnimationFrame(frame);
+  }
+  frame(start);
+}
+
 function renderNav() {
   const r = S.route;
-  const prevEl = document.querySelector('#nav a[aria-current="page"]');
-  if (prevEl) navPrev = { href: prevEl.getAttribute('href'), top: prevEl.offsetTop, h: prevEl.offsetHeight };
+  const nav = $('#nav');
+  const previousLink = nav.querySelector('a[aria-current="page"]');
+  const movingTab = nav.querySelector('.nav-ind');
+  const source = movingTab || previousLink;
+  const previous = previousLink && source.offsetHeight ? {
+    href: previousLink.getAttribute('href'),
+    moving: !!movingTab,
+    top: source.getBoundingClientRect().top - nav.getBoundingClientRect().top,
+    height: source.offsetHeight
+  } : null;
+  nav.classList.remove('flowing');
   const a = i => i.sep ? `<div class="nav-sep" role="presentation">${esc(i.sep)}</div>` : i.href ? `<a href="${esc(i.href)}"${i.external ? ` target="_blank" rel="noopener noreferrer" title="${esc((i.d ? i.d + ' — ' : '') + 'يفتح في تبويب جديد')}"` : ''}>${ico(i.i)}<span>${esc(i.l)}</span><span class="ext" aria-hidden="true"${i.external ? ' style="margin-inline-start:2px"' : ''}>↗</span>${i.external ? '<span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">(يفتح في تبويب جديد)</span>' : ''}</a>`
     : `<a href="#${i.k}" ${r === i.k ? 'aria-current="page"' : ''} title="${esc(i.d || '')}">${ico(i.i)}<span>${esc(i.l)}</span></a>`;
   $('#nav').innerHTML = NAV.map(n => {
@@ -703,17 +755,7 @@ function renderNav() {
   $$('#nav a').forEach(x => x.addEventListener('click', () => { $('#side').classList.toggle('open', false);
     const sc = document.getElementById('sideScrim'); if (sc) sc.classList.remove('on');
     $('#menuB').setAttribute('aria-expanded', String(!matchMedia('(max-width:900px)').matches && !document.body.classList.contains('nav-hidden'))); }));
-  /* مؤشر نشط ينزلق عموديًا من موضع القسم السابق إلى الحالي (نفس لسان التصميم الحالي) */
-  (() => {
-    const nav = $('#nav'), cur = nav && nav.querySelector('a[aria-current="page"]');
-    if (!nav || !cur || !navPrev || navPrev.href === cur.getAttribute('href')) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const ind = document.createElement('div'); ind.className = 'nav-ind'; ind.setAttribute('aria-hidden', 'true');
-    ind.style.top = navPrev.top + 'px'; ind.style.height = navPrev.h + 'px';
-    nav.appendChild(ind);
-    requestAnimationFrame(() => { ind.style.top = cur.offsetTop + 'px'; ind.style.height = cur.offsetHeight + 'px'; ind.classList.add('go'); });
-    setTimeout(() => ind.remove(), 420);
-  })();
+  moveNavTab(nav, previous);
   /* بطاقة المستخدم أعلى القائمة: أول حرف من الاسم، والاسم، والإيميل */
   const me = $('#nvMe');
   if (me && S.uid) { const nm = (ACC.nameOf && ACC.nameOf(S.uid)) || S.uid.split('@')[0]; me.innerHTML = `<div class="nv-av" aria-hidden="true">${esc([...nm][0] || '')}</div><b>${esc(nm)}</b><small>${esc(S.uid)}</small>`; }

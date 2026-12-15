@@ -42,10 +42,10 @@
 /* اللسان: الصفحة المفتوحة بلون خلفية الصفحة، يتصل بالمحتوى بانحناءتين */
 .nav a[aria-current=page]{background:var(--nv-page)!important;color:var(--vc-brand)!important;font-weight:800!important;position:relative;overflow:visible}
 .nav a[aria-current=page] svg{color:var(--vc-brand)!important}
-.nav a[aria-current=page]::before,.nav a[aria-current=page]::after{content:"";display:block!important;position:absolute;left:0!important;right:auto!important;width:22px!important;height:22px;
+.nav-ind::before,.nav-ind::after,.nav a[aria-current=page]::before,.nav a[aria-current=page]::after{content:"";display:block!important;position:absolute;left:0!important;right:auto!important;width:22px!important;height:22px;
   top:auto;bottom:auto;border-radius:0!important;background:none}
-.nav a[aria-current=page]::before{top:-22px!important;background:radial-gradient(circle at 100% 0,transparent 21.5px,var(--nv-page) 22px)!important}
-.nav a[aria-current=page]::after{bottom:-22px!important;background:radial-gradient(circle at 100% 100%,transparent 21.5px,var(--nv-page) 22px)!important}
+.nav-ind::before,.nav a[aria-current=page]::before{top:-22px!important;background:radial-gradient(circle at 100% 0,transparent 21.5px,var(--nv-page) 22px)!important}
+.nav-ind::after,.nav a[aria-current=page]::after{bottom:-22px!important;background:radial-gradient(circle at 100% 100%,transparent 21.5px,var(--nv-page) 22px)!important}
 
 /* ملخص الأسفل: بطاقة شفافة وخلفية منقطة مثل الخريطة */
 .side .foot{border:0!important;color:var(--nv-mut)!important;margin:10px 14px 14px;border-radius:20px;padding:14px 16px 16px!important;
@@ -95,12 +95,20 @@
 .nav a{transition:background .2s ease,color .2s ease}
 .nav .sub:not([hidden]){animation:navSubIn .28s ease both}
 @keyframes navSubIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-/* المؤشر المنزلق: نفس لسان الصفحة المفتوحة بلون خلفية الصفحة */
-.nav-ind{position:absolute;inset-inline:0;margin-inline-end:14px;border-radius:0 var(--nv-r) var(--nv-r) 0;
-  background:var(--nv-page);opacity:.55;pointer-events:none;z-index:0;
-  transition:top .36s cubic-bezier(.22,.9,.28,1),height .36s cubic-bezier(.22,.9,.28,1),opacity .36s ease}
-.nav-ind.go{opacity:0}
-.nav a{position:relative;z-index:1}
+/* أثناء الانتقال يتولى اللسان المتحرك رسم الخلفية والانحناءتين. */
+.nav-ind{
+  position:absolute;top:0;left:0;right:14px;
+  border-radius:0 var(--nv-r) var(--nv-r) 0;
+  background:var(--nv-page);pointer-events:none;z-index:0;
+}
+.nav a,.nav button.grp{position:relative;z-index:1}
+.nav.flowing .sub:not([hidden]){animation:none}
+.nav.flowing a,.nav.flowing button.grp{
+  transition:none!important;background:transparent!important;color:var(--nv-ink)!important;
+}
+.nav.flowing a[aria-current=page]::before,.nav.flowing a[aria-current=page]::after{display:none!important}
+.nav.flowing a.over-tab,.nav.flowing button.grp.over-tab{color:var(--vc-brand)!important}
+.nav.flowing a svg,.nav.flowing a[aria-current=page] svg,.nav.flowing button.grp .pm{color:inherit!important}
 /* انتقال المحتوى عند تبديل القسم */
 .main.page-enter{animation:pageEnter .34s ease both}
 @keyframes pageEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
