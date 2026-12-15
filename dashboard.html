@@ -114,8 +114,8 @@
 .gauge .gt{color:var(--muted);font-size:12.5px}.gauge .gd{color:var(--muted);font-size:12.5px;line-height:1.7;min-height:40px}
 .kst{display:inline-block;padding:2px 11px;border-radius:99px;font-size:12px;font-weight:700}
 .kst.ok{background:var(--nat-bg);color:var(--good)}.kst.bad{background:color-mix(in srgb,var(--pink) 14%,transparent);color:var(--pink)}.kst.na{background:var(--soft);color:var(--muted)}
-.bn-strip b .num{font:inherit}.vd-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.vd-tools .inp{width:auto;min-width:170px}
-tr.vd-row{cursor:pointer}tr.vd-row:hover,tr.vd-row.on{background:var(--soft)}tr.vd-row:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}table.vd td{vertical-align:top}
+.bn-strip b .num{font:inherit}
+tr.vd-row{cursor:pointer}tr.vd-row:hover,tr.vd-row.on{background:var(--soft)}tr.vd-row:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
 td.kc{text-align:center;font-weight:700}td.kc.ok{color:var(--good)}td.kc.bad{color:var(--pink)}td.kc.na{color:var(--muted);font-weight:400}
 .agx{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600;margin-inline-start:6px;white-space:nowrap}
 .agx.bad{background:#FDECEA;color:#B42318}.agx.warn{background:#FFF4DF;color:#9A5B00}.agx.old{background:rgba(109,103,132,.12);color:var(--muted,#6D6784)}
@@ -123,6 +123,34 @@ tr.ag-bad td{background:rgba(180,35,24,.05)}tr.ag-warn td{background:rgba(154,91
 .lg-forgot{background:none;border:0;padding:4px;color:var(--brand,#442182);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .okbox{background:#E8F5EE;color:#18794E;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.6}
 .ic-link[hidden]{display:none!important}
+/* Procurement overview and supplier evaluation */
+.proc-fold{margin-block:14px;border:1px solid var(--line);border-radius:16px;background:var(--bg2)}
+.proc-fold>summary,.vd-guide>summary{cursor:pointer;font-weight:700;color:var(--brand)}
+.proc-fold>summary{padding:15px 18px}
+.proc-fold[open]>summary{border-bottom:1px solid var(--line)}
+.proc-fold-body{display:grid;gap:14px;padding:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.vd-head,.vd-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.vd-guide{margin-block:12px;font-size:13px}
+.vd-controls{margin-block:16px}
+.vd-controls .inp{width:auto;max-width:100%;min-width:0}
+.vd-controls input.inp{flex:1 1 190px}
+.vd-controls select.inp{flex:0 1 auto}
+table.vd td{vertical-align:middle}
+.vd-row .vd-name{white-space:normal;min-width:140px;overflow-wrap:anywhere}
+.vd-name small{display:block;font-size:12px;font-weight:400;margin-top:4px}
+#vd-det{scroll-margin-top:90px}
+@media(max-width:680px){
+  .vd-controls{gap:8px}
+  .vd-controls input.inp{flex-basis:100%}
+  .vd-controls select.inp{flex:1 1 120px}
+  .vd thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  table.vd tr[hidden]{display:none!important}
+  table.vd,.vd tbody{display:block;width:100%;min-width:0}
+  table.vd tr.vd-row:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-block:10px;border-bottom:1px solid var(--line)}
+  table.vd tr.vd-row td{display:block;text-align:start;white-space:normal;padding:6px;border:0}
+  .vd-row td[data-label]::before{content:attr(data-label);display:block;font-size:12px;color:var(--mut);direction:rtl;text-align:right}
+  .vd-row .vd-name{min-width:0}
+}
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=24">
 <link rel="stylesheet" href="vc-bento.css?v=3">
@@ -324,18 +352,20 @@ function vVend(){
   const recAll=all.reduce((a,v)=>a+v.nOn,0), onAll=all.reduce((a,v)=>a+(v.on==null?0:v.on*v.nOn/100),0), dAll=all.reduce((a,v)=>a+v.nDef,0), defAll=all.reduce((a,v)=>a+(v.def==null?0:v.def*v.nDef/100),0);
   const sel = D.vendSel && all.find(v=>v.k===D.vendSel);
   const strip = `<div class="bn-strip">
-    <div><b class="num">${N(all.length)}</b><span>الموردين اللي تعاملنا معهم</span><small>${N(all.filter(v=>v.ag).length)} منهم عندهم اتفاقية توريد سارية</small></div>
+    <div><b class="num">${N(all.length)}</b><span>الموردون</span><small>${N(all.filter(v=>v.ag).length)} باتفاقية سارية</small></div>
     <div><b class="num">${N(int(all.reduce((a,v)=>a+v.total,0)))}</b><span>مجموع التعامل، ريال</span><small>بدون الأوامر الملغاة · شامل الضريبة</small></div>
     <div><b class="num">${N(pctTxt(pctOf(onAll,recAll)))}</b><span>التسليم في الموعد</span><small>من ${plA(recAll,'طلب مستلم','طلبين مستلمين','طلبات مستلمة')} لها موعد</small></div>
     <div><b class="num">${N(pctTxt(pctOf(defAll,dAll)))}</b><span>نسبة العيوب</span><small>${(n=>n?plA(n,'مورد واحد','موردين','موردين')+' يحتاج'+(n>1?'ون':'')+' متابعة':'ما فيه مورد يحتاج متابعة')(all.filter(v=>v.grade==='bad').length)}</small></div></div>`;
-  const row = v => `<tr class="vd-row${sel&&sel.k===v.k?' on':''}" data-vend="${esc(v.k)}" data-n="${esc(vKey(v.name+' '+v.alias.join(' ')))}" tabindex="0">
-    <td><b>${esc(v.name)}</b>${v.alias.length?`<div class="note">يُكتب أيضًا: ${esc(v.alias.join('، '))}</div>`:''}</td>
-    <td class="n">${N(v.n)}</td><td class="n">${N(int(v.total))}</td><td class="n">${N(v.last||'—')}</td>
-    <td class="n">${N(pctTxt(v.on))}</td><td class="n">${N(pctTxt(v.def))}</td><td class="n">${v.lead==null?'—':N(Math.round(v.lead))+' يوم'}</td>
-    <td>${v.ag?'<span class="chip good">سارية</span>':'<span class="chip mut">—</span>'}</td>
-    <td>${v.grade?`<span class="chip ${GRADE[v.grade][1]}">${GRADE[v.grade][0]}</span>`:'<span class="note">أقل من طلبين مستلمين</span>'}${v.late.length?` <span class="chip bad">${N(v.late.length)} متأخر</span>`:''}</td></tr>`;
+  const row = v => `<tr class="vd-row${sel&&sel.k===v.k?' on':''}" data-vend="${esc(v.k)}" data-grade="${v.grade||'pending'}" data-n="${esc(vKey(v.name+' '+v.alias.join(' ')))}" tabindex="0">
+    <td class="vd-name"><b>${esc(v.name)}</b>${v.ag?'<small>اتفاقية سارية</small>':''}</td>
+    <td>${v.grade?`<span class="chip ${GRADE[v.grade][1]}">${GRADE[v.grade][0]}</span>`:'<span class="chip mut">بانتظار التقييم</span>'}
+      ${v.late.length?`<span class="chip bad">${N(v.late.length)} متأخر</span>`:''}</td>
+    <td class="n" data-label="في الموعد">${N(pctTxt(v.on))}</td>
+    <td class="n" data-label="العيوب">${N(pctTxt(v.def))}</td>
+    <td class="n" data-label="الأوامر">${N(v.n)}</td>
+    <td class="n" data-label="التعامل، ريال">${N(int(v.total))}</td></tr>`;
   const det = sel ? `<div class="card pad" id="vd-det" style="margin-top:14px"><div class="tools"><div><h2 style="margin:0">${esc(sel.name)}</h2>
-      <p class="sub" style="margin:2px 0 0">${[sel.ag?`اتفاقية توريد سارية: ${esc(sel.ag.subject||'')} من ${N(ymd(sel.ag.signDate))}${sel.ag.endDate?' إلى '+N(ymd(sel.ag.endDate)):''}`:'ما عنده اتفاقية توريد سارية', `استلمنا ${N(sel.rec)} من ${N(sel.n)}`].join(' · ')}</p></div>
+      <p class="sub" style="margin:2px 0 0">${[sel.ag?`اتفاقية توريد سارية: ${esc(sel.ag.subject||'')} من ${N(ymd(sel.ag.signDate))}${sel.ag.endDate?' إلى '+N(ymd(sel.ag.endDate)):''}`:'لا توجد اتفاقية سارية', `المستلم ${N(sel.rec)} من ${N(sel.n)}`, `آخر أمر ${N(sel.last||'—')}`, `متوسط التوريد ${sel.lead==null?'—':N(Math.round(sel.lead))+' يوم'}`, sel.alias.length?'أسماء أخرى '+esc(sel.alias.join('، ')):'' ].filter(Boolean).join(' · ')}</p></div>
       <span class="right"><button class="btn" id="vd-x">إغلاق</button></span></div>
     <div class="tw"><table><tr><th>التاريخ</th><th>الأمر</th><th>الإدارة</th><th class="n">المبلغ</th><th>التسليم المطلوب</th><th>الاستلام</th><th>النتيجة</th></tr>
     ${sel.orders.map(x=>{ const lateD = x.act&&x.exp ? dayDiff(x.exp,x.act) : null;
@@ -343,12 +373,18 @@ function vVend(){
         : [x.def?'<span class="chip bad">فيه عيب</span>':'', x.onTime===false?`<span class="chip warn">${lateD>0?'تأخر '+N(lateD)+' يوم':'الكمية ناقصة'}</span>`:'', x.onTime?'<span class="chip good">في الموعد</span>':'', x.onTime==null&&!x.def?'<span class="chip mut">بدون موعد</span>':''].filter(Boolean).join(' ');
       return `<tr><td>${N(x.date)}</td><td>${x.src==='site'?`<b>${esc(x.no)}</b>`:`<span class="note">ملف المتابعة${x.desc?' · '+esc(x.desc.slice(0,50)):''}</span>`}</td><td>${esc(x.dept||'—')}</td><td class="n">${N(money(x.total))}</td>
         <td>${N(x.exp||'—')}</td><td>${N(x.act||'—')}${x.note?`<div class="note">${esc(x.note)}</div>`:''}</td><td>${res}</td></tr>`; }).join('')}</table></div></div>` : '';
-  return strip + `<div class="card pad" style="margin-top:14px"><div class="tools"><div><h2 style="margin:0">الموردون · ${esc(Y)}</h2>
-      <p class="sub" style="margin:2px 0 0">ممتاز: التسليم في الموعد 85% أو أكثر والعيوب 5% أو أقل، ويحتاج متابعة: قصّر في الاثنين. يطلع التقييم بعد طلبين مستلمين على الأقل.</p></div>
-      <span class="right vd-tools"><input class="inp" id="vd-q" type="search" placeholder="بحث باسم المورد" style="min-width:180px">
-      <select class="inp" id="vd-sort" aria-label="الترتيب">${[['total','الأعلى تعاملًا'],['n','الأكثر أوامر'],['on','الأقل التزامًا بالموعد'],['def','الأكثر عيوبًا'],['name','الاسم']].map(([v,l])=>`<option value="${v}" ${sort===v?'selected':''}>${l}</option>`).join('')}</select></span></div>
-    ${list.length?`<div class="tw"><table class="vd"><tr><th>المورد</th><th class="n">الأوامر</th><th class="n">التعامل، ريال</th><th class="n">آخر أمر</th><th class="n">في الموعد</th><th class="n">العيوب</th><th class="n">مدة التوريد</th><th>اتفاقية</th><th>التقييم</th></tr>
-    ${list.map(row).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${esc(Y)}</div>`}</div>` + det;
+  const gradeOptions=[['','كل التقييمات'], ...Object.entries(GRADE).map(([key,value])=>[key,value[0]]), ['pending','بانتظار التقييم']];
+  return strip + det + `<div class="card pad" style="margin-top:14px">
+    <div class="vd-head"><h2 style="margin:0">تقييم الموردين · ${esc(Y)}</h2><span class="note">اضغط على اسم المورد لعرض أوامره</span></div>
+    <details class="vd-guide"><summary>معايير التقييم</summary>
+      <p>يظهر التقييم بعد استلام طلبين وتوفّر مؤشر واحد على الأقل. المستهدف تسليم 85% فأكثر في الموعد وعيوب بنسبة 5% فأقل. التقييم ممتاز عند تحقيق المستهدفات المتاحة، وجيد عند الإخفاق في أحدها، ويحتاج متابعة عند الإخفاق في الاثنين.</p>
+    </details>
+    <div class="vd-controls">
+      <input class="inp" id="vd-q" type="search" aria-label="بحث باسم المورد" placeholder="بحث باسم المورد" value="${esc(D.vendQuery||'')}">
+      <select class="inp" id="vd-grade" aria-label="التقييم">${gradeOptions.map(([key,label])=>`<option value="${key}" ${D.vendGrade===key?'selected':''}>${label}</option>`).join('')}</select>
+      <select class="inp" id="vd-sort" aria-label="الترتيب">${[['total','الأعلى تعاملًا'],['n','الأكثر أوامر'],['on','الأقل التزامًا بالموعد'],['def','الأكثر عيوبًا'],['name','الاسم']].map(([v,l])=>`<option value="${v}" ${sort===v?'selected':''}>${l}</option>`).join('')}</select></div>
+    ${list.length?`<div class="tw"><table class="vd"><thead><tr><th>المورد</th><th>التقييم</th><th class="n">في الموعد</th><th class="n">العيوب</th><th class="n">الأوامر</th><th class="n">التعامل، ريال</th></tr></thead><tbody>
+    ${list.map(row).join('')}</tbody></table></div><div id="vd-empty" hidden>لا يوجد مورد مطابق</div>`:`<div class="empty">ما فيه أوامر شراء في ${esc(Y)}</div>`}</div>`;
 }
 /* متوسط مدة الدورة من المسار الزمني (بيانات الموقع فقط) */
 function cycleStats(Y){
@@ -890,7 +926,7 @@ function impactSoft(y, mid){
     ${H.panel({id:'pb-cats',title:'توزيع الإنفاق',sub:'حسب تصنيف أمر الشراء',body:H.hbars(cats,{max:5})})}
     ${H.panel({id:'pb-follow',title:'يحتاج متابعة',sub:'الأقرب لهدف مرحلته أولًا',body:follow.length?`<div class="hp-list">${follow.map(f=>li(`<span class="hp-c num">${f[0]}</span>`,f[1],'',`<span class="hp-pill ${f[3]}">${f[2]}</span>`,'#follow-up')).join('')}</div>`:'<div class="hc-empty">ما فيه شي ينتظر</div>'})}
   </div>`;
-  // 5) نبض الصرف، تجديدات الاتفاقيات، أحدث أوامر الشراء
+  // تفاصيل الإنفاق والاتفاقيات
   const MN=MONTHS, lastM=Number(y)===new Date().getFullYear()?new Date().getMonth():11;
   const pulse=(()=>{ const top=catAll.slice(0,3).map(c=>c[0]); if(!top.length) return '<div class="hc-empty">ما فيه أوامر شراء هالسنة</div>';
     const ser=top.map(c=>{const a=Array(12).fill(0); posY.forEach(o=>{ if((o.cat||'غير مصنف')!==c) return; const m=+ymd(o.date).slice(5,7)-1; if(m>=0&&m<12) a[m]+=Number(o.total)||0;}); return a;});
@@ -902,14 +938,19 @@ function impactSoft(y, mid){
     return `<svg class="hp-pulse" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="صرف أكبر التصنيفات شهريًا">${g}</svg><div class="hp-leg">${top.map((c,k)=>`<span><i class="l${k}"></i>${esc(c)}</span>`).join('')}</div>`; })();
   const ags=D.ags.map(a=>({a,x:agExpiry(a)})).filter(r=>r.x&&r.x.d>=0&&r.x.d<=365).sort((p,q)=>p.x.d-q.x.d).slice(0,4);
   const agList=ags.length?`<div class="hp-list">${ags.map(r=>li(`<span class="hp-c">${esc(String(r.a.vendor||'؟').replace(/^(شركة\s+)?(ال)?/,'').slice(0,1))}</span>`,esc(r.a.vendor),`${esc(r.a.subject||'اتفاقية توريد')} · ${ymd(r.a.endDate)}`,`<span class="hp-pill ${r.x.lv==='bad'?'pink':r.x.lv==='warn'?'warn':''}">${r.x.d===0?'اليوم':'بعد '+r.x.d+' يوم'}</span>`,'')).join('')}</div>`:'<div class="hc-empty">ما فيه اتفاقيات تنتهي خلال السنة الجاية</div>';
-  const recent=posY.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,3);
-  const recList=recent.length?`<div class="hp-list">${recent.map(o=>li(`<span class="hp-c">${esc(deptName(o.dept).replace(/^(إدارة\s+)?ال/,'').slice(0,1))}</span>`,esc(deptName(o.dept)),`${esc(o.vendorName||'')} · ${esc(PROC.displayNo(o))} · ${ymd(o.date)}`,`<span class="hp-amt num">${money(o.total)}</span><span class="hp-pill ${o.status==='closed'?'ok':o.status==='received'?'':'warn'}">${esc(PO_ST[o.status]||o.status)}</span>`,PROC.poLink(o.id))).join('')}</div>`:'<div class="hc-empty">ما فيه أوامر شراء هالسنة</div>';
-  const row2=`<div class="hc-row hp-row">
+
+
+  const row2=`<div class="hc-row hp-row" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
     ${H.panel({id:'pb-pulse',title:'نبض الصرف الشهري',sub:'أكبر ثلاث تصنيفات',body:pulse})}
     ${H.panel({id:'pb-ags',title:'تجديدات الاتفاقيات',sub:'تنتهي خلال السنة الجاية',body:agList})}
-    ${H.panel({id:'pb-recent',title:'أحدث أوامر الشراء',sub:'حسب الإدارة الطالبة',body:recList})}
+
   </div>`;
-  return `<section class="hp" aria-label="لوحة المشتريات">${bar}${kpis}${mid||''}${row1}${row2}</section>`;
+  return `<section class="hp" aria-label="لوحة المشتريات">${bar}${mid||''}
+    <details class="proc-fold" ${D.procAnalysis?'open':''} id="proc-analysis">
+      <summary>تحليلات الأداء والإنفاق وتجديدات الاتفاقيات</summary>
+      <div class="proc-fold-body">${kpis}${row1}${row2}</div>
+    </details>
+  </section>`;
 }
 
 /* بطاقات «هيليو» فوق صفحة المشتريات (الأدوات في vc-helio.js): نفس الأرقام اللي كانت في المربعات والرسمتين */
@@ -964,12 +1005,12 @@ function vProc(){
    ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th><th>تقييم الموظف</th></tr>
    ${open.map(p=>{const st=PROC.prStage(p);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td>${esc(st?PROC.stageText(st):'—')}</td><td>${(()=>{ const ev=(D.evals||[]).find(e=>e.id===p.id||e.prId===p.id); return ev?esc(PROC.evalSummary(ev)):p.evalReady?'بانتظار التقييم':'—'; })()}</td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
   </div><div class="gap"></div>
-  <div class="card pad hc-glass"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${(window.BUDGET_2027_APPROVED&&y===2027)?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختيار تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط'}</p>
+  <details class="proc-fold" id="proc-orders" ${D.procOrders||uncat?'open':''}><summary>أحدث أوامر الشراء · ${y} (${N(recent.length)})</summary><div class="pad"><p class="sub">${(window.BUDGET_2027_APPROVED&&y===2027)?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختيار تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط'}</p>
    ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>الإدارة</th><th>المورد</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>الإجراء المطلوب الآن</th><th>موعد التوريد</th><th>تقييم الموظف</th></tr>
    ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.dept||'')}</td><td>${esc(o.vendorName||'')}</td>
      <td>${(window.BUDGET_2027_APPROVED&&y===2027)?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
      <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.actionText(o)||'—')}${(()=>{ const m=o.status!=='cancelled'?PROC.poMatch(o,D.pos):null; return m&&['review','incomplete'].includes(m.status)?` · <b>${esc(m.label)}</b>`:''; })()}</td><td>${esc(o.delivery||'—')}</td><td>${(()=>{ const ev=(D.evals||[]).find(e=>e.poId===o.id||(o.prId&&(e.id===o.prId||e.prId===o.prId))||(o.prNo&&e.prNo===o.prNo)); return ev?esc(PROC.evalSummary(ev)):['received','closed'].includes(o.status)&&(o.prId||o.prNo)?'بانتظار التقييم':'—'; })()}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
-  </div>`;
+  </div></details>`;
 }
 
 /* بطاقات «هيليو» فوق صفحة العهدة: الرصيد، والتصنيفات، والمطلوب من المالية (نفس أرقام cusCalc) */
@@ -1251,6 +1292,8 @@ function bind(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ location.hash=b.dataset.tab; });
   document.querySelectorAll('[data-yr]').forEach(b=>b.onclick=()=>{ D.year=D.ky=+b.dataset.yr; render(); });
   on('#menuB','onclick',()=>$('#side').classList.toggle('open'));
+  on('#proc-analysis','ontoggle',e=>{ D.procAnalysis=e.target.open; });
+  on('#proc-orders','ontoggle',e=>{ D.procOrders=e.target.open; });
   // أداء الموردين
   document.querySelectorAll('[data-vend]').forEach(r=>{ const go=()=>{ D.vendSel = D.vendSel===r.dataset.vend ? '' : r.dataset.vend; render(); setTimeout(()=>{ const d=$('#vd-det'); if(d) d.scrollIntoView({behavior:'smooth',block:'start'}); },60); };
     r.onclick=go; r.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }; });
@@ -1262,7 +1305,21 @@ function bind(){
   on('#pr-sort','onchange',e=>{ D.prSort=e.target.value; render(); });
   on('#pr-q','oninput',e=>{ const q=vKey(e.target.value); document.querySelectorAll('tr[data-pitem]').forEach(r=>{ r.hidden = !!q && !r.dataset.n.includes(q); }); });
   on('#vd-sort','onchange',e=>{ D.vendSort=e.target.value; render(); });
-  on('#vd-q','oninput',e=>{ const q=vKey(e.target.value); document.querySelectorAll('tr.vd-row').forEach(r=>{ r.hidden = !!q && !r.dataset.n.includes(q); }); });
+  const filterVendors=()=>{
+    const query=vKey(D.vendQuery||'');
+    let visible=0;
+    document.querySelectorAll('tr.vd-row').forEach(row=>{
+      row.hidden=!!((query && !row.dataset.n.includes(query)) || (D.vendGrade && row.dataset.grade!==D.vendGrade));
+      if(!row.hidden) visible++;
+      if(row.dataset.vend===D.vendSel && $('#vd-det')) $('#vd-det').hidden=row.hidden;
+    });
+    if($('#vd-empty')) $('#vd-empty').hidden=visible>0;
+  };
+  if($('#vd-q')){
+    on('#vd-q','oninput',e=>{ D.vendQuery=e.target.value; filterVendors(); });
+    on('#vd-grade','onchange',e=>{ D.vendGrade=e.target.value; filterVendors(); });
+    filterVendors();
+  }
   document.querySelectorAll('.f-cat').forEach(s=>s.onchange=async()=>{ const o=D.pos.find(x=>x.id===s.dataset.po); if(!o) return;
     try{ await D.db.doc('po/'+o.id).update({cat:s.value,log:[...(o.log||[]),{t:Date.now(),by:actor(),a:'صنّف الأمر: '+(s.value||'بدون')}]}); toast('انحفظ التصنيف'); }catch(e){ toast('تعذّر الحفظ ('+(e.code||'')+')'); } });
   document.querySelectorAll('[data-cus]').forEach(b=>b.onclick=()=>{ D.sel=b.dataset.cus; D.edit=null; render(); });
