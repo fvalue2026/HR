@@ -195,6 +195,13 @@ table.vd td{vertical-align:middle}
 .price-comparison b{display:block;color:var(--brand);font-size:20px;margin-block:6px}
 .price-comparison small{color:var(--muted)}
 .price-history tr[hidden]{display:none!important}
+.cust-received{text-align:center;color:var(--brand)}
+.cust-received b{font-size:26px}
+.cust-received small,.cust-match a{display:block}
+.cust-match summary{cursor:pointer;color:var(--warn)}
+.cust-match[open]{white-space:normal;min-width:160px}
+#cust-search,#cust-filter{width:auto;max-width:100%}
+[data-cust-type][hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=24">
 <link rel="stylesheet" href="vc-bento.css?v=3">
@@ -1076,13 +1083,45 @@ function vProc(){
   </div></details>`;
 }
 
-/* بطاقات «هيليو» فوق صفحة العهدة: الرصيد، والتصنيفات، والمطلوب من المالية (نفس أرقام cusCalc) */
+function invoiceKey(value){
+  return String(value??'').normalize('NFKC').replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15))
+    .replace(/\s+/g,'').toUpperCase();
+}
+function custodyInvoices(){
+  const index=new Map();
+  function add(number,record){
+    const key=invoiceKey(number);
+    if(!key) return;
+    if(!index.has(key)) index.set(key,[]);
+    index.get(key).push(record);
+  }
+  D.ctx.filter(t=>['exp','fin'].includes(t.type)).forEach(t=>{
+    add(t.invoice,{tx:t.id,label:`حركة عهدة · ${t.desc||''} · ${ymd(t.date)} · ${money(t.amount)} ريال`});
+  });
+  D.pos.filter(o=>o.status!=='cancelled').forEach(o=>{
+    if(!Array.isArray(o.inv)) return;
+    o.inv.forEach(inv=>add(inv?.no,{po:o.id,label:`${PROC.displayNo(o)} · ${o.vendorName||''} · ${money(inv?.amount||0)} ريال`}));
+  });
+  return index;
+}
+function matchingInvoices(index,t){
+  if(!['exp','fin'].includes(t.type)) return [];
+  return (index.get(invoiceKey(t.invoice))||[]).filter(record=>!record.tx || record.tx!==t.id);
+}
+function custodyInvoiceCell(index,t){
+  const matches=matchingInvoices(index,t);
+  const number=esc(t.invoice||'—');
+  if(!matches.length) return number;
+  return `<details class="cust-match"><summary>${number} · تطابق محتمل</summary>
+    ${matches.map(record=>record.po?`<a class="proc-link" href="${esc(PROC.poLink(record.po))}">${esc(record.label)}</a>`:`<div>${esc(record.label)}</div>`).join('')}
+  </details>`;
+}
 function helioCust(c,k){
   const H=window.HELIO; if(!H) return '';
   const ceil=k.ceiling||0, low=ceil && k.closing < ceil*0.2;
   const cats=Object.entries(k.byCat).sort((a,b)=>b[1]-a[1]);
   return `<div class="hc-row">`+
-  H.card({id:'cust-bal:'+c.id, title:'الرصيد المتبقي', sub:`السقف ${int(ceil)} ريال`, badge:low?'وقت طلب التعويض':'', badgeTone:'warn',
+  H.card({id:'cust-bal:'+c.id, title:'الرصيد المتبقي', sub:`السقف ${int(ceil)} ريال`, badge:low?'رصيد منخفض':'', badgeTone:'warn',
     chart:H.ring(ceil?k.closing/ceil:0,{center:ceil?`<span class="num">${Math.round(Math.max(0,k.closing)/ceil*100)}%</span>`:'—',label:'من السقف'}),
     foot:[{l:'الرصيد المتبقي',v:H.num(k.closing,'auto'),u:'ريال'},{l:'مصروفات العهدة',v:H.num(k.exp,'auto')}],
     back:{title:'حركة الرصيد', rows:[
@@ -1090,19 +1129,20 @@ function helioCust(c,k){
       ['مصروفات العهدة', `${money(k.exp)} ريال`],
       ['مصروفات على المالية', `${money(k.fin)} ريال`],
       ['تعويضات مستلمة', `${money(k.rep)} ريال`],
+      ['مسترد من المالية', `${money(k.rec)} ريال`],
       ['السقف', `${int(ceil)} ريال`]]}})+
   H.card({id:'cust-cat:'+c.id, title:'المصروف حسب التصنيف', sub:`${k.tx.length} حركة`, badge:cats.length?`${cats.length} تصنيف`:'',
     chart:H.hbars(cats.map(([l,v])=>({l,v})),{max:5}),
     foot:cats.length?[{l:'أعلى تصنيف',v:esc(cats[0][0])},{l:'مبلغه',v:H.num(cats[0][1],'auto')}]:[],
     back:{title:'كل التصنيفات', rows:cats.map(([x,v])=>[x,`${money(v)} ريال`])}})+
-  H.card({id:'cust-fin:'+c.id, title:'المطلوب من المالية', sub:'لإرجاع العهدة للسقف', badge:ceil?(low?'تحت حد الـ 20%':'فوق حد الـ 20%'):'', badgeTone:low?'warn':'ok',
-    chart:`<div class="hc-two">${H.meter(ceil?Math.max(0,k.closing)/ceil:0, 0.2, {markLabel:'حد التعويض 20%'})}</div>`,
-    foot:[{l:'المطلوب تعويضه',v:H.num(k.need,'auto'),u:'ريال'},{l:'مستحق على المالية',v:H.num(k.owed,'auto')}],
+  H.card({id:'cust-fin:'+c.id, title:'استعاضة العهدة', sub:'المستلم خلال مدة العهدة', badge:!ceil?'السقف غير محدد':k.need< -0.005?'فائض عن السقف':k.need<0.005?'مكتملة التغطية':low?'رصيد منخفض':'تغطية مطلوبة', badgeTone:low?'warn':'',
+    chart:`<div class="cust-received"><b class="num">${N(money(k.rep))}</b> ريال<small>إجمالي الاستعاضات المستلمة</small></div>`,
+    foot:[{l:'الاستعاضة المقدّرة',v:ceil?H.num(Math.max(0,k.need),'auto'):'—',u:'ريال'},{l:k.owed<0?'زيادة في المسترد':'مستحق على المالية',v:H.num(Math.abs(k.owed),'auto')}],
     back:{title:'تفاصيل المالية', rows:[
       ['الرصيد المتبقي', `${money(k.closing)} ريال`],
       ['حد طلب التعويض (20% من السقف)', `${money(ceil*0.2)} ريال`],
-      ['المطلوب تعويضه', `${money(k.need)} ريال`, 'لإرجاع العهدة للسقف'],
-      ['مستحق على المالية', `${money(k.owed)} ريال`, 'بنود الشركة اللي ما استردت']],
+      ['الاستعاضة المقدّرة', ceil?`${money(Math.max(0,k.need))} ريال`:'السقف غير محدد', 'السقف بعد خصم الرصيد ومستحقات المالية'],
+      ['مصروفات على المالية', `${money(k.fin)} ريال`], ['المسترد من المالية', `${money(k.rec)} ريال`]],
       note:'التنبيه يطلع لما الرصيد ينزل تحت 20% من السقف'}})+
   `</div>`;
 }
@@ -1119,6 +1159,7 @@ function vCust(){
   const k = cusCalc(c), isOpen = c.status==='open', canEdit = isOpen || D.owner;
   const e = D.edit && D.edit.id ? D.ctx.find(t=>t.id===D.edit.id) : null;
   const fv = e || {date:today(),type:'exp',cat:'أغراض بوفيه',desc:'',amount:'',invoice:''};
+  const invoices=custodyInvoices();
   return `<div class="split">${side}<div>
    <div class="card pad"><div class="tools"><div><h2>${esc(c.name)} <span class="st ${isOpen?'open':'closed'}">${isOpen?'مفتوحة':'مقفلة'}</span></h2>
      <p class="sub keep" style="margin:0">السقف ${N(int(k.ceiling))} · رصيد أول المدة ${N(money(k.opening))}${c.createdBy?' · أنشأها '+esc(c.createdBy):''}</p></div>
@@ -1140,10 +1181,14 @@ function vCust(){
      <div class="df"><label>رقم الفاتورة (اختياري)</label><input id="t-inv" value="${esc(fv.invoice||'')}"></div>
      <div class="df span2" style="flex-direction:row;gap:8px"><button class="btn pri" id="t-save">${e?'حفظ التعديل':'إضافة'}</button>${e?'<button class="btn" id="t-cancel">إلغاء</button>':''}</div>
     </div></div><div class="gap"></div>`:''}
-   <div class="card pad"><h2>الحركات</h2><p class="sub keep">${N(k.tx.length)} حركة${!isOpen?' · العهدة مقفلة، التعديل لإدارة النظام فقط':''}</p>
-    ${Object.keys(k.byCat).length?`<div class="cats" style="margin-bottom:12px">${Object.entries(k.byCat).sort((a,b)=>b[1]-a[1]).map(([x,v])=>`<span>${esc(x)}<b>${N(money(v))}</b></span>`).join('')}</div>`:''}
+   <div class="card pad"><div class="tools"><h2>سجل الحركات</h2>
+    <input class="inp" id="cust-search" type="search" aria-label="بحث في الحركات" placeholder="الوصف أو رقم الفاتورة" value="${esc(D.custQuery||'')}">
+    <select class="inp" id="cust-filter" aria-label="نوع الحركة"><option value="">كل الحركات</option>
+    ${Object.entries(TYPES).map(([id,title])=>`<option value="${id}" ${D.custType===id?'selected':''}>${title}</option>`).join('')}</select></div>
+    <p class="sub" id="cust-count" aria-live="polite"></p>
+
     ${k.tx.length?`<div class="tw"><table><tr><th>التاريخ</th><th>الوصف</th><th>النوع</th><th>التصنيف</th><th>الفاتورة</th><th class="n">المبلغ</th><th></th></tr>
-    ${k.tx.map(t=>`<tr><td>${N(ymd(t.date))}</td><td>${esc(t.desc)}${t.empName?`<small style="display:block;color:var(--mut)">${esc(t.empName)}</small>`:''}</td><td>${TYPES[t.type]||esc(t.type)}</td><td>${t.type==='exp'||t.type==='fin'?esc(t.cat||''):'—'}${t.icLink&&t.cat===IC_CAT?(t.icDupOf?' <span class="chip mut" title="مربوطة كنسخة من حركة صرف أو أمر شراء، فلا تُحتسب مرتين في ميزانية التواصل">مربوطة · بلا ازدواج</span>':' <span class="chip occ" title="تطلع في مصروفات التواصل الداخلي وتنحسب في ميزانيتهم">مربوطة</span>'):''}</td><td>${esc(t.invoice||'')}</td>
+    ${k.tx.slice().reverse().map(t=>`<tr data-cust-type="${esc(t.type)}" data-cust-search="${esc(invoiceKey([t.desc,t.invoice,t.empName,t.cat].join(' ')))}"><td>${N(ymd(t.date))}</td><td>${esc(t.desc)}${t.empName?`<small style="display:block;color:var(--mut)">${esc(t.empName)}</small>`:''}</td><td>${TYPES[t.type]||esc(t.type)}</td><td>${t.type==='exp'||t.type==='fin'?esc(t.cat||''):'—'}${t.icLink&&t.cat===IC_CAT?(t.icDupOf?' <span class="chip mut" title="مربوطة كنسخة من حركة صرف أو أمر شراء، فلا تُحتسب مرتين في ميزانية التواصل">مربوطة · بلا ازدواج</span>':' <span class="chip occ" title="تطلع في مصروفات التواصل الداخلي وتنحسب في ميزانيتهم">مربوطة</span>'):''}</td><td>${custodyInvoiceCell(invoices,t)}</td>
       <td class="n">${N(money(t.amount))}</td><td class="n">${canEdit?`<button class="btn sm" data-edit="${esc(t.id)}">تعديل</button>`:''} ${D.owner?`<button class="btn sm bad" data-del="${esc(t.id)}">حذف</button>`:''}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه حركات بعد</div>'}
    </div></div></div>`;
 }
@@ -1446,7 +1491,7 @@ function bind(){
   }
   document.querySelectorAll('.f-cat').forEach(s=>s.onchange=async()=>{ const o=D.pos.find(x=>x.id===s.dataset.po); if(!o) return;
     try{ await D.db.doc('po/'+o.id).update({cat:s.value,log:[...(o.log||[]),{t:Date.now(),by:actor(),a:'صنّف الأمر: '+(s.value||'بدون')}]}); toast('انحفظ التصنيف'); }catch(e){ toast('تعذّر الحفظ ('+(e.code||'')+')'); } });
-  document.querySelectorAll('[data-cus]').forEach(b=>b.onclick=()=>{ D.sel=b.dataset.cus; D.edit=null; render(); });
+  document.querySelectorAll('[data-cus]').forEach(b=>b.onclick=()=>{ D.sel=b.dataset.cus; D.edit=null; D.custType=''; D.custQuery=''; render(); });
   on('#c-new','onclick',()=>cusDialog());
   on('#c-meta','onclick',()=>cusDialog(D.cus.find(c=>c.id===D.sel)));
   on('#c-imp','onclick',()=>$('#c-file').click());
@@ -1464,7 +1509,28 @@ function bind(){
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{ if(!confirm('حذف الحركة نهائياً؟')) return;
     try{ await D.db.doc('custodyTx/'+b.dataset.del).delete(); toast('انحذفت الحركة'); }catch(e){ toast('تعذّر الحذف ('+(e.code||'')+')'); } });
   on('#t-cancel','onclick',()=>{ D.edit=null; render(); });
-  on('#t-save','onclick',saveTx);
+  on('#t-save','onclick',async event=>{
+    const button=event.currentTarget;
+    button.disabled=true;
+    try { await saveTx(); } finally { button.disabled=false; }
+  });
+  if($('#cust-search')){
+    const rows=[...document.querySelectorAll('[data-cust-type]')];
+    function filterCustody(){
+      D.custType=$('#cust-filter').value;
+      D.custQuery=$('#cust-search').value;
+      const key=invoiceKey(D.custQuery);
+      let count=0;
+      rows.forEach(row=>{
+        row.hidden=!!(D.custType && row.dataset.custType!==D.custType)||!row.dataset.custSearch.includes(key);
+        if(!row.hidden) count++;
+      });
+      $('#cust-count').textContent=count?`عرض ${count} من ${rows.length} · الأحدث أولًا`:rows.length?'لا توجد حركات مطابقة':'';
+    }
+    on('#cust-search','oninput',filterCustody);
+    on('#cust-filter','onchange',filterCustody);
+    filterCustody();
+  }
   const icRow=()=>{ const r=$('#t-icrow'); if(!r) return; const ty=$('#t-type').value; r.hidden = !($('#t-cat').value===IC_CAT && (ty==='exp'||ty==='fin')); };
   on('#t-cat','onchange',icRow); on('#t-type','onchange',icRow); on('#t-date','onchange',icOptsRefresh);
   on('#kp-period','onchange',event=>{
@@ -1545,6 +1611,13 @@ async function saveTx(){
   const doc = { custodyId:D.sel, date:$('#t-date').value||today(), type, cat:(type==='exp'||type==='fin')?$('#t-cat').value:'', desc, amount:Math.round(amt*100)/100, invoice:$('#t-inv').value.trim(), empName:'' };
   /* ربط بالتواصل الداخلي: الحركة تطلع في مصروفاتهم وتنحسب في ميزانيتهم (مرة وحدة، من هنا بس) */
   const prevTx = D.edit && D.edit.id ? (D.ctx.find(t=>t.id===D.edit.id)||{}) : {};
+  if(doc.invoice && (invoiceKey(prevTx.invoice)!==invoiceKey(doc.invoice) || prevTx.type!==type || Number(prevTx.amount)!==doc.amount)){
+    const matches=matchingInvoices(custodyInvoices(),{...doc,id:prevTx.id});
+    if(matches.length){
+      const examples=matches.slice(0,3).map(m=>m.label).join('\n');
+      if(!confirm(`رقم الفاتورة ${doc.invoice} مسجل في ${matches.length} من السجلات.\n${examples}\n\nالحفظ يضيف المصروف إلى العهدة. هل تأكدت من عدم تكراره؟`)) return;
+    }
+  }
   doc.empName = doc.cat===IC_CAT ? (empFromDesc(desc) || (prevTx.desc===desc ? prevTx.empName||'' : '')) : (prevTx.empName||'');
   if (doc.cat===IC_CAT) { const ln=$('#t-icline')?$('#t-icline').value:'', L=icData()?icData().ic_lines.find(x=>x.id===ln):null;
     Object.assign(doc, {icLink:true, icLineId:ln, icBudgetId:L?L.budgetId||'':'', icEventId:$('#t-icev')?$('#t-icev').value:'', icDupOf:prevTx.icDupOf||''});
