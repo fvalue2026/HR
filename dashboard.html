@@ -1373,7 +1373,7 @@ function sourceRule(){
   return 'أوامر الموقع + عمليات الملف غير المطابقة، باستثناء مزايا الموظفين';
 }
 const eligibleHistory=()=>Array.isArray(D.hist?.rows)?D.hist.rows.filter(r=>!isBenefitExpense(r)):[];
-const live=o=>!isBenefitExpense(o)&&!!purchaseDate(o);
+function live(o){ return !isBenefitExpense(o) && !!purchaseDate(o); }
 let reconciliationCache;
 function reconcilePurchases(){
   // Match across all periods first. Firestore replaces the inputs on each snapshot.
