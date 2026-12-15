@@ -27,14 +27,14 @@
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
 <script src="proc-common.js?v=14"></script>
-<script src="exec-report.js?v=4"></script>
+<script src="exec-report.js?v=5"></script>
 <script src="vc-helio.js?v=2"></script>
-<script src="hr-app.js?v=88"></script>
+<script src="hr-app.js?v=89"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
 <script src="onboarding.js?v=4"></script>
-<script src="deptcost.js?v=6"></script>
-<script src="ic-pro.js?v=8"></script>
+<script src="deptcost.js?v=7"></script>
+<script src="ic-pro.js?v=9"></script>
 <script src="ic-flow.js?v=4"></script>
 <script src="ic-kpi.js?v=9"></script>
 <script src="ic-dash.js?v=8"></script>
@@ -173,6 +173,21 @@ table.vd td{vertical-align:middle}
   table.vd tr.vd-row td{display:block;text-align:start;white-space:normal;padding:6px;border:0}
   .vd-row td[data-label]::before{content:attr(data-label);display:block;font-size:12px;color:var(--mut);direction:rtl;text-align:right}
   .vd-row .vd-name{min-width:0}
+}
+.vc-report-tools,.report-choice,.report-controls{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.vc-report-tools{justify-content:space-between}
+.vc-report-tools .f,.report-controls .f{flex:1 1 190px;min-width:0}
+.vc-report-tools .actions{align-self:flex-end;flex-wrap:wrap}
+.report-choice{border:0;margin:0 0 16px;padding:0}
+.report-choice legend{font-weight:700;margin-bottom:8px}
+.report-choice label{display:flex;align-items:center;gap:8px;flex:1 1 145px;border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer}
+.report-choice label:has(:checked){color:var(--brand);border-color:var(--brand);background:var(--soft);font-weight:700}
+.report-choice input{accent-color:var(--brand)}
+.report-controls .inp,.vc-report-tools .inp{width:100%;box-sizing:border-box}
+.rp-ctl .seg,.rp-ctl .rp-per{max-width:100%;flex-wrap:wrap}
+@media(max-width:680px){
+ .vc-report-tools .actions,.vc-report-tools .actions button{flex:1 1 auto}
+ .rp-wrap .rp-paper{overflow-x:auto}
 }
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=24">
@@ -449,7 +464,7 @@ const rDays = v => v==null ? '—' : v<0.5 ? 'نفس اليوم' : (Math.round(v
 function repDoc(title, en, label, sections, execHtml){
   const logo = new URL('logo-po.png', location.href).href, made = new Date().toLocaleDateString('ar-SA-u-nu-latn-ca-gregory',{day:'numeric',month:'long',year:'numeric'});
   const body = sections.filter(Boolean).map((x,i)=>`<section${x[3]?' class="long"':''}><h2><i>${i+1}</i>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}</h2><div class="sb">${x[2]}</div></section>`).join('');
-  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)} — ${esc(label)}</title>
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — ${esc(label)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#F7F6FA;color:#1B1530;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:13.5px;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -474,15 +489,15 @@ tr.sub td{background:#F6F3FC;font-weight:700;color:#442182}tr.tot td{border-top:
 footer{display:flex;justify-content:space-between;padding:12px 26px;border-top:1px solid #E7E3EF;background:#FAF9FC;color:#6D6784;font-size:11.5px;margin-top:6px}
 .pb{text-align:center;margin:0 0 26px}.pb button{font:inherit;font-weight:600;background:#442182;color:#fff;border:0;border-radius:10px;padding:10px 22px;cursor:pointer}
 @media print{body{background:#fff}.sheet{margin:0;border:0;box-shadow:none;max-width:none}.pb{display:none}section{margin:12px 0}.rh,footer{padding-inline:4px}@page{size:A4;margin:12mm}}
-</style></head><body><div class="sheet">
-${execHtml||''}
+</style></head><body>${window.EXEC_REPORT?.preview?.(title+' · '+label,!!execHtml)||'<div class="pb"><button onclick="print()">طباعة أو حفظ PDF</button></div>'}<div class="sheet">
+${execHtml||''}<div class="report-details">
 <header class="rh"><img src="${logo}" alt="قيمة المالية"><div class="c"><h1>${esc(title)}</h1><p>${esc(en)} · Value Capital</p></div><div class="meta"><small>الفترة</small><b>${esc(label)}</b></div></header>
 ${body}
-<footer><span>${esc(title)} — قيمة المالية · أُعدّ ${esc(made)}</span><span dir="ltr">Value Capital · Internal Use Only</span></footer></div>
-<div class="pb"><button onclick="print()">طباعة أو حفظ PDF</button></div></body></html>`;
+<footer><span>${esc(title)} — قيمة المالية · أُعدّ ${esc(made)}</span><span dir="ltr">Value Capital · Internal Use Only</span></footer></div></div>
+</body></html>`;
 }
 const rBox = (l,v,s='',hl=false) => `<div class="box${hl?' hl':''}"><div class="l">${esc(l)}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
-const rTab = (cols, rows, foot) => rows.length ? `<table><tr>${cols.map(c=>`<th${/^#/.test(c)?' class="n"':''}>${esc(c.replace(/^#/,''))}</th>`).join('')}</tr>${rows.join('')}${foot||''}</table>` : '<div class="empty">لا يوجد</div>';
+const rTab = (cols, rows, foot) => rows.length ? `<table><thead><tr>${cols.map(c=>`<th${/^#/.test(c)?' class="n"':''}>${esc(c.replace(/^#/,''))}</th>`).join('')}</tr></thead><tbody>${rows.join('')}${foot||''}</tbody></table>` : '<div class="empty">لا يوجد</div>';
 const rRow = (...c) => `<tr>${c.map(x=>Array.isArray(x)?`<td class="n">${x[0]}</td>`:`<td>${x}</td>`).join('')}</tr>`;
 
 function procReport(mm){
