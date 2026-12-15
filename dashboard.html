@@ -26,10 +26,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=12"></script>
+<script src="proc-common.js?v=13"></script>
 <script src="exec-report.js?v=3"></script>
 <script src="vc-helio.js?v=2"></script>
-<script src="hr-app.js?v=84"></script>
+<script src="hr-app.js?v=85"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
 <script src="onboarding.js?v=4"></script>
@@ -586,7 +586,7 @@ function vHome(){
     /* كل أمر في سطر واحد: مراحله المفتوحة (تأخر توقيع، استلام، فوترة…) تنجمع في نفس السطر بأعلى أولوية، مثل صفحة «يحتاج متابعة» */
     ...D.pos.filter(o=>o.status!=='cancelled' && inSelYear(o)).map(o=>{ const sts=PROC.poStages(o); if(!sts.length) return null;
       const top=sts.slice().sort((a,b)=>(prio[a.priority]-prio[b.priority]) || ((b.overdue||b.age||0)-(a.overdue||a.age||0)))[0];
-      return {k:'po',id:o.id,no:PROC.displayNo(o),stage:top,stages:sts,who:o.vendorName||'',st:o.status,map:PO_ST}; }).filter(Boolean)
+      return {k:'po',id:o.id,no:PROC.displayNo(o),stage:top,stages:sts,po:o,who:o.vendorName||'',st:o.status,map:PO_ST}; }).filter(Boolean)
   ].filter(w=>w.stage).sort((a,b)=>(prio[a.stage.priority]-prio[b.stage.priority]) || ((b.stage.overdue||b.stage.age||0)-(a.stage.overdue||a.stage.age||0)));
   return `<div class="dash-home"><div class="grid k4 dash-home-stats">
     <div class="kpi click" data-tab="proc"><span class="l">طلبات جديدة</span><span class="v">${N(nNew)}</span><span class="s">تنتظر الاعتماد</span></div>
@@ -601,8 +601,8 @@ function vHome(){
       <div class="bar ${pctCls(pct)}"><i style="width:${Math.min(100,pct)}%"></i></div><span class="s">${N(int(used))} من ${N(int(bt.total))} ريال</span></div>`:''}
   </div><div class="gap"></div>
   <div class="card pad dash-home-follow"><h2>يحتاج متابعة</h2><p class="sub">مراحل الطلبات والأوامر المفتوحة بأيام العمل (بدون الجمعة والسبت)، الأعلى أولوية أولًا · <a href="#follow-up">فتح صفحة المتابعة كاملة</a></p>
-   ${waiting.length?`<div class="tw"><table><tr><th>الرقم</th><th>الحالة</th><th>المرحلة والعمر</th><th>الإدارة / المورد</th></tr>
-   ${waiting.slice(0,12).map(w=>`<tr><td><b><a class="proc-link" href="${w.k==='po'?PROC.poLink(w.id):PROC.prLink(w.id)}">${esc(w.no)}</a></b></td><td><span class="st ${w.st}">${esc(w.map[w.st])}</span></td><td>${esc((w.stages||[w.stage]).map(st=>PROC.stageText(st)).filter((x,i,a)=>a.indexOf(x)===i).join(' · '))}</td><td>${esc(w.who)}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه شي ينتظر 👌</div>'}
+   ${waiting.length?`<div class="tw"><table><tr><th>الرقم</th><th>الحالة</th><th>الإجراء المطلوب الآن</th><th>موعد التوريد</th><th>الإدارة / المورد</th></tr>
+   ${waiting.slice(0,12).map(w=>`<tr><td><b><a class="proc-link" href="${w.k==='po'?PROC.poLink(w.id):PROC.prLink(w.id)}">${esc(w.no)}</a></b></td><td><span class="st ${w.st}">${esc(w.map[w.st])}</span></td><td>${esc(w.k==='po'?PROC.actionText(w.po):PROC.stageText(w.stage))}</td><td>${esc(w.k==='po'?(w.po.delivery||'—'):'—')}</td><td>${esc(w.who)}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه شي ينتظر 👌</div>'}
   </div></div>`;
 }
 
@@ -961,14 +961,14 @@ function vProc(){
   const years = [...new Set([new Date().getFullYear(), 2026, ...(window.BUDGET_2027_APPROVED?[2027]:[]), ...D.pos.map(o=>+ymd(o.date).slice(0,4)).filter(Boolean)])].filter(y=>window.BUDGET_2027_APPROVED||y!==2027).sort();
   return impactSoft(y, helioProc(y,pos,ms,depts,cm,nFile,open,recent)) + `<div class="gap"></div>
   <div class="card pad hc-glass"><h2>طلبات مفتوحة · ${y}</h2><p class="sub">جديدة أو معتمدة بدون أمر شراء في السنة المختارة</p>
-   ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th></tr>
-   ${open.map(p=>{const st=PROC.prStage(p);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td>${esc(st?PROC.stageText(st):'—')}</td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
+   ${open.length?`<div class="tw"><table><tr><th>رقم الطلب</th><th>التاريخ</th><th>مقدّم الطلب</th><th>الإدارة</th><th>الغرض</th><th>الحالة</th><th>المرحلة والعمر بأيام العمل</th><th>تقييم الموظف</th></tr>
+   ${open.map(p=>{const st=PROC.prStage(p);return `<tr><td><b><a class="proc-link" href="${PROC.prLink(p.id)}">${esc(PROC.displayNo(p))}</a></b></td><td>${N(ymd(p.date))}</td><td>${esc(p.requester||'')}</td><td>${esc(p.dept||'')}</td><td>${esc((p.purpose||'').slice(0,70))}</td><td><span class="st ${p.status}">${PR_ST[p.status]}</span></td><td>${esc(st?PROC.stageText(st):'—')}</td><td>${(()=>{ const ev=(D.evals||[]).find(e=>e.id===p.id||e.prId===p.id); return ev?esc(PROC.evalSummary(ev)):p.evalReady?'بانتظار التقييم':'—'; })()}</td></tr>`;}).join('')}</table></div>`:'<div class="empty">ما فيه طلبات مفتوحة</div>'}
   </div><div class="gap"></div>
   <div class="card pad hc-glass"><h2>آخر أوامر الشراء · ${y}</h2><p class="sub">${(window.BUDGET_2027_APPROVED&&y===2027)?`التصنيف يربط الأمر بميزانية 2027${uncat?` · <b style="color:var(--warn)">${N(uncat)} أمر بدون تصنيف</b>، اختيار تصنيفه من القائمة`:''}`:'أوامر السنة المختارة فقط'}</p>
-   ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>الإدارة</th><th>المورد</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>المرحلة الحالية</th><th>تقييم الموظف</th></tr>
+   ${recent.length?`<div class="tw"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>الإدارة</th><th>المورد</th><th>التصنيف</th><th class="n">الإجمالي</th><th>الحالة</th><th>الإجراء المطلوب الآن</th><th>موعد التوريد</th><th>تقييم الموظف</th></tr>
    ${recent.map(o=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a></b></td><td>${N(ymd(o.date))}</td><td>${esc(o.dept||'')}</td><td>${esc(o.vendorName||'')}</td>
      <td>${(window.BUDGET_2027_APPROVED&&y===2027)?`<select class="f-cat" data-po="${esc(o.id)}" style="background:var(--bg2);border:1px solid ${o.cat?'var(--line2)':'rgba(240,180,76,.6)'};border-radius:8px;padding:5px 8px;max-width:210px"><option value="">بدون تصنيف</option>${PO_CATS.map(c=>`<option ${o.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:esc(o.cat||'—')}</td>
-     <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.poStages(o).map(st=>PROC.stageText(st)).join(' · ')||'—')}${(()=>{ const m=o.status!=='cancelled'?PROC.poMatch(o,D.pos):null; return m&&['review','incomplete'].includes(m.status)?` · <b>${esc(m.label)}</b>`:''; })()}</td><td>${(()=>{ const ev=(D.evals||[]).find(e=>e.poId===o.id||(o.prId&&(e.id===o.prId||e.prId===o.prId))||(o.prNo&&e.prNo===o.prNo)); return ev?`${ev.overall}/5`:['received','closed'].includes(o.status)&&(o.prId||o.prNo)?'بانتظار التقييم':'—'; })()}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
+     <td class="n">${N(money(o.total))}</td><td><span class="st ${o.status}">${PO_ST[o.status]||esc(o.status)}</span></td><td>${esc(PROC.actionText(o)||'—')}${(()=>{ const m=o.status!=='cancelled'?PROC.poMatch(o,D.pos):null; return m&&['review','incomplete'].includes(m.status)?` · <b>${esc(m.label)}</b>`:''; })()}</td><td>${esc(o.delivery||'—')}</td><td>${(()=>{ const ev=(D.evals||[]).find(e=>e.poId===o.id||(o.prId&&(e.id===o.prId||e.prId===o.prId))||(o.prNo&&e.prNo===o.prNo)); return ev?esc(PROC.evalSummary(ev)):['received','closed'].includes(o.status)&&(o.prId||o.prNo)?'بانتظار التقييم':'—'; })()}</td></tr>`).join('')}</table></div>`:`<div class="empty">ما فيه أوامر شراء في ${y}</div>`}
   </div>`;
 }
 

@@ -857,11 +857,11 @@ function followItems() {
         meta: [p.dept, p.purpose].filter(Boolean).join(' · '), href: PROC.prLink(p.id), age: st.age, due: st.holdUntil || '', sortAge: st.age || 0 });
     });
     (X.D.pos || []).forEach(o => {
-      PROC.poStages(o).forEach(st => {
-        out.push({ type: 'proc', typeLabel: 'مشتريات', priority: st.priority, title: PROC.displayNo(o), detail: PROC.stageText(st),
-          meta: [o.vendorName, o.dept].filter(Boolean).join(' · '), href: PROC.poLink(o.id), age: st.age, due: st.due || '',
-          sortAge: st.overdue || st.age || 0 });
-      });
+      const act = PROC.poAction(o);
+      if (act) out.push({ type: 'proc', typeLabel: 'مشتريات', priority: act.priority, title: PROC.displayNo(o),
+        detail: PROC.actionText(o),
+        meta: [o.vendorName, o.dept].filter(Boolean).join(' · '), href: PROC.poLink(o.id), age: act.primary.age,
+        due: act.primary.due || act.delivery || '', sortAge: act.primary.overdue || act.primary.age || 0 });
       // مشكلات المطابقة الثلاثية المهمة فقط؛ غياب الفاتورة والسداد لهما مرحلتهما أعلاه فلا يتكرر التنبيه
       PROC.matchFollowIssues(o, X.D.pos).forEach(i => {
         out.push({ type: 'match', typeLabel: 'مطابقة ثلاثية', priority: i.severity === 'bad' ? 'urgent' : 'warn',
@@ -1065,7 +1065,7 @@ function managementData(mm) {
   const late = [];
   prs.forEach(p => { const st = PROC.prStage(p); if (st && st.late) late.push({ kind: 'طلب شراء', no: PROC.displayNo(p), dept: p.dept || '', vendor: '', stage: PROC.stageText(st), href: PROC.prLink(p.id) }); });
   /* كل أمر مرة وحدة: لو تأخر في أكثر من مرحلة (توقيع واستلام) تنجمع مراحله في نفس السطر */
-  pos.forEach(o => { const sts = PROC.poStages(o).filter(st => st.late); if (sts.length) late.push({ kind: 'أمر شراء', no: PROC.displayNo(o), dept: o.dept || '', vendor: o.vendorName || '', stage: sts.map(st => PROC.stageText(st)).join(' · '), href: PROC.poLink(o.id) }); });
+  pos.forEach(o => { const sts = PROC.poStages(o).filter(st => st.late); if (sts.length) late.push({ kind: 'أمر شراء', no: PROC.displayNo(o), dept: o.dept || '', vendor: o.vendorName || '', stage: PROC.actionText(o), href: PROC.poLink(o.id) }); });
   const custodyTx = ready ? (X.D.ctx || []).filter(t => (t.type === 'exp' || t.type === 'fin') && String(t.date || '').slice(0, 7) === mm) : [];
   const custodyByCat = {};
   custodyTx.forEach(t => { const k = t.cat || 'متنوعات'; custodyByCat[k] = (custodyByCat[k] || 0) + num(t.amount); });
@@ -1443,8 +1443,9 @@ function todayTasks() {
 function homeProcStat() {
   const X = DASH(); if (!X || !X.ready()) return stat({ icon: 'cart', val: '—', lbl: 'المشتريات المفتوحة', delta: 'جارٍ التحميل', href: 'proc' });
   const prO = (X.D.prs || []).filter(p => p.status === 'new' || p.status === 'approved').length;
-  const poO = (X.D.pos || []).filter(o => !['closed', 'cancelled'].includes(o.status)), com = poO.reduce((a, o) => a + num(o.total), 0);
-  return stat({ icon: 'cart', val: fmt(prO + poO.length, 0), lbl: 'المشتريات المفتوحة', delta: `${prO} طلب · ${poO.length} أمر · ملتزم ${fmt(com)} ريال`, href: 'proc' });
+  const ot = PROC.openTotals(X.D.pos || []);
+  return stat({ icon: 'cart', val: fmt(prO + ot.count, 0), lbl: 'المشتريات المفتوحة',
+    delta: `${prO} طلب · ${ot.count} أمر · إجمالي قيمة الأوامر المفتوحة ${fmt(ot.total)} ريال · المتبقي للسداد ${fmt(ot.remaining)} ريال${ot.nearestDue ? ' · أقرب موعد سداد ' + ot.nearestDue : ''}`, href: 'proc' });
 }
 function homeCustStat() {
   const X = DASH(), c = X && X.ready() && X.custody ? X.custody() : null;
