@@ -516,6 +516,7 @@ body.capturing{padding:0!important}
 <link rel="stylesheet" href="vc-theme.css?v=24">
 <link rel="stylesheet" href="vc-bento.css?v=3">
 <link rel="stylesheet" href="vc-glass.css?v=9">
+<link rel="stylesheet" href="po-ui.css?v=1">
 <script defer src="vc-splash.js?v=2" data-mode="auto"></script>
 </head>
 <body>
@@ -733,6 +734,7 @@ function prTable(list, showReq){
    list.map(p=>`<tr class="click" data-pr="${esc(p.id)}"><td><b>${esc(PROC.displayNo(p))}</b></td><td>${fmtDate(p.date)}</td>${showReq?`<td>${esc(p.requester)}</td>`:''}<td>${esc(p.dept)}</td><td>${esc((p.purpose||'').slice(0,60))}</td><td>${(p.items||[]).length}</td><td>${stBadge(PR_ST,p.status)}</td></tr>`).join('')+'</table></div>';
 }
 function poTable(list){
+  if (window.POUI) return POUI.table(list);   // القائمة الموحدة (po-ui.js)
   if (!list.length) return '<div class="empty">لا توجد أوامر شراء.</div>';
   return `<div class="tw vc-wide-table" tabindex="0" aria-label="جدول قابل للتمرير أفقيًا"><table><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>القسم</th><th>مرجع الطلب</th><th>الإجمالي</th><th>الحالة</th><th>الإجراء المطلوب الآن</th><th>موعد التوريد</th><th>المطابقة</th><th>تقييم الموظف</th></tr>`+
    list.map(o=>{ const m=S.admin&&o.status!=='cancelled'?PROC.poMatch(o,S.pos):null;
@@ -1513,14 +1515,14 @@ async function submitPO(){
 function poDetail(){
   const o = S.pos.find(x=>x.id===S.ov.id); if(!o) return '';
   const t = {sub:o.sub,discAmt:o.discAmt,afterDisc:o.afterDisc,vat:o.vat,total:o.total};
-  return `<div class="stool"><div class="toolbar-brand">أمر شراء ${esc(PROC.displayNo(o))} · ${o.replacedBy?'مستبدل بالأمر '+esc(o.replacedBy):esc(PO_ST[o.status]||o.status)}${o.signedAt?' · 🔒 معتمد وموقّع':''}</div><div class="toolbar-actions">
+  const toolbar = `<div class="stool"><div class="toolbar-brand">أمر شراء ${esc(PROC.displayNo(o))} · ${o.replacedBy?'مستبدل بالأمر '+esc(o.replacedBy):esc(PO_ST[o.status]||o.status)}${o.signedAt?' · 🔒 معتمد وموقّع':''}</div><div class="toolbar-actions">
     ${S.admin&&!S.ro&&o.status!=='cancelled'&&!o.signedAt&&!PROC.poProcSigned(o)?`<button class="sbtn sbtn-purple" id="o-psg">✍ توقيع مسؤول المشتريات</button>`:''}
     ${S.admin&&!S.ro&&o.status!=='cancelled'&&!o.signedAt?`<button class="sbtn sbtn-purple" id="o-sg">✍ توقيع المعتمد</button>`:''}
     ${S.admin&&o.status==='issued'?`<button class="sbtn sbtn-ok" id="o-rc">تسجيل الاستلام</button>`:''}${S.admin&&o.status==='issued'&&!o.signedAt?`<button class="sbtn sbtn-bad" id="o-cn">إلغاء الأمر</button>`:''}
     ${S.admin&&(o.status==='received'||o.status==='closed')&&!o.receipt?`<button class="sbtn sbtn-ok" id="o-rc">تسجيل بيانات الاستلام</button>`:''}${S.admin&&o.status==='received'?`<button class="sbtn sbtn-purple" id="o-cl">إغلاق الأمر</button>`:''}${S.admin&&o.status==='closed'?`<button class="sbtn sbtn-purple" id="o-survey">✉ إرسال إيميل التقييم</button>`:''}
     ${S.admin?`<button class="sbtn sbtn-outline" id="o-dt">تعديل التواريخ</button>`:''}${S.admin&&o.status!=='cancelled'?`<button class="sbtn sbtn-outline" id="o-rp">مستبدل بأمر آخر</button>`:''}
-    <button class="sbtn sbtn-outline" id="o-cp">نسخ الملخص</button><button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>
-  <div class="sheet">${poHeader(PROC.displayNo(o),fmtDate(o.date))}
+    <button class="sbtn sbtn-outline" id="o-cp">نسخ الملخص</button><button class="sbtn sbtn-outline" onclick="savePDF(this,'print')">🖨 طباعة</button><button class="sbtn sbtn-purple" onclick="savePDF(this)">⬇ حفظ PDF</button><button class="sbtn sbtn-silver" id="x">إغلاق</button></div></div>`;
+  const sheet = `  <div class="sheet">${poHeader(PROC.displayNo(o),fmtDate(o.date))}
    <div class="sheet-body"><div class="parties">
     <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>بيانات الشركة المُصدِرة</h2></div><div class="section-body">
      <div class="g2">${fv('رقم أمر الشراء',PROC.displayNo(o))}${fv('تاريخ الإصدار',fmtDate(o.date))}${fv('اسم الشركة',o.company)}${fv('اسم مسؤول المشتريات',o.buyer)}${fv('تاريخ الاستلام المطلوب',fmtDate(o.delivery))}${fv('القسم / الإدارة الطالبة',o.dept)}</div>
@@ -1535,7 +1537,12 @@ function poDetail(){
    <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>الشروط والأحكام</h2></div><div class="section-body"><div class="terms-box">${o.notes?`<div class="field" style="margin-bottom:8px"><label>ملاحظات خاصة</label><div class="val">${esc(o.notes)}</div></div>`:''}${TERMS_HTML}</div></div></div>
    <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>الاعتماد والتوقيعات</h2></div><div class="section-body"><div class="sig-row">
     ${SIG_ROLES.map((r,i)=>{ const s=(o.sigs||[])[i]||{}; return `<div class="sig-box"><h3>${r[0]}</h3><p>${r[1]}</p><div class="sig-fields"><div class="val">${esc(s.name||'')}</div><div class="val">${esc(s.date||'')}</div></div><div class="sig-canvas-wrap">${s.img?`<img class="sig-img" src="${s.img}" alt="">`:''}</div>${s.at?`<div class="sig-stamp">✔ وُقّع إلكترونياً — ${esc(fmtDT(s.at))}</div>`:''}</div>`; }).join('')}</div></div></div></div>
-   ${o.receipt?receiptBox(o):''}${poFooter}</div>
+   ${o.receipt?receiptBox(o):''}${poFooter}</div>`;
+  /* واجهة موحدة (po-ui.js): ملخص فوق وتبويبات، بنفس الأقسام والأزرار */
+  if (window.POUI) return POUI.wrapDetail(o, { toolbar, sheet, group: POUI.groupBox(o),
+    docs: typeof docsSection==='function'?docsSection('po',o):'', match: typeof matchSection==='function'?matchSection(o):'',
+    inv: typeof invSection==='function'?invSection(o):'', evalBox: evalBoxPO(o), log: typeof tlSection==='function'?tlSection('po',o):logHtml(o.log) });
+  return toolbar + sheet + `
   <div class="rejbox nopr"><h3 style="margin:0 0 6px">الإجراء المطلوب الآن</h3><div>${esc(PROC.actionText(o)||'لا إجراء مطلوب')}</div><div>موعد التوريد: ${esc(o.delivery||'غير مسجل')}</div></div>
   ${o.groupedInto?`<div class="rejbox nopr"><h3 style="margin:0 0 6px">ضمن التجميع الشهري</h3><button class="sbtn sbtn-outline" data-grp-open="${esc(o.groupedInto)}">فتح الأمر المجمّع ${esc(o.groupedInto)}</button></div>`:''}
   ${o.isGroup?`<div class="rejbox nopr"><h3 style="margin:0 0 6px">الأوامر الأصلية في هذا التجميع</h3>${(o.groupedPoIds||[]).map(id=>`<button class="sbtn sbtn-outline" data-grp-open="${esc(id)}" style="margin:2px">${esc((S.pos.find(x=>x.id===id)||{}).no||id)}</button>`).join('')}<div>الرصيد والمتبقي للسداد يظهران على هذا الأمر المجمّع مرة واحدة، وسداده بالكامل يحدّث الأصلية تلقائيًا.</div></div>`:''}
@@ -1543,6 +1550,7 @@ function poDetail(){
   ${typeof docsSection==='function'?docsSection('po',o)+matchSection(o)+invSection(o):''}
   ${typeof tlSection==='function'?tlSection('po',o):logHtml(o.log)}`;
 }
+
 async function copyPO(o){
   const t = `أمر شراء ${PROC.displayNo(o)}\nالمورد: ${o.vendorName}\nالتاريخ: ${fmtDate(o.date)}\nالاستلام المطلوب: ${fmtDate(o.delivery)}\nالدفع: ${o.terms||'—'}\n`+o.items.map((i,n)=>`${n+1}. ${i.desc} × ${i.qty} ${i.unit||''} @ ${money(i.price)}`).join('\n')+`\nقبل الخصم: ${money(o.sub)}\nالخصم: ${o.discountPct||0}%\nالضريبة 15%: ${money(o.vat)}\nالإجمالي: ${money(o.total)} ر.س`;
   try { await navigator.clipboard.writeText(t); toast('تم نسخ الملخص'); } catch(e){ toast('تعذّر النسخ'); }
@@ -1597,6 +1605,7 @@ async function savePDF(btn,mode){
 }
 </script>
 <script src="po-docs.js?v=6"></script>
-<script src="po-phase2.js?v=12"></script>
+<script src="po-phase2.js?v=13"></script>
+<script src="po-ui.js?v=1"></script>
 </body>
 </html>
