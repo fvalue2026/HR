@@ -299,7 +299,7 @@ function poTable(c, po, year) {
   const un = Object.entries(po.un).sort((a, b) => b[1].total - a[1].total);
   const fTot = rows.reduce((a, r) => a + r.f, 0);
   return `<section class="card mt"><div class="card-h"><h3>أوامر الشراء على الإدارات · ${esc(year)}</h3><small>كل أمر شراء ينحسب على الإدارة اللي طلبته أول ما يصدر، وبدون الملغاة</small></div>
-    <div class="tw"><table><tr><th>الإدارة</th>${c ? '<th class="n">من ملف التكاليف</th>' : ''}<th class="n">أوامر الشراء</th><th class="n">عدد الأوامر</th>${c ? '<th class="n">الإجمالي مع الأوامر</th>' : ''}</tr>
+    <div class="tw"><table><thead><tr><th>الإدارة</th>${c ? '<th class="n">من ملف التكاليف</th>' : ''}<th class="n">أوامر الشراء</th><th class="n">عدد الأوامر</th>${c ? '<th class="n">الإجمالي مع الأوامر</th>' : ''}</tr></thead>
     ${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td>${c ? `<td class="n">${fm(r.f)}</td>` : ''}<td class="n"><b>${r.p ? fm(r.p) : '–'}</b></td><td class="n">${r.n || '–'}</td>${c ? `<td class="n">${fm(r.f + r.p)}</td>` : ''}</tr>`).join('')}
     ${un.map(([d, o]) => `<tr><td>${esc(d)}<div class="hint">غير مربوطة بإدارة من التسع، تحتاج تعديل إدارة الطلب</div></td>${c ? '<td class="n">–</td>' : ''}<td class="n"><b>${fm(o.total)}</b></td><td class="n">${o.n}</td>${c ? `<td class="n">${fm(o.total)}</td>` : ''}</tr>`).join('')}
     <tr class="dc-tot"><td>الإجمالي</td>${c ? `<td class="n">${fm(fTot)}</td>` : ''}<td class="n">${fm(po.total)}</td><td class="n">${po.n}</td>${c ? `<td class="n">${fm(fTot + po.total)}</td>` : ''}</tr></table></div>
@@ -343,7 +343,7 @@ PAGES['dept-cost'] = {
     const y = st.data.years[st.year], v = st.view;
     const tabs = `<div class="seg" role="tablist" style="margin-bottom:14px">${VIEWS.map(([k, l]) => `<button role="tab" type="button" aria-selected="${k === v}" class="${k === v ? 'on' : ''}" data-act="view" data-id="${k}">${l}</button>`).join('')}</div>`;
     const sub = `من ملف ${esc(y.file || 'Department Cost Report')}${y.importedAt ? ' · رُفع ' + esc(String(y.importedAt).slice(0, 10)) : ''} · المبالغ بالريال`;
-    const top = head('تكاليف الإدارات · ' + esc(st.year), sub, `${ysel}${imp}<button class="btn keep" data-act="print">${ico('file')}طباعة</button>`) + tabs;
+    const top = head('تكاليف الإدارات · ' + esc(st.year), sub, `${ysel}${imp}${v!=='G'&&window.EXEC_REPORT?'<select class="inp" aria-label="نطاق الطباعة" id="dcScope"><option value="all">التقرير الكامل</option><option value="summary">الملخص التنفيذي فقط</option><option value="detail">التفاصيل فقط</option></select>':''}<button class="btn pri keep" data-act="print">${ico('file')}طباعة أو حفظ PDF</button>`) + tabs;
     if (v === 'G') return top + guideHtml(y);
     const c = calc(y, v), cA = calc(y, 'A'), cB = calc(y, 'B'), max = Math.max(...c.rows.map(r => r.cat.reduce((a, b) => a + Math.max(0, b), 0)), 1);
     const lead = c.rows[0], po = poBy(st.year), poOf = d => po ? (po.by[keyOf(d)] || { total: 0, n: 0 }) : { total: 0, n: 0 };
@@ -354,7 +354,7 @@ PAGES['dept-cost'] = {
       <div><b class="num">${lead ? pc(lead.total, c.total) : '—'}</b><span>أعلى إدارة تكلفة</span><small>${lead ? esc(ar(lead.d)) + ' · ' + fm(lead.total) : ''}</small></div>
       ${po ? `<div><b class="num">${fm(po.total)}</b><span>أوامر الشراء ${esc(st.year)}</span><small>${po.n} أمر · على الإدارة الطالبة</small></div>` : ''}</div>`;
     const legend = `<div class="dc-leg">${y.cats.map((k, i) => `<span><i style="background:${CC[i % CC.length]}"></i>${esc(ar(k.name))}</span>`).join('')}</div>`;
-    const detail = r => `<div class="dc-det"><table><tr><th>التصنيف</th><th>البند</th><th class="n">المبلغ</th><th class="n">من الإدارة</th></tr>
+    const detail = r => `<div class="dc-det"><table><thead><tr><th>التصنيف</th><th>البند</th><th class="n">المبلغ</th><th class="n">من الإدارة</th></tr></thead>
       ${y.cats.map((k, i) => { const its = k.items.filter(j => r.v[j]); if (!its.length && !r.cat[i]) return '';
         return its.map((j, x) => `<tr>${x === 0 ? `<td rowspan="${its.length}"><i class="dc-dot" style="background:${CC[i % CC.length]}"></i><b>${esc(ar(k.name))}</b><div class="hint">${fm(r.cat[i])} · ${pc(r.cat[i], r.total)}</div></td>` : ''}
           <td>${esc(ar(y.items[j]))}<div class="hint" dir="ltr">${esc(y.items[j])}</div></td><td class="n">${fm(r.v[j])}</td><td class="n">${pc(r.v[j], r.total)}</td></tr>`).join(''); }).join('')}
@@ -363,26 +363,48 @@ PAGES['dept-cost'] = {
     const depts = `<section class="card mt"><div class="card-h"><h3>الإدارات من الأعلى تكلفة</h3><small>الضغط على الإدارة يعرض تفاصيل بنودها</small></div><div class="pad">${legend}
       ${c.rows.map(r => `<div class="dc-row ${st.open === r.d ? 'on' : ''}" data-act="dept" data-id="${esc(r.d)}" role="button" tabindex="0" aria-expanded="${st.open === r.d}">
         <span class="dc-n"><b>${esc(ar(r.d))}</b><small dir="ltr">${esc(r.d)}</small></span>${bar(r.cat, max).replace('class="dc-bar"', 'class="dc-bar" aria-hidden="true"')}<span class="dc-v"><b class="num">${fm(r.total)}</b><small>${pc(r.total, c.total)}${poOf(r.d).total ? ' · + ' + fm(poOf(r.d).total) + ' أوامر' : ''}</small></span></div>
-        ${st.open === r.d ? detail(r) : ''}`).join('')}</div></section>`;
+        ${st.open === r.d ? detail(r) : '<div class="dc-print-items">'+detail(r)+'</div>'}`).join('')}</div></section>`;
     const cmax = Math.max(...c.catTot.map(x => Math.abs(x)), 1);
     const cats = `<section class="card mt"><div class="card-h"><h3>حسب التصنيف</h3><small>لكل الإدارات</small></div><div class="pad">
       ${y.cats.map((k, i) => `<details class="dc-cat"><summary><span class="dc-n"><i class="dc-dot" style="background:${CC[i % CC.length]}"></i><b>${esc(ar(k.name))}</b><small dir="ltr">${esc(k.name)}</small></span>
           <span class="dc-bar" style="width:${(Math.max(0, c.catTot[i]) / cmax * 100).toFixed(2)}%"><i style="width:100%;background:${CC[i % CC.length]}"></i></span><span class="dc-v"><b class="num">${fm(c.catTot[i])}</b><small>${pc(c.catTot[i], c.total)}</small></span></summary>
         <table class="dc-mini">${k.items.map(j => `<tr><td>${esc(ar(y.items[j]))}</td><td class="n">${fm(c.itemTot[j])}</td><td class="n">${pc(c.itemTot[j], c.total)}</td></tr>`).join('')}</table></details>`).join('')}</div></section>`;
-    const full = `<section class="card mt"><details class="dc-full"><summary class="card-h"><h3>الجدول الكامل ${v === 'A' ? '(أ)' : v === 'B' ? '(ب)' : '(ج = أ + ب)'}</h3><small>نفس أعمدة الملف</small></summary>
+    const full = `<section class="card mt dc-wide"><details class="dc-full"><summary class="card-h"><h3>الجدول الكامل ${v === 'A' ? '(أ)' : v === 'B' ? '(ب)' : '(ج = أ + ب)'}</h3><small>نفس أعمدة الملف</small></summary>
       <div class="tw dc-tw"><table class="dc-tab"><thead><tr><th rowspan="2" class="dc-sticky">الإدارة</th>${y.cats.map((k, i) => `<th colspan="${k.items.length}" class="dc-g" style="border-top:3px solid ${CC[i % CC.length]}">${esc(ar(k.name))}</th>`).join('')}<th rowspan="2" class="n">الإجمالي</th><th rowspan="2" class="n">النسبة</th></tr>
       <tr>${y.cats.map(k => k.items.map(j => `<th class="n dc-it" title="${esc(y.items[j])}">${esc(ar(y.items[j]))}</th>`).join('')).join('')}</tr></thead><tbody>
       ${c.rows.map(r => `<tr><td class="dc-sticky"><b>${esc(ar(r.d))}</b></td>${y.cats.map(k => k.items.map(j => `<td class="n ${r.v[j] ? '' : 'dc-z'}">${r.v[j] ? fm(r.v[j]) : '–'}</td>`).join('')).join('')}<td class="n"><b>${fm(r.total)}</b></td><td class="n">${pc(r.total, c.total)}</td></tr>`).join('')}
       <tr class="dc-tot"><td class="dc-sticky">الإجمالي</td>${y.cats.map(k => k.items.map(j => `<td class="n">${fm(c.itemTot[j])}</td>`).join('')).join('')}<td class="n">${fm(c.total)}</td><td class="n">100%</td></tr></tbody></table></div></details></section>`;
     const notes = y.notes && y.notes.length ? `<section class="card mt pad"><h3 style="margin-top:0">ملاحظات التقرير</h3><ul class="dc-notes" dir="ltr">${y.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : '';
-    return execDept(y, c, cA, cB, po, st.year) + top + strip + poTable(c, po, st.year) + depts + cats + full + notes;
+    const summary = execDept(y, c, cA, cB, po, st.year);
+    const heading = `<h2 class="dc-print-title">تكاليف الإدارات · ${esc(st.year)} · ${esc(VIEWS.find(([key])=>key===v)[1])}</h2>`;
+    return summary + top + heading + strip + poTable(c, po, st.year) + depts + cats + full + notes;
   },
   mount(root) {
     onAct(root, {
       view: id => { st.view = id; st.open = ''; X.render ? X.render() : location.reload(); },
       dept: id => { st.open = st.open === id ? '' : id; X.render ? X.render() : null; },
       imp: () => importDlg(),
-      print: () => { $$('details', root).forEach(d => { d.open = true; }); setTimeout(() => window.print(), 50); }
+      print: () => {
+        const scope = $('#dcScope', root)?.value || 'all';
+        const summary = $('.dc-exec-print', root);
+        if (scope === 'summary' && !summary) {
+          toast('لا توجد بيانات كافية للملخص التنفيذي', 'warn');
+          return;
+        }
+        const closed = $$('details.dc-cat:not([open])', root);
+        closed.forEach(item => { item.open = true; });
+        root.dataset.costPrint = scope;
+        const restore = () => {
+          delete root.dataset.costPrint;
+          closed.forEach(item => { item.open = false; });
+        };
+        window.addEventListener('afterprint', restore, { once: true });
+        try { window.print(); } catch (error) {
+          window.removeEventListener('afterprint', restore);
+          restore();
+          toast('تعذّرت الطباعة', 'bad');
+        }
+      }
     });
     $$('.dc-row', root).forEach(r => r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.click(); } }));
     const ys = $('#dcY', root); if (ys) ys.onchange = () => { st.year = ys.value; X.render(); };
@@ -440,6 +462,23 @@ css.textContent = `.dc-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 1
 .dc-sticky{position:sticky;right:0;background:var(--card,#fff);z-index:1;box-shadow:-1px 0 0 var(--line)}.dc-tab thead .dc-sticky{z-index:3}.dc-z{color:var(--muted)}
 .dc-notes{margin:0;padding-inline-start:18px;color:var(--muted);font-size:13.5px;line-height:1.8;text-align:left}
 @media(max-width:700px){.dc-row,.dc-cat summary{grid-template-columns:1fr auto}.dc-row .dc-bar,.dc-cat summary .dc-bar{grid-column:1/-1;order:3}}
-.dc-exec-print{display:none}@media print{.dc-exec-print{display:block}.dc-row{break-inside:avoid}.dc-tw{max-height:none;overflow:visible}}`;
+.dc-exec-print,.dc-print-items,.dc-print-title{display:none}
+@media print{
+  @page departmentCosts{size:A4;margin:12mm}
+  #main[data-cost-print]{page:departmentCosts}
+  #main[data-cost-print] .tw{overflow:visible}
+  #main[data-cost-print] table{min-width:0;width:100%}
+  #main[data-cost-print] .page-head,#main[data-cost-print]>.seg,.dc-wide{display:none!important}
+  .dc-exec-print,.dc-print-items,.dc-print-title{display:block}
+  #main[data-cost-print="detail"] .dc-exec-print,
+  #main[data-cost-print="summary"]>:not(.dc-exec-print){display:none!important}
+  #main[data-cost-print="summary"] .exec-page{break-after:auto;page-break-after:auto}
+  .dc-print-title{color:#442182;border-bottom:2px solid #442182;padding-bottom:10px}
+  .dc-row,.dc-cat summary{break-inside:avoid;break-after:avoid}
+  .dc-det,.dc-tw{max-height:none;overflow:visible}
+  .dc-det td,.dc-det th{font-size:10.5px;padding:5px;overflow-wrap:anywhere}
+  #main[data-cost-print] .card{break-inside:auto;overflow:visible}
+  #main[data-cost-print] tr{break-inside:avoid}
+}`;
 document.head.appendChild(css);
 })();

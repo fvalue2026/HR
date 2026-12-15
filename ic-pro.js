@@ -469,13 +469,21 @@ function printDoc({ title, sub = '', body, landscape }) {
   const w = window.open('', '_blank');
   if (!w) { toast('المتصفح منع نافذة الطباعة. السماح بالنوافذ المنبثقة وإعادة المحاولة.', 'bad'); return null; }
   w.document.open();
-  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap">
     <style>@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:12mm}*{box-sizing:border-box}body{margin:0;background:#fff;color:#1D1733;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;font-size:12px;line-height:1.7;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #442182;padding-bottom:10px;margin-bottom:14px}.hd img{height:48px}.hd h1{margin:0;font-size:19px;color:#442182}.hd p{margin:2px 0 0;color:#6B6585}
     table{width:100%;border-collapse:collapse}th,td{border:1px solid #E3DDF0;padding:5px 7px;text-align:right;vertical-align:top}th{background:#F1EDF8;color:#442182;font-weight:700}td.n{direction:ltr;text-align:left;white-space:nowrap}tr{break-inside:avoid}tr.tot td{background:#F1EDF8;font-weight:800}
-    h2,h3{color:#442182;font-size:15px;margin:18px 0 8px}.kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}.k{border:1px solid #E3DDF0;border-radius:10px;padding:8px 10px;break-inside:avoid}.k span{display:block;color:#6B6585;font-size:11px}.k b{font-size:16px;color:#442182}.k small{font-size:10px;color:#6B6585;font-weight:400}.ft{margin-top:16px;color:#8A84A3;font-size:10.5px;display:flex;justify-content:space-between;border-top:1px solid #E3DDF0;padding-top:6px}</style></head>
-    <body><div class="hd"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><img src="${esc(I.LOGO)}" alt="قيمة المالية"></div>${body}
+    h2,h3{color:#442182;font-size:15px;margin:18px 0 8px}.kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}.k{border:1px solid #E3DDF0;border-radius:10px;padding:8px 10px;break-inside:avoid}.k span{display:block;color:#6B6585;font-size:11px}.k b{font-size:16px;color:#442182}.k small{font-size:10px;color:#6B6585;font-weight:400}.ft{margin-top:16px;color:#8A84A3;font-size:10.5px;display:flex;justify-content:space-between;border-top:1px solid #E3DDF0;padding-top:6px}
+    h2,h3,thead{break-after:avoid}tr,.hd,.ft{break-inside:avoid}
+    th,td{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    img,svg{max-width:100%}
+    @media screen{body{max-width:940px;margin:16px auto;padding:16px}}
+    @media screen and (max-width:680px){.hd,.ft{flex-wrap:wrap}.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}table{display:block;overflow-x:auto}}
+    @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rp-reprint{display:none}thead{display:table-header-group}}
+    .rp-reprint{font:inherit;background:#442182;color:#fff;border:0;border-radius:10px;padding:10px 18px;margin-bottom:16px;cursor:pointer}
+    </style></head>
+    <body><button class="rp-reprint" onclick="window.print()">طباعة أو حفظ PDF</button><div class="hd"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><img src="${esc(I.LOGO)}" alt="قيمة المالية"></div>${body}
     <div class="ft"><span>قيمة المالية · Value Capital · الموارد البشرية — التواصل الداخلي</span><span>أُصدر ${esc(dateAr(today()))}</span></div></body></html>`);
   w.document.close();
   const go = () => { try { w.focus(); w.print(); } catch (e) {} };

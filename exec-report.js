@@ -101,11 +101,18 @@
 .exec-empty{color:#8a7cae;font-size:13.5px;padding:4px 2px}
 .exec-foot{position:absolute;left:0;right:0;bottom:0;background:#442182;color:#fff;text-align:center;padding:9px 20px 11px;font-size:12px;line-height:1.85;z-index:4}
 .exec-foot .en{direction:ltr;unicode-bidi:embed}
-@media(max-width:700px){.exec-page{padding:22px 20px 92px}.exec-frame{inset:14px 12px 62px}.exec-year{display:none}
+@media screen and (max-width:700px){.exec-page{padding:22px 20px 92px}.exec-frame{inset:14px 12px 62px}.exec-year{display:none}
  .exec-circles{flex-wrap:wrap;justify-content:center}.exec-ring{width:44%}
  .exec-budget{flex-direction:column;align-items:center}.exec-bnums{width:100%}
  .exec-cols{flex-direction:column;gap:4px}.exec-head h1{font-size:23px}}
-@media print{.exec-page{padding:5mm 9mm 18mm;min-height:0;height:auto;break-inside:avoid;page-break-inside:avoid}.exec-frame{inset:2mm 2mm 13mm}.exec-cubes.tr{top:3mm;right:3mm}}`;
+@media print{
+.exec-page{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.exec-page .exec-sec{margin-top:8px;break-inside:avoid}
+.exec-page .exec-summary{font-size:12px;margin-top:9px}
+.exec-page .exec-dept td{white-space:normal;overflow-wrap:anywhere}
+.exec-page td,.exec-page th{font-size:11px;padding:4px 8px}
+.exec-page .exec-frow{font-size:12px;padding:5px 12px}
+.exec-page{padding:4mm 7mm 16mm;min-height:0;height:auto;break-inside:avoid;page-break-inside:avoid}.exec-frame{inset:2mm 2mm 13mm}.exec-cubes.tr{top:3mm;right:3mm}}`;
 
   function ring(value, unit, label, gold, small) {
     return `<div class="exec-ring"><div class="c${gold ? ' gold' : ''}"><b${small ? ' class="sm"' : ''}>${esc(value)}</b>${unit ? `<span>${esc(unit)}</span>` : ''}</div><p>${esc(label)}</p></div>`;
@@ -253,5 +260,65 @@
 </div>`;
   }
 
-  window.EXEC_REPORT = { page, deptPage, topDepartments, onTarget };
+  // Standalone RTL preview shared by monthly and management reports.
+  function preview(title, hasSummary) {
+    return `<style>
+      html{background:#f5f3fa}
+      body{background:#fff;max-width:940px;margin:16px auto;padding:0 22px 24px}
+      .sheet{margin:0;overflow:visible;border:0;box-shadow:none}
+      .report-bar{position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+        padding:14px 0;background:#fff;border-bottom:1px solid #ded7ed;margin-bottom:18px;color:#442182}
+      .report-bar strong{margin-inline-end:auto;font-size:15px}
+      .report-bar button,.report-bar select{font:inherit;font-size:14px;border-radius:10px;padding:8px 14px;cursor:pointer}
+      .report-bar button{color:white;background:#442182;border:1px solid #442182}
+      .report-bar select{color:#351563;background:#f8f6fc;border:1px solid #ded7ed}
+      body:has(#report-scope option[value="summary"]:checked) .report-details,
+      body:has(#report-scope option[value="detail"]:checked) .exec-page{display:none}
+      body:has(#report-scope option[value="summary"]:checked) .exec-page{break-after:auto;page-break-after:auto}
+      .report-details .rh,.report-details .hd{border-bottom:3px solid #442182;padding:16px 0;gap:12px}
+      .report-details .rh{grid-template-columns:1fr 2fr 1fr}
+      .report-details h1{font-size:20px}
+      .report-details .box{min-width:0;overflow-wrap:anywhere}
+      .report-details .box .v{font-size:18px}
+      .report-details section{margin:14px 0;overflow:visible}
+      .report-details td,.report-details th{overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
+      .report-details th{color:#442182;background:#f3effa}
+      .report-details footer{flex-wrap:wrap;gap:6px}
+      @media screen and (max-width:720px){
+        body{margin:0;padding:0 12px 20px}
+        .report-bar{position:static}
+        .report-bar strong{width:100%}
+        .report-details .rh,.report-details .hd{display:flex;flex-direction:column;text-align:center}
+        .report-details .boxes{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .report-details .two{grid-template-columns:minmax(0,1fr)}
+        .report-details section h2{flex-wrap:wrap}
+        .report-details table,.exec-page table{display:block;overflow-x:auto}
+        .report-details td,.report-details th{min-width:78px}
+        .exec-page .exec-sec{overflow-x:auto}
+      }
+      @media print{
+        html,body{background:white;margin:0;padding:0;max-width:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+        .report-bar{display:none}
+        .report-details section{break-inside:auto;border:0}
+        .report-details .sb{padding:6px 0}
+        .report-details .two{display:block}
+        .report-details h2,.report-details h3,.report-details thead{break-after:avoid}
+        .report-details thead{display:table-header-group}
+        .report-details tr,.report-details .boxes,.report-details footer,.report-details header{break-inside:avoid}
+        .report-details td,.report-details th{font-size:10.5px;padding:5px}
+        .report-details .bar{min-width:32px}
+        .report-details .box{padding:7px}
+        .report-details .box .v{font-size:15px}
+      }
+    </style>
+    <div class="report-bar"><strong>${esc(title)}</strong>
+      ${hasSummary?`<select id="report-scope" aria-label="نطاق الطباعة">
+        <option value="all">التقرير الكامل</option>
+        <option value="summary">الملخص التنفيذي فقط</option>
+        <option value="detail">التفاصيل فقط</option>
+      </select>`:''}
+      <button type="button" onclick="window.print()">طباعة أو حفظ PDF</button>
+    </div>`;
+  }
+  window.EXEC_REPORT = { preview, page, deptPage, topDepartments, onTarget };
 })();
