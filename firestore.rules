@@ -131,8 +131,60 @@ service cloud.firestore {
       // إرسال واحد فقط: يُنشأ التقييم مرة، وبعدها يتقفل ولا يُعدَّل من الرابط ولا من صاحب الطلب
       allow create: if evalReady() && evalValid()
         && ((evalOwner() && request.resource.data.requesterId == request.auth.uid) || evalByLink());
-      allow update: if false;
+      // لا يغيّر المسؤول الدرجات. فتح التصحيح يتطلب حفظ النسخة السابقة والرابط معًا.
+      function openRevision() {
+        let t = request.resource.data.revisionToken;
+        return !('revisionToken' in resource.data) && t.matches('^[a-f0-9]{48}$')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revisionToken'])
+          && getAfter(/databases/$(database)/documents/proc_eval/$(id)/history/$(t)).data.before == resource.data
+          && getAfter(/databases/$(database)/documents/proc_revision/$(t)).data.prId == id;
+      }
+      function finishRevision() {
+        let t = resource.data.revisionToken;
+        let link = /databases/$(database)/documents/proc_revision/$(t);
+        let next = request.resource.data;
+        return !('revisionToken' in next)
+          && next.diff(resource.data).affectedKeys().hasOnly(['revisionToken','overall','speed','quality','note','updatedAt'])
+          && next.overall is int && next.overall >= 1 && next.overall <= 5
+          && next.speed is int && next.speed >= 1 && next.speed <= 5
+          && next.quality is int && next.quality >= 1 && next.quality <= 5
+          && next.note is string && next.note.size() <= 500
+          && next.updatedAt is int && get(link).data.prId == id
+          && !('submittedAt' in get(link).data)
+          && getAfter(link).data.submittedAt == next.updatedAt;
+      }
+      allow update: if canProc() && openRevision();
+      allow update: if signedIn() && !isTeam() && 'revisionToken' in resource.data && finishRevision();
+      match /history/{t} {
+        allow read: if canProc();
+        allow create: if canProc()
+          && request.resource.data.keys().hasOnly(['before','reason','by','openedAt'])
+          && request.resource.data.by == em() && request.resource.data.openedAt == request.time
+          && request.resource.data.reason is string && request.resource.data.reason.size() <= 500
+          && request.resource.data.reason.matches('.*\\S.*')
+          && getAfter(/databases/$(database)/documents/proc_eval/$(id)).data.revisionToken == t
+          && request.resource.data.before == get(/databases/$(database)/documents/proc_eval/$(id)).data;
+      }
       allow delete: if false;
+    }
+    // رابط تصحيح مستقل لا يكشف سبب الفتح أو الدرجات السابقة.
+    match /proc_revision/{token} {
+      function validRevisionLink() {
+        let d = request.resource.data;
+        let ref = /databases/$(database)/documents/proc_eval/$(d.prId);
+        return d.keys().hasOnly(['prId','prNo','poNo']) && d.prId is string
+          && d.prNo == get(ref).data.get('prNo','') && d.poNo == get(ref).data.get('poNo','')
+          && getAfter(ref).data.revisionToken == token;
+      }
+      function closeRevisionLink() {
+        let ref = /databases/$(database)/documents/proc_eval/$(resource.data.prId);
+        return !('submittedAt' in resource.data) && request.resource.data.submittedAt is int
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['submittedAt'])
+          && get(ref).data.revisionToken == token && !('revisionToken' in getAfter(ref).data);
+      }
+      allow get: if signedIn() && token.matches('^[a-f0-9]{48}$');
+      allow create: if canProc() && token.matches('^[a-f0-9]{48}$') && validRevisionLink();
+      allow update: if signedIn() && !isTeam() && closeRevisionLink();
     }
 
     // العهد: الفريق يضيف ويعدل، والإقفال والحذف لصاحبة النظام فقط
