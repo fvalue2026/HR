@@ -202,6 +202,39 @@
   const invoiceTotal = po => invoiceList(po).reduce((a, x) => a + (Number(x.amount) || 0), 0);
   const paidTotal = po => invoiceList(po).filter(x => x.paid).reduce((a, x) => a + (Number(x.amount) || 0), 0);
 
+  /* أجل الدفع: من شروط الدفع المسجلة على الأمر (30/45/60 يومًا، وفوري = صفر)،
+     وبدون شروط مسجلة شهر من تاريخ الفاتورة أو الاستلام، لأن الدفع للمورد
+     المعتمد غالبًا بعد شهر؛ فتأخر الإقفال إلى شهر طبيعي ولا يُحسب تأخيرًا
+     إلا بعد تجاوز أجل الدفع نفسه. */
+  function paymentTermDays(po) {
+    const t = String((po && po.terms) || '');
+    const m = /(\d+)\s*(?:يوم|days?)/i.exec(t);
+    if (m) return Number(m[1]);
+    if (/فوري|immediate/i.test(t)) return 0;
+    return 30;
+  }
+  function paymentDue(po) {
+    const inv = invoiceList(po);
+    const base = inv.map(x => firstDate(x.date, x.at)).filter(Boolean).sort()[0]
+      || (po && po.receipt ? firstDate(po.receipt.date, po.receipt.at) : '');
+    return base ? addDays(base, paymentTermDays(po)) : '';
+  }
+  const normVendor = v => String(v || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
+  /* مورد معتمد: عنده اتفاقية توريد سارية بتاريخ الأمر، أو علامة اعتماد على الأمر نفسه */
+  function approvedVendor(po, agreements) {
+    if (!po) return false;
+    if (po.vendorApproved || po.approvedVendor || po.agreement) return true;
+    const v = normVendor(po.vendorName), d = dateKey(po.date || po.createdAt);
+    if (v.length < 3 || !Array.isArray(agreements)) return false;
+    return agreements.some(a => {
+      const av = normVendor(a && a.vendor);
+      if (av.length < 3 || !(av.includes(v) || v.includes(av))) return false;
+      const st = dateKey(a.signDate), en = dateKey(a.endDate);
+      if (st && d && d < st) return false;
+      return !en || en <= st || !d || d <= en;
+    });
+  }
+
   /* كل مراحل أمر الشراء القابلة للمتابعة؛ قد يجتمع التوقيع والاستلام معًا حتى لا يخفي أحدهما الآخر. */
   function poStages(po, now) {
     if (!po || po.status === 'cancelled') return [];
@@ -232,14 +265,68 @@
       const paid = paidTotal(po);
       if (paid < total - 0.5) {
         const started = inv.map(x => firstDate(x.date, x.at)).filter(Boolean).sort()[0] || '';
-        const st = stageResult('payment', 'مفوتر وبانتظار سداد', started, null, at, { amountDue: Math.max(0, total - paid), infoOnly: true });
-        st.late = false; st.near = false; st.priority = 'info';
+        const due = paymentDue(po);
+        const late = !!due && dateKey(at) > due;
+        const st = stageResult('payment', 'بانتظار السداد', started, null, at,
+          { amountDue: Math.max(0, total - paid), due, infoOnly: !late, overdue: late ? businessDaysBetween(due, at) : 0 });
+        st.late = late; st.near = false; st.priority = late ? 'urgent' : 'info';
         out.push(st);
       }
     }
     return out;
   }
   const poStage = (po, now) => poStages(po, now)[0] || null;
+
+  /* الإجراء المطلوب الآن واحد فقط: التوقيع ثم الاستلام ثم الفاتورة ثم السداد،
+     وموعد التوريد حقل مستقل دائمًا، وأي تأخير آخر تنبيه صغير لا مرحلة ثانية. */
+  const ACTION_ORDER = Object.freeze({ signature: 0, receipt: 1, invoice: 2, payment: 3 });
+  function poAction(po, now) {
+    const stages = poStages(po, now);
+    if (!stages.length) return null;
+    const sorted = stages.slice().sort((a, b) => (ACTION_ORDER[a.key] ?? 9) - (ACTION_ORDER[b.key] ?? 9));
+    const primary = sorted[0];
+    const lateAlerts = sorted.slice(1).filter(st => st.late);
+    return { primary, stages: sorted, lateAlerts, delivery: dateKey(po && po.delivery),
+      priority: lateAlerts.length || primary.late ? 'urgent' : primary.priority };
+  }
+  function actionText(po, now) {
+    const a = poAction(po, now);
+    if (!a) return '';
+    const parts = [stageText(a.primary)];
+    if (a.primary.key !== 'receipt') parts.push(a.delivery ? 'موعد التوريد: ' + a.delivery : 'موعد التوريد: غير مسجل');
+    a.lateAlerts.forEach(st => parts.push('تنبيه: ' + st.label + ' متأخر'));
+    return parts.join(' · ');
+  }
+
+  /* بطاقة المشتريات المفتوحة: إجمالي قيمة الأوامر المفتوحة رقم،
+     والمتبقي للسداد رقم مستقل بعد خصم الدفعات المسجلة، وأقرب موعد سداد. */
+  function openTotals(pos, now) {
+    const open = (pos || []).filter(o => o && !['closed', 'cancelled'].includes(o.status));
+    let total = 0, paid = 0, remaining = 0, nearestDue = '', oldestAge = null;
+    open.forEach(o => {
+      const t = Number(o.total) || 0, pd = paidTotal(o), rem = Math.max(0, t - pd);
+      total += t; paid += pd; remaining += rem;
+      if (rem > 0.5) {
+        const due = paymentDue(o);
+        if (due && (!nearestDue || due < nearestDue)) nearestDue = due;
+        const started = invoiceList(o).map(x => firstDate(x.date, x.at)).filter(Boolean).sort()[0];
+        if (started) { const age = businessDaysBetween(started, now == null ? Date.now() : now);
+          if (age != null && (oldestAge == null || age > oldestAge)) oldestAge = age; }
+      }
+    });
+    return { count: open.length, total, paid, remaining, nearestDue, oldestAge };
+  }
+
+  /* خانة تقييم الموظف المستقلة: نجوم ونتيجة وتاريخ وصول، أو انتظار واضح */
+  const evalStars = v => { const n = Math.max(0, Math.min(5, Math.round(Number(v) || 0)));
+    return '★'.repeat(n) + '☆'.repeat(5 - n); };
+  function evalSummary(ev) {
+    if (!ev) return 'بانتظار التقييم';
+    const at = dateKey(ev.at || ev.updatedAt);
+    return evalStars(ev.overall) + ' ' + (Number(ev.overall) || 0) + '/5'
+      + ' · سرعة ' + (Number(ev.speed) || 0) + '/5 · جودة ' + (Number(ev.quality) || 0) + '/5'
+      + (at ? ' · وصل ' + at : '') + (ev.note ? ' · ' + String(ev.note) : '');
+  }
 
   /*
    * المطابقة الثلاثية على مستوى المستند (أمر الشراء والاستلام والفاتورة،
@@ -371,6 +458,10 @@
       if (stage.until === 0) return stage.label + ' · التسليم اليوم ' + stage.due;
       return stage.label + ' · التسليم ' + stage.due + ' (بعد ' + stage.until + ' يوم عمل)';
     }
+    if (stage.key === 'payment') {
+      if (stage.late) return stage.label + ' · تجاوز أجل الدفع ' + (stage.due || '') + ' بـ' + (stage.overdue || 0) + ' يوم عمل';
+      return stage.label + (stage.due ? ' · أجل الدفع ' + stage.due : '');
+    }
     if (stage.age == null) return stage.label + ' · تاريخ بداية المرحلة غير مسجل';
     const target = stage.target == null ? '' : ' من هدف ' + stage.target;
     return stage.label + ' · ' + stage.age + ' يوم عمل' + target + (stage.late ? ' · متأخر' : stage.near ? ' · قريب من الهدف' : '');
@@ -485,6 +576,14 @@
     prStage,
     poStages,
     poStage,
+    poAction,
+    actionText,
+    openTotals,
+    paymentDue,
+    paymentTermDays,
+    approvedVendor,
+    evalStars,
+    evalSummary,
     poSigned,
     poProcSigned,
     poFresh,
