@@ -361,7 +361,7 @@ function p2Results(kind) {
   const list = p2List(kind), f = S.f2[kind] || {};
   let sum = '';
   if (kind === 'pr') sum = `${p2cnt(list.length, 'طلب', 'طلبان', 'طلبات').replace(/^طلب$/, '1 طلب')}${p2Active(f) ? ' من ' + S.prs.length : ''}`;
-  else { const live = list.filter(o => o.status !== 'cancelled'); sum = `${p2cnt(list.length, 'أمر', 'أمران', 'أوامر').replace(/^أمر$/, '1 أمر')}${p2Active(f) ? ' من ' + S.pos.length : ''} · المجموع ${money(live.reduce((a, o) => a + (Number(o.total) || 0), 0))} ر.س شامل الضريبة${live.length < list.length ? ' (بدون الملغاة)' : ''}`; }
+  else { const live = list.filter(o => o.status !== 'cancelled' && !o.isGroup); sum = `${p2cnt(list.length, 'أمر', 'أمران', 'أوامر').replace(/^أمر$/, '1 أمر')}${p2Active(f) ? ' من ' + S.pos.length : ''} · المجموع ${money(live.reduce((a, o) => a + (Number(o.total) || 0), 0))} ر.س شامل الضريبة${live.length < list.length ? ' (بدون الملغاة)' : ''}`; }
   return `<div class="p2sum">${sum}</div>` + (kind === 'pr' ? p2PrTable(list) : poTable(list));
 }
 function p2Flags(kind) {
@@ -385,7 +385,7 @@ function p2View(kind) {
       ${kind === 'po' ? `<span class="p2rng"><input data-f="min" inputmode="decimal" value="${esc(f.min || '')}" placeholder="المبلغ من" aria-label="المبلغ من"><span>–</span><input data-f="max" inputmode="decimal" value="${esc(f.max || '')}" placeholder="إلى" aria-label="المبلغ إلى"></span>` : ''}</div>
     <div class="p2frow" id="f2-flags">${p2Flags(kind)}</div></div>`;
   const head = kind === 'pr' ? `<div class="row"><h2 style="margin:0">جميع طلبات الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-pr">⬇ تصدير Excel</button></div>`
-    : `<div class="row"><h2 style="margin:0">أوامر الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-po">⬇ تصدير Excel</button><button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button></div>`;
+    : `<div class="row"><h2 style="margin:0">أوامر الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-po">⬇ تصدير Excel</button>${S.ro ? '' : '<button class="sbtn sbtn-outline" data-p2="group">تجميع في أمر واحد</button>'}<button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button></div>`;
   const fresh = kind === 'pr' ? PROC.newToday(S.prs) : [];
   const freshCard = fresh.length ? `<div class="panel vc-new-card"><div class="row"><span class="vc-orbit-alert" aria-hidden="true"><span class="vc-orbit"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">طلبات جديدة اليوم</span><span class="vc-count">${fresh.length}</span></span><span class="sp"></span><span class="p2hint2">وصلت اليوم ولم تُفتح بعد؛ فتح الطلب ينقص العداد</span></div><div class="vc-new-list">${fresh.map(p => `<button type="button" class="vc-new-row" data-pr="${esc(p.id)}"><b>${esc(PROC.displayNo(p))}</b><span>${esc(p.dept || '—')}</span><span class="vc-new-meta">وصل ${esc(fmtDT(p.createdAt))}</span><span class="vc-new-open">فتح الطلب</span></button>`).join('')}</div></div>` : '';
   return freshCard + `<div class="panel">${head}${bar}<div id="f2-res">${p2Results(kind)}</div></div>`;
@@ -419,11 +419,131 @@ document.addEventListener('click', e => {
     f.fl = (f.fl || []).includes(k) ? f.fl.filter(x => x !== k) : [...(f.fl || []), k]; p2fSave(); p2Full(); return; }
   const b = e.target.closest('[data-p2]'); if (!b) return;
   const a = b.dataset.p2;
-  if (a === 'vsave') p2VendorSave();
+  if (a === 'group') openGroupPO();
+  else if (a === 'vsave') p2VendorSave();
   else if (a === 'fclear') { const bar = b.closest('#f2-bar'); if (bar) { S.f2[bar.dataset.kind] = {}; p2fSave(); p2Full(); } }
   else if (a === 'hold') { const p = S.prs.find(x => x.id === b.dataset.id); if (p) p2HoldDlg(p); }
   else if (a === 'resume') { const p = S.prs.find(x => x.id === b.dataset.id); if (p) prAct(p, { onHold: false, resumedAt: Date.now(), holdUntil: '' }, 'استأنف الطلب بعد الإيقاف المؤقت').then(() => toast('استُؤنف الطلب')); }
 });
+
+
+/* =====================================================================
+   4) تجميع أوامر الشراء الشهري: أوامر حالية مسجلة أصلًا تُفلتر بالمورد
+   والشهر وتُحدد مباشرة، ومعاينة قبل الحفظ، ثم أمر مجمّع برقم مستقل
+   من قالب أمر الشراء الحالي. الأصلية تبقى بأرقامها ومرفقاتها واستلامها،
+   والقيمة تُحتسب مرة واحدة من الأصلية في اللوحة والتقارير.
+   ===================================================================== */
+let GRP = null;
+function grpVendors() {
+  return [...new Set(S.pos.filter(o => !o.isGroup).map(o => String(o.vendorName || '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'ar'));
+}
+function grpCandidates() {
+  if (!GRP) return [];
+  return S.pos.filter(o => PROC.vendorKey(o.vendorName) === PROC.vendorKey(GRP.vendor)
+    && String(o.date || '').slice(0, 7) === GRP.month)
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+}
+function grpSelected() {
+  const ids = new Set(GRP ? GRP.sel : []);
+  return grpCandidates().filter(o => ids.has(o.id) && PROC.groupEligible(o, GRP.vendor));
+}
+function grpRender() {
+  const w = document.getElementById('grpov'); if (!w || !GRP) return;
+  const cands = grpCandidates(), sel = grpSelected(), t = PROC.groupTotals(sel);
+  const rows = cands.map(o => {
+    const reason = PROC.groupBlockReason(o, GRP.vendor);
+    const items = (o.items || []).map(i => `${esc(i.desc)} × ${esc(i.qty)}`).join('، ') || '—';
+    return `<tr><td><input type="checkbox" data-grp="${esc(o.id)}" ${GRP.sel.includes(o.id) ? 'checked' : ''} ${reason ? 'disabled' : ''} aria-label="تحديد ${esc(PROC.displayNo(o))}"></td>
+      <td><b>${esc(PROC.displayNo(o))}</b><div class="dxsub">${esc(fmtDate(o.date))} · ${esc(o.dept || '—')}</div></td>
+      <td>${items}</td><td class="nw">${money(o.total)} ر.س</td>
+      <td class="nw">${reason ? `<span class="p2tag late">${esc(reason)}</span>` : '<span class="p2tag">مؤهل</span>'}</td></tr>`;
+  }).join('');
+  const preview = sel.length ? `<div class="dxbox" style="margin-top:12px"><div class="dxhead"><b>معاينة الأمر المجمّع قبل الحفظ</b><span class="dxsub">${sel.length} أوامر أصلية · ${esc(GRP.vendor)} · ${esc(GRP.month)}</span></div>
+    <div class="tbl-wrap"><table class="dxt"><thead><tr><th>الأمر الأصلي</th><th>البنود</th><th>المبلغ شامل الضريبة</th></tr></thead><tbody>
+    ${sel.map(o => `<tr><td><b>${esc(PROC.displayNo(o))}</b></td><td>${(o.items || []).map(i => `${esc(i.desc)} × ${esc(i.qty)} ${esc(i.unit || '')} @ ${money(i.price)}`).join('<br>') || '—'}</td><td class="nw">${money(o.total)} ر.س</td></tr>`).join('')}
+    <tr><td colspan="2"><b>الإجمالي شامل الضريبة</b><div class="dxsub">قبل الضريبة ${money(t.afterDisc)} · الضريبة ${money(t.vat)}</div></td><td class="nw"><b>${money(t.total)} ر.س</b></td></tr>
+    </tbody></table></div></div>` : '<p class="signnote">تحديد أمرين مؤهلين على الأقل لعرض المعاينة.</p>';
+  w.innerHTML = `<div class="signcard wide"><h2>تجميع أوامر الشراء في أمر واحد</h2>
+    <p class="signnote">الأوامر الحالية المسجلة أصلًا، دون إعادة إدخال أو تغيير أرقامها أو مرفقاتها أو بيانات استلامها. الملغاة والمسددة والمجمّعة سابقًا وذات الدفعة الجزئية مستبعدة.</p>
+    <div class="g2"><div class="field"><label>المورد</label><select id="grp-ven" class="signname">${grpVendors().map(v => `<option ${v === GRP.vendor ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
+    <div class="field"><label>الشهر</label><input id="grp-mon" type="month" class="signname" value="${esc(GRP.month)}"></div></div>
+    <div class="tbl-wrap" style="margin-top:12px"><table class="dxt"><thead><tr><th></th><th>الأمر</th><th>البنود</th><th>المبلغ</th><th>الأهلية</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="5">لا توجد أوامر لهذا المورد في هذا الشهر.</td></tr>'}</tbody></table></div>
+    ${preview}
+    <div class="signact"><button class="sbtn sbtn-purple" id="grp-ok" ${sel.length < 2 || GRP.busy ? 'disabled' : ''}>${GRP.busy ? 'جارٍ الإنشاء…' : 'تأكيد وإنشاء الأمر المجمّع'}</button>
+    <button class="sbtn sbtn-outline" id="grp-x">إلغاء</button></div></div>`;
+  document.getElementById('grp-ven').onchange = e => { GRP.vendor = e.target.value; GRP.sel = []; grpRender(); };
+  document.getElementById('grp-mon').onchange = e => { GRP.month = e.target.value; GRP.sel = []; grpRender(); };
+  w.querySelectorAll('[data-grp]').forEach(c => c.onchange = () => {
+    GRP.sel = c.checked ? [...GRP.sel, c.dataset.grp] : GRP.sel.filter(id => id !== c.dataset.grp); grpRender();
+  });
+  document.getElementById('grp-x').onclick = () => { GRP = null; w.remove(); };
+  const ok = document.getElementById('grp-ok'); if (ok) ok.onclick = grpCreate;
+}
+function openGroupPO() {
+  if (!S.admin || S.ro) { toast('التجميع لمحرري المشتريات'); return; }
+  const vendors = grpVendors();
+  GRP = { vendor: vendors.find(v => /ايزي|إيزي|easy/i.test(v)) || vendors[0] || '', month: today().slice(0, 7), sel: [], busy: false };
+  let w = document.getElementById('grpov');
+  if (!w) { w = document.createElement('div'); w.id = 'grpov'; w.className = 'signov'; document.body.appendChild(w); }
+  grpRender();
+}
+async function grpCreate() {
+  const sel = grpSelected();
+  if (sel.length < 2 || GRP.busy) return;
+  GRP.busy = true; grpRender();
+  const first = sel[0], t = PROC.groupTotals(sel), now = Date.now();
+  const depts = [...new Set(sel.map(o => o.dept).filter(Boolean))];
+  const cats = [...new Set(sel.map(o => o.cat).filter(Boolean))];
+  const breakdown = {};
+  sel.forEach(o => { const k = PROC.deptName(o.dept) || 'غير محدد'; breakdown[k] = (breakdown[k] || 0) + (Number(o.total) || 0); });
+  const doc = {
+    prId: '', prNo: sel.map(o => o.prNo).filter(Boolean).join('، '), date: today(), company: 'شركة قيمة المالية',
+    buyer: actor(), delivery: sel.map(o => o.delivery).filter(Boolean).sort().slice(-1)[0] || '',
+    dept: depts.length === 1 ? depts[0] : 'إدارات متعددة', cat: cats.length === 1 ? cats[0] : '',
+    terms: first.terms || '', method: first.method || '',
+    vendorName: GRP.vendor, vendorVAT: first.vendorVAT || '', vendorContact: first.vendorContact || '',
+    vendorPhone: first.vendorPhone || '', vendorEmail: first.vendorEmail || '', quote: '', address: first.address || '',
+    items: PROC.groupItems(sel), discountPct: 0, sub: t.sub, discAmt: t.discAmt, afterDisc: t.afterDisc, vat: t.vat, total: t.total,
+    notes: 'أمر مجمّع شهري ' + GRP.month + ' عن الأوامر: ' + sel.map(o => PROC.displayNo(o)).join('، '),
+    sigs: [{ name: '', date: '', img: '' }, { name: '', date: '', img: '' }],
+    isGroup: true, groupMonth: GRP.month, groupedPoIds: sel.map(o => o.id),
+    groupedPoNos: sel.map(o => PROC.displayNo(o)), deptBreakdown: breakdown,
+    status: 'issued', createdAt: now,
+    log: [{ t: now, by: actor(), a: 'أُنشئ تجميعًا شهريًا عن ' + sel.length + ' أوامر: ' + sel.map(o => PROC.displayNo(o)).join('، ') }]
+  };
+  try {
+    /* التحقق داخل المعاملة نفسها: أمر سبق تجميعه أو تغيّرت حالته يوقف الإنشاء كاملًا */
+    const no = await PROC.createNumbered(S.db, 'po', () => doc, {
+      prepare: async tx => {
+        const snaps = [];
+        for (const o of sel) {
+          const snap = await tx.get(S.db.doc('po/' + o.id));
+          if (!snap.exists) throw new Error('الأمر ' + PROC.displayNo(o) + ' غير موجود؛ لم يُنشأ التجميع.');
+          const cur = { id: o.id, ...snap.data() };
+          const reason = PROC.groupBlockReason(cur, GRP.vendor);
+          if (reason) throw new Error('الأمر ' + PROC.displayNo(cur) + ' لم يعد مؤهلًا (' + reason + ')؛ لم يُنشأ التجميع.');
+          snaps.push(cur);
+        }
+        return snaps;
+      },
+      commit: (tx, no, snaps) => {
+        snaps.forEach(cur => tx.update(S.db.doc('po/' + cur.id), {
+          groupedInto: no, groupedAt: now,
+          log: [...(cur.log || []), { t: now, by: actor(), a: 'ضمن التجميع الشهري ' + no }]
+        }));
+      }
+    });
+    GRP = null;
+    const w = document.getElementById('grpov'); if (w) w.remove();
+    toast('صدر الأمر المجمّع ' + no);
+    S.ov = { type: 'po', id: no }; go('orders'); updateOverlay();
+  } catch (err) {
+    GRP.busy = false; grpRender();
+    toast('تعذّر التجميع: ' + ((err && err.message) || (err && err.code) || 'خطأ'));
+  }
+}
 
 /* ---------- التنسيق ---------- */
 (function () {
