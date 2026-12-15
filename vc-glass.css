@@ -1,5 +1,7 @@
 /* vc-glass.css — طبقة «الزجاج»: بطاقات بيضاء شفافة بزوايا ناعمة فوق خلفية بنفسجية هادئة.
    للرجوع للشكل السابق احذف سطر ربطها من dashboard.html. اللوحة الترحيبية (.hero) والبطاقات البنفسجية ما تتغير. */
+/* اختيار المستخدم يغلب إعداد الجهاز في كل الصفحات (مكتب المشتريات ما يحمّل hr-system.css) */
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 :root{color-scheme:light dark;
   --gl-bg:light-dark(#FCFBFE,#241C3F);
   --bg:#FCFBFE;--purple-pale:#F1EDFA;--border:#E3DCF2;
