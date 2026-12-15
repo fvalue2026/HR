@@ -1132,9 +1132,11 @@ const repLabel = mm => `${MONTHS[Number(mm.slice(5, 7)) - 1]} ${mm.slice(0, 4)}`
 function managementData(mm) {
   mm = repMonth(mm);
   const y = Number(mm.slice(0, 4)), X = DASH(), ready = !!(X && X.ready());
-  const prs = ready ? (X.D.prs || []) : [], pos = ready ? (X.D.pos || []) : [];
-  const dateOf = r => PROC.dateKey(r && (r.date || r.createdAt));
+  const prs = ready ? (X.D.prs || []) : [], pos = ready ? (X.D.pos || []).filter(o=>!o.isGroup && X.live(o)) : [];
+  const dateOf = r => X.purchaseDate(r);
   const inMonth = r => dateOf(r).slice(0, 7) === mm;
+  const purchases=ready?X.poRows(y).filter(inMonth):[];
+  const purchaseTotal=purchases.reduce((sum,r)=>sum+r.total,0);
   const prMonth = prs.filter(inMonth).sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
   const poMonthAll = pos.filter(inMonth).sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
   const poMonth = poMonthAll.filter(o => o.status !== 'cancelled');
@@ -1196,7 +1198,7 @@ function managementData(mm) {
     depts: EXEC_REPORT.topDepartments(prMonth, poMonth),
     follow: execFollow
   } : null;
-  return { mm, y, label: repLabel(mm), ready, impact, exec, prMonth, poMonth, poMonthAll,
+  return { mm, y, label: repLabel(mm), ready, purchaseTotal, impact, exec, prMonth, poMonth, poMonthAll,
     prStatus: countBy(prMonth, 'status'), poStatus: countBy(poMonthAll, 'status'),
     committed, invoiced, paid, remaining: Math.max(0, committed - paid), late,
     custodyTx, custodyTotal: custodyTx.reduce((a, t) => a + num(t.amount), 0), custodyByCat,
@@ -1216,6 +1218,7 @@ function managementSummaryRows(d) {
     ['الفترة', d.label, 'شهر التقرير المختار'],
     ['طلبات الشراء في الشهر', d.prMonth.length, st(d.prStatus, PROC.PR_ST)],
     ['أوامر الشراء غير الملغاة', d.poMonth.length, st(d.poStatus, PROC.PO_ST)],
+    ['إجمالي المشتريات', Math.round(d.purchaseTotal * 100) / 100, 'ريال، أوامر الموقع وعمليات الملف غير المطابقة'],
     ['قيمة أوامر الشراء', Math.round(d.committed * 100) / 100, 'ريال، شامل الضريبة كما في الأوامر'],
     ['المفوتر من أوامر الشهر', Math.round(d.invoiced * 100) / 100, 'ريال'],
     ['المدفوع من أوامر الشهر', Math.round(d.paid * 100) / 100, 'ريال'],
