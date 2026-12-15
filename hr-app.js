@@ -1373,6 +1373,7 @@ PAGES.home = {
     const X = DASH(); if (X && X.ready()) { X.bind(); kicons(root, 'home'); }
   }
 };
+/* رسومات اللوحة الترحيبية (التقويم والهدية وعلامة الصح) مصغّرة لـ 76% عشان تتناسق مع النص (ديسمبر 2026) */
 function heroScene(fest) {
   const conf = ['#F59E6C', '#F7C59F', '#A7E8C5', '#F6C6D9', '#FFD166', '#FFFFFF'];
   let c = '';
@@ -1407,14 +1408,14 @@ function heroScene(fest) {
     <g class="orbit-trail" aria-hidden="true">${trail}</g>
     <path class="dr" d="M28 188 C105 154 142 178 198 142 S292 88 344 122 S448 58 500 82 S602 38 676 28" fill="none" stroke="#F2C14E" stroke-width="3" stroke-linecap="round" opacity="${fest ? .9 : .45}"/>
     ${c}${st}
-    <ellipse cx="356" cy="198" rx="140" ry="10" fill="#21104F" opacity=".3"/>
-    <ellipse cx="176" cy="140" rx="42" ry="6" fill="#21104F" opacity=".22"/><ellipse cx="524" cy="196" rx="58" ry="7" fill="#21104F" opacity=".25"/>
-    <g class="rk" filter="url(#vcSoft)" opacity="${fest ? 1 : .92}"><g transform="translate(300 42) rotate(-4 50 54)"><rect width="104" height="112" rx="16" fill="#fff"/><rect width="104" height="34" rx="16" fill="url(#vcCalHead)"/><rect y="20" width="104" height="14" fill="url(#vcCalHead)"/>
+    <ellipse cx="356" cy="186" rx="110" ry="8" fill="#21104F" opacity=".3"/>
+    <ellipse cx="176" cy="132" rx="32" ry="5" fill="#21104F" opacity=".22"/><ellipse cx="523" cy="182" rx="44" ry="6" fill="#21104F" opacity=".25"/>
+    <g class="rk" filter="url(#vcSoft)" opacity="${fest ? 1 : .92}"><g transform="translate(313 60) scale(.76) rotate(-4 50 54)"><rect width="104" height="112" rx="16" fill="#fff"/><rect width="104" height="34" rx="16" fill="url(#vcCalHead)"/><rect y="20" width="104" height="14" fill="url(#vcCalHead)"/>
       <circle cx="25" cy="0" r="5" fill="#F7C59F"/><circle cx="79" cy="0" r="5" fill="#F7C59F"/>
       <text x="52" y="23" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">${esc(MONTHS[m-1])}</text><text x="52" y="90" text-anchor="middle" font-size="46" font-weight="700" fill="#2B1D63">${day}</text></g></g>
-    <g class="fl" filter="url(#vcSoft)" opacity="${fest ? 1 : .85}"><g transform="translate(478 94)"><rect x="0" y="26" width="90" height="66" rx="10" fill="url(#vcGift)"/><rect x="-7" y="11" width="104" height="22" rx="8" fill="url(#vcGiftLid)"/><rect x="39" y="11" width="13" height="81" fill="#5A35A8"/>
+    <g class="fl" filter="url(#vcSoft)" opacity="${fest ? 1 : .85}"><g transform="translate(489 104) scale(.76)"><rect x="0" y="26" width="90" height="66" rx="10" fill="url(#vcGift)"/><rect x="-7" y="11" width="104" height="22" rx="8" fill="url(#vcGiftLid)"/><rect x="39" y="11" width="13" height="81" fill="#5A35A8"/>
       <path d="M45 11c-14-23-41-12-26 0zM45 11c14-23 41-12 26 0z" fill="none" stroke="#5A35A8" stroke-width="6" stroke-linecap="round"/></g></g>
-    <g class="fl fl2" filter="url(#vcSoft)" opacity="${fest ? 1 : .85}"><g transform="translate(142 62)"><circle r="34" cx="34" cy="34" fill="url(#vcCheck)"/><path d="M20 36l10 10 20-23" fill="none" stroke="#146C43" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+    <g class="fl fl2" filter="url(#vcSoft)" opacity="${fest ? 1 : .85}"><g transform="translate(150 70) scale(.76)"><circle r="34" cx="34" cy="34" fill="url(#vcCheck)"/><path d="M20 36l10 10 20-23" fill="none" stroke="#146C43" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g>
     ${fest ? '<rect class="sweep" x="-260" y="-30" width="230" height="290" fill="url(#vcSweepGrad)"/>' : ''}
   </svg>`;
 }
