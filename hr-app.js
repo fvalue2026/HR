@@ -656,17 +656,39 @@ function shell() {
       </header>
       <main class="main" id="main"></main>
     </div></div>`;
-  /* القائمة على الجوال: تنفتح بالزر، وتنقفل بالضغط خارجها أو بزر Esc أو عند اختيار صفحة، والصفحة المفتوحة تظهر في الشاشة */
+  /* حركة القائمة وزر إخفائها على التصميم الحالي نفسه:
+     سطح المكتب: الزر يخفي القائمة ويظهرها بانسياب والمحتوى يتسع ويضيق، والحالة تنحفظ على الجهاز.
+     الجوال: درج منزلق من اليمين مع خلفية معتمة، وينقفل بالضغط خارجها أو Esc أو اختيار قسم. */
   const side = $('#side'), mb = $('#menuB');
-  const setSide = open => { side.classList.toggle('open', open); mb.setAttribute('aria-expanded', String(open));
+  const scrim = document.createElement('div'); scrim.id = 'sideScrim'; scrim.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(scrim);
+  const mqMobile = matchMedia('(max-width:900px)');
+  const navHidden = () => document.body.classList.contains('nav-hidden');
+  const syncMenuBtn = () => {
+    const open = mqMobile.matches ? side.classList.contains('open') : !navHidden();
+    mb.setAttribute('aria-expanded', String(open));
+    mb.setAttribute('aria-label', open ? 'إخفاء القائمة' : 'إظهار القائمة');
+    mb.title = open ? 'إخفاء القائمة' : 'إظهار القائمة';
+    scrim.classList.toggle('on', mqMobile.matches && side.classList.contains('open'));
+  };
+  const setSide = open => { side.classList.toggle('open', open); syncMenuBtn();
     if (open) { const c = side.querySelector('[aria-current]'); if (c) c.scrollIntoView({ block: 'nearest' }); } };
-  mb.onclick = e => { e.stopPropagation(); setSide(!side.classList.contains('open')); };
-  document.addEventListener('click', e => { if (side.classList.contains('open') && !side.contains(e.target) && !mb.contains(e.target)) setSide(false); });
+  if (lsGet('vc-nav-hidden', '') === '1') document.body.classList.add('nav-hidden');
+  syncMenuBtn();
+  mb.onclick = e => { e.stopPropagation();
+    if (mqMobile.matches) setSide(!side.classList.contains('open'));
+    else { document.body.classList.toggle('nav-hidden'); lsSet('vc-nav-hidden', navHidden() ? '1' : '0'); syncMenuBtn(); } };
+  scrim.onclick = () => setSide(false);
+  document.addEventListener('click', e => { if (mqMobile.matches && side.classList.contains('open') && !side.contains(e.target) && !mb.contains(e.target)) setSide(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && side.classList.contains('open') && $('#modal').hidden) { setSide(false); mb.focus(); } });
+  mqMobile.addEventListener ? mqMobile.addEventListener('change', () => { setSide(false); syncMenuBtn(); }) : mqMobile.addListener(() => { setSide(false); syncMenuBtn(); });
   $('#gq').addEventListener('keydown', e => { if (e.key === 'Enter') globalSearch(e.target.value.trim()); });
 }
+let navPrev = null; /* موضع العنصر النشط السابق لانزلاق المؤشر إليه */
 function renderNav() {
   const r = S.route;
+  const prevEl = document.querySelector('#nav a[aria-current="page"]');
+  if (prevEl) navPrev = { href: prevEl.getAttribute('href'), top: prevEl.offsetTop, h: prevEl.offsetHeight };
   const a = i => i.sep ? `<div class="nav-sep" role="presentation">${esc(i.sep)}</div>` : i.href ? `<a href="${esc(i.href)}"${i.external ? ` target="_blank" rel="noopener noreferrer" title="${esc((i.d ? i.d + ' — ' : '') + 'يفتح في تبويب جديد')}"` : ''}>${ico(i.i)}<span>${esc(i.l)}</span><span class="ext" aria-hidden="true"${i.external ? ' style="margin-inline-start:2px"' : ''}>↗</span>${i.external ? '<span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">(يفتح في تبويب جديد)</span>' : ''}</a>`
     : `<a href="#${i.k}" ${r === i.k ? 'aria-current="page"' : ''} title="${esc(i.d || '')}">${ico(i.i)}<span>${esc(i.l)}</span></a>`;
   $('#nav').innerHTML = NAV.map(n => {
@@ -678,7 +700,20 @@ function renderNav() {
       <div class="sub" ${open ? '' : 'hidden'}>${n.items.filter(i => !(i.k && ACC.isPageHidden && ACC.isPageHidden(i.k)) && !(i.k && ACC.canSeePage && !ACC.canSeePage(S.uid, i.k))).map(a).join('')}</div>`;
   }).join('');
   $$('#nav .grp').forEach(b => b.onclick = () => { S.open[b.dataset.grp] = b.getAttribute('aria-expanded') !== 'true'; lsSet('vc-hr-nav2', JSON.stringify(S.open)); renderNav(); });
-  $$('#nav a').forEach(x => x.addEventListener('click', () => { $('#side').classList.toggle('open', false); $('#menuB').setAttribute('aria-expanded', 'false'); }));
+  $$('#nav a').forEach(x => x.addEventListener('click', () => { $('#side').classList.toggle('open', false);
+    const sc = document.getElementById('sideScrim'); if (sc) sc.classList.remove('on');
+    $('#menuB').setAttribute('aria-expanded', String(!matchMedia('(max-width:900px)').matches && !document.body.classList.contains('nav-hidden'))); }));
+  /* مؤشر نشط ينزلق عموديًا من موضع القسم السابق إلى الحالي (نفس لسان التصميم الحالي) */
+  (() => {
+    const nav = $('#nav'), cur = nav && nav.querySelector('a[aria-current="page"]');
+    if (!nav || !cur || !navPrev || navPrev.href === cur.getAttribute('href')) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ind = document.createElement('div'); ind.className = 'nav-ind'; ind.setAttribute('aria-hidden', 'true');
+    ind.style.top = navPrev.top + 'px'; ind.style.height = navPrev.h + 'px';
+    nav.appendChild(ind);
+    requestAnimationFrame(() => { ind.style.top = cur.offsetTop + 'px'; ind.style.height = cur.offsetHeight + 'px'; ind.classList.add('go'); });
+    setTimeout(() => ind.remove(), 420);
+  })();
   /* بطاقة المستخدم أعلى القائمة: أول حرف من الاسم، والاسم، والإيميل */
   const me = $('#nvMe');
   if (me && S.uid) { const nm = (ACC.nameOf && ACC.nameOf(S.uid)) || S.uid.split('@')[0]; me.innerHTML = `<div class="nv-av" aria-hidden="true">${esc([...nm][0] || '')}</div><b>${esc(nm)}</b><small>${esc(S.uid)}</small>`; }
@@ -763,7 +798,12 @@ function render() {
   const ar = areaOfRoute(S.route), ro = !!ar && ar !== 'sys' && !ACC.can(S.uid, ar);
   document.body.classList.toggle('vc-ro', ro);
   const roBar = ro ? `<div class="banner info vc-ro-bar">${ico('shield')}<span><b>عرض فقط.</b> التعديل في قسم ${esc(ACC.names[ar] || '')} لـ ${esc(ACC.editorsOf(ar).join('، ') || '—')}.</span></div>` : '';
+  const routeChanged = render._route !== undefined && render._route !== S.route;
+  render._route = S.route;
   $('#main').innerHTML = slow + roBar + html;
+  if (routeChanged && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('#main').classList.remove('page-enter'); void $('#main').offsetWidth; $('#main').classList.add('page-enter');
+  }
   $('#main')._act = {};
   try { p.mount && p.mount($('#main')); } catch (e) { console.error(e); }
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
