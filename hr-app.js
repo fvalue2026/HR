@@ -747,7 +747,7 @@ function renderNav() {
     if (!n.items) return a(n);
     if (n.g === 'sys' && !S.isOwner) return '';
     if (ACC.isHidden(AREA_OF_GROUP[n.g])) return '';
-    const open = (S.open[n.g] ?? n.g !== 'sys') || n.items.some(i => i.k === r);
+    const open = S.open[n.g] ?? (n.g !== 'sys' || n.items.some(i => i.k === r));
     return `<button class="grp" data-grp="${n.g}" aria-expanded="${open}">${esc(n.l)}<span class="pm">${open ? '−' : '+'}</span></button>
       <div class="sub" ${open ? '' : 'hidden'}>${n.items.filter(i => !(i.k && ACC.isPageHidden && ACC.isPageHidden(i.k)) && !(i.k && ACC.canSeePage && !ACC.canSeePage(S.uid, i.k))).map(a).join('')}</div>`;
   }).join('');
