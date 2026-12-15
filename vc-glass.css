@@ -3,7 +3,7 @@
 :root{color-scheme:light dark;
   --gl-bg:light-dark(#FCFBFE,#241C3F);
   --bg:#FCFBFE;--purple-pale:#F1EDFA;--border:#E3DCF2;
-  --gl-card:linear-gradient(160deg,rgba(255,255,255,.97),rgba(255,255,255,.9));
+  --gl-card:linear-gradient(160deg,light-dark(rgba(255,255,255,.97),rgba(255,255,255,.07)),light-dark(rgba(255,255,255,.9),rgba(255,255,255,.035))); /* الغامق: زجاج داكن بدل الأبيض */
   --gl-card2:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.04));
   --gl-edge:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.11));
   --gl-line:light-dark(rgba(68,33,130,.07),rgba(255,255,255,.06));
@@ -66,9 +66,16 @@ body{background:
 .seg{border-radius:14px!important;padding:3px}
 .dc-det{border-radius:16px!important}
 .sheet{border-radius:var(--gl-r)!important}
-:is(.chip,.sbtn-outline){background:rgba(255,255,255,.92)!important;border-color:#E3DCF2!important}
-.panel th{background:#F1EDFA!important}
+:is(.chip,.sbtn-outline){background:light-dark(rgba(255,255,255,.92),rgba(255,255,255,.08))!important;border-color:light-dark(#E3DCF2,rgba(255,255,255,.14))!important}
+.panel th{background:light-dark(#F1EDFA,rgba(255,255,255,.05))!important}
+/* ورقة الطلب والأمر «ورقة رسمية» بيضاء حتى في الوضع الغامق، عشان الحقول والنصوص تنقرا مثل المطبوع */
+.sheet{color-scheme:light;color:#1F1535}
 body>header{background:linear-gradient(120deg,#5A3399,var(--purple,#442182) 65%,#6B45B8)!important} /* رأس مكتب المشتريات بس، مو رؤوس البطاقات والنوافذ داخل اللوحة */
 .dc-row:hover,.dc-row.on,.dc-cat summary:hover{background:#F4F0FC!important}
 .dc-tab thead th,.dc-sticky{background:#fff!important}
 @media print{body{background:#fff!important}}
+/* داخل الورقة البيضاء: الأقسام تبقى فاتحة حتى لو الصفحة غامقة */
+.sheet :is(.section,.card,.panel,.totals-box){background:var(--gl-card)!important}
+/* حقول المستندات والفواتير تحت الورقة تتبع الوضع الغامق (كانت خلفيتها بيضاء ونصها فاتح) */
+:is(.dxup select,.invf input,.invf select){background:light-dark(#fff,rgba(255,255,255,.08))!important;border-color:light-dark(#E2DDEE,rgba(255,255,255,.16))!important;color:inherit}
+:is(.dxup select,.invf select) option{background:light-dark(#fff,#241C3F)}
