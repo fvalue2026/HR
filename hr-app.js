@@ -952,7 +952,8 @@ function platformNewToday() {
   const myUid = X && X.D && X.D.user ? X.D.user.uid : '';
   if (X && X.ready() && window.PROC) {
     PROC.newToday(X.D.prs || []).forEach(p => add('المشتريات', PROC.displayNo(p), p.dept || 'طلب شراء لم يُفتح', PROC.prLink(p.id), '', p.id, 'pr:' + p.id, !!myUid && p.requesterId === myUid));
-    (X.D.evals || []).filter(e => arrivedToday(e, 'at'))
+    /* تقييم الموظف يوصل تنبيهه لفريق المشتريات بس (اللي يعدّلون المشتريات في access.js) */
+    (ACC.can(S.uid, 'proc') ? (X.D.evals || []) : []).filter(e => arrivedToday(e, 'at'))
       .forEach(e => add('المشتريات', 'تقييم موظف وصل', [e.prNo, e.overall ? e.overall + '/5' : ''].filter(Boolean).join(' · '), PROC.prLink(e.prId || e.id), '', e.id, 'eval:' + e.id, false));
     (X.D.ctx || []).filter(t => arrivedToday(t) && (t.type === 'exp' || t.type === 'fin') && !t.icDupOf)
       .forEach(t => add('العهدة', t.desc || 'حركة عهدة', [t.cat, fmt(t.amount) + ' ريال'].filter(Boolean).join(' · '), '#cust', '', t.id, 'ctx:' + t.id, !!S.uid && t.createdBy === S.uid));
