@@ -381,52 +381,14 @@ function quoteExemptionPanel(order) {
   const canEdit = S.admin && !S.ro;
   if (!exempt && (!canEdit || String(order.quote || '').trim())) return '';
   const current = order.quoteExemption;
-  const label = exempt ? 'إلغاء الإعفاء' : 'توثيق إعفاء الشراء المباشر';
   return `<div class="dxsub" style="margin:10px 0">
-    ${exempt ? `<p><b>شراء مباشر معفى من عرض السعر</b> · ${esc(current.reason)}<br>${esc(current.by)} · ${esc(PROC.dateKey(current.at))}</p>` : ''}
-    ${canEdit ? `<details><summary style="cursor:pointer">${label}</summary>
-      <form id="quote-exemption-form" style="margin-top:8px">
-        <label for="quote-reason">${exempt ? 'سبب إلغاء الإعفاء' : 'سبب الإعفاء حسب سياسة المشتريات أو مرجع الموافقة'}</label>
-        <textarea required maxlength="500" id="quote-reason" rows="2" style="width:100%"></textarea>
-        <button type="submit" class="sbtn sbtn-purple sm">${exempt ? 'تأكيد الإلغاء' : 'حفظ الإعفاء'}</button>
-      </form></details>` : ''}
+    ${exempt ? `<span>${esc(current.reason)} · ${esc(current.by)} · ${esc(PROC.dateKey(current.at))}</span>` : ''}
+    ${canEdit ? `<button type="button" class="sbtn sbtn-outline sm" id="quote-action">${exempt ? 'إلغاء الإعفاء' : 'تسجيل شراء مباشر معفى من عرض السعر'}</button>` : ''}
   </div>`;
 }
 
 function bindQuoteExemption(order) {
-  const form = document.getElementById('quote-exemption-form');
-  if (!form || !S.admin || S.ro) return;
-  form.onsubmit = async event => {
-    event.preventDefault();
-    const reason = form.querySelector('textarea').value.trim();
-    if (!reason || reason.length > 500) return toast('أدخل السبب في حدود 500 حرف');
-    const button = form.querySelector('button');
-    button.disabled = true;
-    const revoke = PROC.hasQuoteExemption(order);
-    const ref = S.db.doc('po/' + order.id);
-    try {
-      await S.db.runTransaction(async tx => {
-        const snap = await tx.get(ref);
-        const latest = snap.data();
-        if (!latest || latest.status === 'cancelled' || latest.isGroup ||
-            latest.quoteExemption?.at !== order.quoteExemption?.at ||
-            PROC.hasQuoteExemption(latest) !== revoke ||
-            (!revoke && String(latest.quote || '').trim())) {
-          throw new Error('order-changed');
-        }
-        const now = Date.now();
-        const action = revoke ? 'ألغى إعفاء عرض السعر' : 'وثّق إعفاء شراء مباشر من عرض السعر';
-        const exemption = revoke ? null : { type: 'direct', reason, at: now, by: S.email };
-        tx.update(ref, {
-          quoteExemption: exemption,
-          log: [...(latest.log || []), { t: now, by: actor(), a: action + ' · ' + reason }]
-        });
-      });
-      toast(revoke ? 'أُلغي الإعفاء' : 'تم توثيق الإعفاء');
-    } catch (error) {
-      toast(error.message === 'order-changed' ? 'تغيّرت بيانات الأمر. افتحه مجددًا' : 'تعذّر حفظ الإجراء. تحقّق من صلاحية المشتريات والاتصال');
-    } finally {
-      button.disabled = false;
-    }
-  };
+  const button = document.getElementById('quote-action');
+  if (!button || !S.admin || S.ro) return;
+  button.onclick = () => PROC.applyQuoteAction(button, S.db, order, S.email, toast);
 }
