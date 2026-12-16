@@ -799,7 +799,7 @@ function renderTop() {
    التنسيق في vc-blinds.css و vc-sun.css. الاختيار ينحفظ في vc-theme مثل قبل، و«تقليل الحركة» يبدّل مباشرة. */
 function themeSwitch() {
   const root = document.documentElement, th = $('#thB'); if (!th) return;
-  const isDark = () => (root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  const isDark = () => root.dataset.theme === 'dark';
   if (!document.getElementById('vcSun')) {
     root.dataset.sun = isDark() ? 'off' : 'on';
     const sun = document.createElement('div'); sun.id = 'vcSun'; sun.className = 'vc-sun'; sun.setAttribute('aria-hidden', 'true'); document.body.appendChild(sun);
