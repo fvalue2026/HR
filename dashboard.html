@@ -511,7 +511,8 @@ function vVend(){
 function cycleStats(Y){
   const pr = D.prs.filter(p=>inP(p.date,Y) && p.createdAt);
   const s1 = pr.filter(p=>p.decidedAt && ['approved','ordered'].includes(p.status)).map(p=>dayDiff(p.createdAt,p.decidedAt));
-  const pos = D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && live(o) && inP(purchaseDate(o),Y));
+  // أمر بدون طلب شراء مرتبط معفى من دورة الاعتماد: ما يدخل عدّها ولا متوسطاتها، ويبقى في قائمة الأوامر وقيمها المالية
+  const pos = D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && live(o) && (o.prId||String(o.prNo||'').trim()) && inP(purchaseDate(o),Y));
   const s2 = pos.map(o=>{ const p=o.prId&&D.prs.find(x=>x.id===o.prId); return p&&p.decidedAt&&o.createdAt ? dayDiff(p.decidedAt,o.createdAt) : null; }).filter(x=>x!=null&&x>=0);
   const s3 = pos.filter(o=>o.receipt&&o.receipt.date).map(o=>dayDiff(o.date,o.receipt.date)).filter(x=>x>=0);
   const s4 = pos.map(o=>{ const p=o.prId&&D.prs.find(x=>x.id===o.prId); return p&&p.createdAt&&o.receipt&&o.receipt.date ? dayDiff(p.createdAt,o.receipt.date) : null; }).filter(x=>x!=null&&x>=0);
@@ -1426,12 +1427,14 @@ function kpiCalc(m, dept){   // dept: إدارة واحدة، أو بدون = ك
   const h1 = H.filter(r=>r.comp!=null && inP(r.date,m)), h1bad = h1.filter(r=>!r.comp);
   const h2 = H.filter(r=>r.defect!=null && inP(r.act||r.date,m)), h2bad = h2.filter(r=>r.defect);
   const h3 = H.filter(r=>r.onTime!=null && inP(r.act||r.date,m)), h3ok = h3.filter(r=>r.onTime);
-  // 1) الامتثال لدورة الاعتماد: أوامر الشهر (بدون الملغاة)، والعهدة خارج الحساب
-  const pos = D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && live(o) && okD(o.dept) && inP(purchaseDate(o),m));
-  // الأوامر المنقولة من Google Sheets فيها رقم الطلب (prNo) بدون prId، وتوقيعها صورة بدون signedAt
-  // الأمر المفتوح (بلانكت) لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء، ويبقى التوقيع مطلوبًا. الإعفاء الموثق يخص عرض السعر فقط.
-  const chk = o => { const ag = agreementFor(o); return {pr:!!(o.prId||String(o.prNo||'').trim()) || !!ag, blanket:!!ag && !(o.prId||String(o.prNo||'').trim()),
-    sig:!!(o.signedAt || ((o.sigs||[])[1]||{}).img), quote:!!String(o.quote||'').trim() || PROC.hasQuoteExemption(o)}; };
+  // 1) الامتثال لدورة الاعتماد: أوامر الشهر المرتبطة بطلب شراء فقط (بدون الملغاة)، والعهدة خارج الحساب
+  // أمر بدون طلب شراء مرتبط معفى من دورة الاعتماد: ما يظهر في حالات عدم الامتثال ولا يدخل عدّ المؤشر أو نسبته،
+  // ويبقى ظاهرًا في قائمة أوامر الشراء وتفاصيله وقيمته في اللوحة والتقارير المالية مرة واحدة.
+  // الأوامر المنقولة من Google Sheets فيها رقم الطلب (prNo) بدون prId، وتوقيعها صورة بدون signedAt، فتُحسب مرتبطة بطلب.
+  // إعفاء الشراء المباشر الموثق (طلب 170) يخص عرض السعر فقط ولا يغيّر هذا الاستبعاد.
+  const pos = D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && live(o) && (o.prId||String(o.prNo||'').trim()) && okD(o.dept) && inP(purchaseDate(o),m));
+  const chk = o => ({pr:true, blanket:false,
+    sig:!!(o.signedAt || ((o.sigs||[])[1]||{}).img), quote:!!String(o.quote||'').trim() || PROC.hasQuoteExemption(o)});
   const bad1 = pos.map(o=>({o,c:chk(o)})).filter(x=>!(x.c.pr&&x.c.sig&&x.c.quote));
   // 2 و3) من بيانات الاستلام المسجلة في الشهر
   const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && !o.isGroup && live(o) && okD(o.dept) && inP(o.receipt.date,m));
@@ -1563,7 +1566,7 @@ function vKpi(){
     </section>
     ${panel(3)}
   ${(missDel||noRec)?`<div class="warnbox" style="margin-bottom:14px">${noRec?`${N(noRec)} أمر مستلم بدون بيانات استلام، ما يدخل في المؤشر 2 و3. يمكن تسجيلها من «تسجيل بيانات الاستلام» داخل الأمر في مكتب المشتريات. `:''}${missDel?`${N(missDel)} أمر بدون تاريخ استلام مطلوب، ما يدخل في مؤشر دقة التسليم.`:''}</div>`:''}
-  <div class="card pad"><h2>حالات عدم الامتثال · ${label(period)}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء برقم عرض سعر أو إعفاء شراء مباشر موثّق ← توقيع المعتمد. الأمر المفتوح لمورد عنده اتفاقية توريد سارية ما يحتاج طلب شراء</p>
+  <div class="card pad"><h2>حالات عدم الامتثال · ${label(period)}</h2><p class="sub">الدورة الكاملة: طلب شراء معتمد ← أمر شراء برقم عرض سعر أو إعفاء شراء مباشر موثّق ← توقيع المعتمد. الأمر بدون طلب شراء معفى من دورة الاعتماد وما يُحسب فيها</p>
    ${(k.bad1.length||k.h1bad.length)?`<div class="tw"><table><tr><th>رقم الأمر / الطلب</th><th>التاريخ</th><th>المورد</th><th>الناقص</th></tr>${k.bad1.map(x=>`<tr><td><b><a class="proc-link" href="${PROC.poLink(x.o.id)}">${esc(PROC.displayNo(x.o))}</a></b></td><td>${N(ymd(x.o.date))}</td><td>${esc(x.o.vendorName||'')}</td><td style="color:var(--pink)">${why(x.c)} ${!x.c.quote ? quoteAction(x.o) : ''}</td></tr>`).join('')}${k.h1bad.map(r=>`<tr><td><b>${esc((r.desc||'').slice(0,40))}</b><small style="display:block;color:var(--mut)">من ملف المتابعة</small></td><td>${N(r.date)}</td><td>${esc(r.vendor||'')}</td><td style="color:var(--pink)">غير ممتثل حسب الملف</td></tr>`).join('')}</table></div>`:`<div class="empty">${k.n1?'كل طلبات الفترة مرّت بالدورة كاملة ✓':'ما فيه طلبات في الفترة'}</div>`}
     ${exemptOrders.length ? `<details><summary>شراء مباشر معفى من عرض السعر (${exemptOrders.length})</summary>
       ${exemptOrders.map(o => `<p><a class="proc-link" href="${PROC.poLink(o.id)}">${esc(PROC.displayNo(o))}</a> · ${esc(o.vendorName)} · ${esc(o.quoteExemption.reason)} ${quoteAction(o)}</p>`).join('')}
