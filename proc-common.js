@@ -658,7 +658,47 @@
       && Number.isFinite(exemption.at) && exemption.at > 0;
   }
 
+  function directPurchaseExemption(email, at) {
+    return { type: 'direct', reason: 'شراء مباشر معفى من عرض السعر حسب سياسة المشتريات', by: email, at };
+  }
+
+  async function toggleQuoteExemption(db, order, email) {
+    if (!email || !global.VC_ACCESS?.can(email, 'proc')) throw new Error('access-denied');
+    const ref = db.doc('po/' + order.id);
+    const revoke = hasQuoteExemption(order);
+    await db.runTransaction(async tx => {
+      const current = (await tx.get(ref)).data();
+      if (!current || current.status === 'cancelled' || current.isGroup ||
+          current.quoteExemption?.at !== order.quoteExemption?.at ||
+          hasQuoteExemption(current) !== revoke ||
+          (!revoke && String(current.quote || '').trim())) {
+        throw new Error('order-changed');
+      }
+      const now = Date.now();
+      const exemption = revoke ? null : directPurchaseExemption(email, now);
+      const action = revoke ? 'ألغى إعفاء الشراء المباشر · ' + current.quoteExemption.reason : exemption.reason;
+      tx.update(ref, {
+        quoteExemption: exemption,
+        log: [...(current.log || []), { t: now, by: email, a: action }]
+      });
+    });
+  }
+
+  async function applyQuoteAction(button, db, order, email, notify) {
+    button.disabled = true;
+    try {
+      await toggleQuoteExemption(db, order, email);
+      notify(hasQuoteExemption(order) ? 'أُلغي الإعفاء' : 'تم تسجيل الشراء المباشر المعفى');
+    } catch (error) {
+      notify(error.message === 'order-changed' ? 'تغيّرت بيانات الأمر. حدّث الصفحة' : 'تعذر الحفظ. تحقق من الصلاحية والاتصال');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   const api = Object.freeze({
+    directPurchaseExemption,
+    applyQuoteAction,
     hasQuoteExemption,
     PR_ST,
     PO_ST,
