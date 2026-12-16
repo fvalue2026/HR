@@ -62,7 +62,7 @@ async function dxUpload(kind, id, type, replace) {
   if (f.size > DOC_MAX) { toast('الملف أكبر من ٥ ميجابايت. تصغيره أو تقسيمه ثم إعادة المحاولة.'); return; }
   const x = findX(kind, id); if (!x) return;
   const effType = replace ? replace.type : type;
-  if (kind === 'po' && /فاتورة/.test(effType) && (f.type === 'application/pdf' || f.type.startsWith('image/'))) fillInvoiceNo(f, x.id);
+
   const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); });
   const ref = S.db.collection('docs').doc(), n = Math.max(1, Math.ceil(b64.length / DOC_PART));
   const meta = { type: replace ? replace.type : type, name: f.name, mime: f.type || 'application/octet-stream', size: f.size, parts: n, at: Date.now(), by: acct(), locked: false,
@@ -76,6 +76,12 @@ async function dxUpload(kind, id, type, replace) {
     if (replace) await dxDelete(replace, true);
     await logTo(kind, x, replace ? `استبدل المستند «${replace.name}» بـ «${f.name}»` : `أرفق ${meta.type} «${f.name}»`);
     toast('انرفع الملف');
+    if (kind === 'po' && /فاتورة/.test(effType)) {
+      _ivPending = {poId:x.id, docId:ref.id, no:''};
+      const select = document.getElementById('iv-doc');
+      if (select && S.ov?.type === 'po' && S.ov.id === x.id) select.value = ref.id;
+      if (f.type === 'application/pdf' || f.type.startsWith('image/')) fillInvoiceNo(f,x.id,ref.id);
+    }
   } catch (e) { toast('تعذّر الرفع: ' + (e && e.code || 'خطأ')); }
 }
 async function dxDelete(d, silent) {
@@ -147,20 +153,22 @@ async function readInvoiceText(f) {
   if (f.type.startsWith('image/')) return _ocrImage(f);
   return '';
 }
-async function fillInvoiceNo(f, poId) {
+async function fillInvoiceNo(f, poId, docId) {
   try {
     toast('جارٍ قراءة رقم الفاتورة…');
     const ex = PROC.extractInvoiceNo(await readInvoiceText(f));
+    if (_ivPending?.docId !== docId || _ivPending.poId !== poId) return;
     if (ex.no) {
-      _ivPending = { poId, no: ex.no };
-      const el = document.getElementById('iv-no'); if (el) el.value = ex.no;
+      _ivPending.no = ex.no;
+      const el = document.getElementById('iv-no');
+      if (el && S.ov?.id === poId && document.getElementById('iv-doc')?.value === docId && !el.value) el.value = ex.no;
       toast('قُرئ رقم الفاتورة ' + ex.no + ' — قابل للتعديل قبل الحفظ');
     } else {
-      _ivPending = null;
+
       toast(ex.ambiguous ? 'ظهر أكثر من رقم محتمل؛ إدخال رقم الفاتورة يدويًا' : 'تعذّرت قراءة رقم الفاتورة؛ إدخاله يدويًا');
     }
   } catch (e) {
-    _ivPending = null;
+    if (_ivPending?.docId !== docId) return;
     toast('تعذّرت قراءة رقم الفاتورة؛ إدخاله يدويًا');
   }
 }
@@ -197,21 +205,161 @@ function matchSection(o) {
    ${o.status === 'closed' && mc ? `<div class="dxsub" style="margin-top:8px">أُغلق الأمر ${mc.at ? esc(fmtDT(mc.at)) : ''} وحالة المطابقة عند الإغلاق: ${esc(mc.label || '')}${mc.override ? ' · أُغلق رغم تحذير المطابقة' : ''}${mc.reason ? ' · سبب التجاوز: ' + esc(mc.reason) : ''}</div>` : ''}
   </div>`;
 }
+function financeAddress(value) {
+  const address = String(value || '').trim().toLowerCase();
+  return /^[a-z0-9._+-]+@valuecapital\.sa$/.test(address) ? address : '';
+}
+function financeMessage(order, invoice, fields) {
+  const recipient = fields.personal ? 'للموظف ' + fields.name : 'لإدارة ' + fields.name.replace(/^إدارة\s+/, '');
+  const amount = money(PROC.invoiceRemaining(invoice)) + ' ريال شامل ضريبة القيمة المضافة';
+  const subject = 'طلب سداد – ' + fields.item + ' – ' + PROC.displayNo(order);
+  const body = [
+    'السادة/ الإدارة المالية المحترمين،', '',
+    'تحية طيبة،', '',
+    'نأمل التكرم بسداد قيمة ' + fields.item + ' ' + recipient + '،',
+    'بمبلغ ' + amount + '،',
+    'لصالح ' + fields.payee + '.', '',
+    'وذلك ' + fields.purpose.replace(/^وذلك\s+/, '').replace(/[.،]+$/, '') + '.', '',
+    'نرجو تزويدنا بإشعار السداد فور إتمام العملية.', '',
+    'مع التحية،'
+  ].join('\r\n');
+  const html = '<html lang="ar" dir="rtl"><body style="font:12pt Tahoma,Arial;text-align:right">' +
+    esc(body).replace(esc(amount),'<strong>' + esc(amount) + '</strong>').replace(/\r\n/g,'<br>') + '</body></html>';
+  return {subject, body, html};
+}
+
+function preparePayment(order, invoice) {
+  if (!S.admin || S.ro || !invoice || order.groupedInto || order.status === 'cancelled' ||
+      !(PROC.invoiceRemaining(invoice) > 0)) return toast('راجعي حالة السداد');
+  const pr = linkedPR(order);
+  const names = (order.items || []).map(i => {
+    const desc = String(i.desc || '').trim();
+    if (!desc) return '';
+    return Number(i.qty)>1 ? desc + ' (العدد ' + i.qty + ')' : desc;
+  }).filter(Boolean);
+  const doc = invoice.docId && docsOf('po',order).find(d => d.id === invoice.docId);
+  if (invoice.docId && !doc) return toast('تعذر العثور على المستند المرتبط بالسداد');
+  const key = 'vc-finance-recipient:' + S.uid;
+  let email = '';
+  try { email = financeAddress(localStorage.getItem(key)); } catch {}
+  const department = order.dept || pr?.dept || '';
+  const employee = pr?.requester || '';
+  const field = (id,label,value,type='text') => `<label class="signlbl" for="pay-${id}">${label}</label>
+    <input id="pay-${id}" name="${id}" class="signname" type="${type}" required value="${esc(value)}">`;
+  closeSign();
+  const dialog = document.createElement('div');
+  dialog.id='signov';
+  dialog.className='signov';
+  dialog.innerHTML=`<form class="signcard"><h2>طلب سداد · ${esc(PROC.displayNo(order))}</h2>
+    <p class="signnote">${money(PROC.invoiceRemaining(invoice))} ريال · ${esc(invoice.no || invoice.invoiceNo || '')} · ${doc ? esc(doc.name) : 'بدون مرفق'}</p>
+    ${field('email','بريد المالية',email,'email')}
+    ${field('item','الطلب',names.join('، '))}
+    <div style="display:flex;gap:16px;margin-top:12px">
+      <label><input type="radio" name="kind" value="dept" checked> لإدارة</label>
+      <label><input type="radio" name="kind" value="person"> لموظف</label>
+    </div>
+    ${field('beneficiary','المستفيد',department)}
+    ${field('payee','المحوّل له',order.vendorName || '')}
+    ${field('purpose','الغرض',pr?.purpose || '')}
+    <div class="signact"><button type="submit" class="sbtn sbtn-purple">${doc?'تنزيل مسودة Outlook بالمرفق':'فتح مسودة بدون مرفق'}</button>
+    <button type="button" class="sbtn sbtn-outline">إلغاء</button></div></form>`;
+  document.body.appendChild(dialog);
+  const form = dialog.querySelector('form');
+  const inputs = form.elements;
+  const choices = {dept:department,person:employee};
+  let currentKind = 'dept';
+  form.onchange = event => {
+    if (event.target.name !== 'kind') return;
+    choices[currentKind] = inputs.beneficiary.value;
+    currentKind = inputs.kind.value;
+    inputs.beneficiary.value = choices[currentKind];
+  };
+  dialog.querySelector('button[type="button"]').onclick=closeSign;
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const to = financeAddress(inputs.email.value);
+    if (!to) return toast('أدخلي بريد المالية من نطاق الشركة');
+    const fields = {item:inputs.item.value.trim(),name:inputs.beneficiary.value.trim(),
+      personal:inputs.kind.value==='person',payee:inputs.payee.value.trim(),purpose:inputs.purpose.value.trim()};
+    if (!fields.item || !fields.name || !fields.payee || !fields.purpose) return toast('أكملي بيانات طلب السداد');
+    try { localStorage.setItem(key,to); } catch {}
+    const message = financeMessage(order,invoice,fields);
+    const controls = dialog.querySelectorAll('button,input');
+    controls.forEach(el=>el.disabled=true);
+    try {
+      await downloadPayment(order,invoice,doc,to,message);
+      if (dialog.isConnected) closeSign();
+    } catch (error) {
+      controls.forEach(el=>el.disabled=false);
+      toast(error.message==='changed' ? 'تغيّرت بيانات السداد. راجعي الفاتورة' : 'تعذّر تجهيز المسودة. تحققي من الاتصال والمرفق');
+    }
+  };
+}
+
+async function downloadPayment(order, invoice, doc, to, mail) {
+  let bytes;
+  if (doc) {
+    const response = await fetch(await dxBlob(doc));
+    bytes = new Uint8Array(await response.arrayBuffer());
+    if (!response.ok || !bytes.length || (doc.size && bytes.length !== Number(doc.size))) throw Error('attachment');
+  }
+  const current = (await S.db.doc('po/'+order.id).get({source:'server'})).data();
+  const latest = current?.inv?.find(i=>i.id===invoice.id && i.no===invoice.no && i.docId===invoice.docId);
+  if (!latest || current.status==='cancelled' || current.groupedInto ||
+      current.vendorName!==order.vendorName || PROC.invoiceRemaining(latest)!==PROC.invoiceRemaining(invoice)) throw Error('changed');
+  if (!doc) {
+    location.href = 'mailto:' + to + '?subject=' + encodeURIComponent(mail.subject) + '&body=' + encodeURIComponent(mail.body);
+    return;
+  }
+  const draft = new Blob([financeDraft(to,mail,doc,bytes)],{type:'message/rfc822'});
+  const a = document.createElement('a');
+  a.download = 'Payment-' + PROC.displayNo(order) + '.eml';
+  a.href = URL.createObjectURL(draft);
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  toast('افتحي مسودة السداد في Outlook لمراجعتها وإرسالها');
+}
+
+// MIME draft with an embedded copy of the selected document, never a private download URL.
+function financeDraft(to, message, doc, bytes) {
+  const encode = data => {
+    let binary = '';
+    for (let i=0; i<data.length; i+=8192) binary += String.fromCharCode(...data.subarray(i,i+8192));
+    return btoa(binary);
+  };
+  const utf8 = text => new TextEncoder().encode(text);
+  const fold = data => encode(data).match(/.{1,76}/g).join('\r\n');
+  const subject = message.subject.replace(/[\r\n]/g,' ').match(/.{1,15}/gu)
+    .map(part => '=?UTF-8?B?' + encode(utf8(part)) + '?=').join('\r\n ');
+  const boundary = 'vc_' + Date.now().toString(36);
+  const mime = /^[\w.+-]+\/[\w.+-]+$/.test(doc.mime) ? doc.mime : 'application/octet-stream';
+  const ext = /\.(pdf|jpe?g|png|gif|webp|heic|docx?|xlsx?)$/i.exec(doc.name || '')?.[1] || 'bin';
+  const filename = 'payment-document.' + ext;
+  return [
+    'X-Unsent: 1', 'To: ' + to, 'Subject: ' + subject, 'MIME-Version: 1.0',
+    'Content-Type: multipart/mixed; boundary="' + boundary + '"', '',
+    '--' + boundary, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
+    fold(utf8(message.html)), '--' + boundary, 'Content-Type: ' + mime,
+    'Content-Disposition: attachment; filename="' + filename + '"', 'Content-Transfer-Encoding: base64', '',
+    fold(bytes), '--' + boundary + '--', ''
+  ].join('\r\n');
+}
+
 function invSection(o) {
   if (!S.admin || o.status === 'cancelled') return '';
   const inv = o.inv || [], tI = invSum(o), tP = invSum(o, true), total = Number(o.total) || 0;
   const invDocs = docsOf('po', o).filter(d => /فاتورة|عرض سعر/.test(d.type));
   return `<div class="dxbox nopr"><div class="dxhead"><div><b>الفوترة والسداد</b><div class="dxsub">السداد عندكم على عرض السعر، فيتم تسجيل عرض السعر أو الفاتورة هنا اللي انصرف عليها المبلغ</div></div></div>
    <div class="invk"><div><span>ملتزم به (قيمة الأمر)</span><b>${money(total)}</b></div><div><span>مفوتر</span><b>${money(tI)}</b></div><div><span>مدفوع</span><b>${money(tP)}</b></div><div class="${total - tP > 0.5 ? 'due' : ''}"><span>المتبقي للسداد</span><b>${money(Math.max(0, total - tP))}</b></div></div>
-   ${inv.length ? `<div class="tbl-wrap"><table class="dxt"><thead><tr><th>الرقم</th><th>التاريخ</th><th>المبلغ</th><th>المستند</th><th>السداد</th><th></th></tr></thead><tbody>${inv.map(x => {
+   ${inv.length ? `<div class="tbl-wrap"><table class="dxt"><thead><tr><th>الرقم</th><th>التاريخ</th><th>المبلغ</th><th>المستند</th><th>السداد</th><th></th></tr></thead><tbody>${inv.map((x, index) => {
       const d = x.docId && S.docs.find(y => y.id === x.docId);
       return `<tr><td>${esc(x.no || '—')}</td><td class="nw">${esc(x.date || '—')}</td><td class="nw">${money(x.amount)}</td><td>${d ? `<button class="sbtn sbtn-outline sm" data-dx="view" data-id="${esc(d.id)}">${esc(d.type)}</button>` : '—'}</td>
-        <td class="nw">${x.paid ? `<span class="dxseen">✓ مدفوع ${esc(x.paidDate || '')}</span>` : `<button class="sbtn sbtn-ok sm" data-dx="inv-paid" data-id="${esc(o.id)}" data-i="${esc(x.id)}">تسجيل السداد</button>`}</td>
+        <td class="nw">${x.paid ? `<span class="dxseen">✓ مدفوع ${esc(x.paidDate || '')}</span>` : `${!S.ro && !o.groupedInto && PROC.invoiceRemaining(x)>0 ? `<button type="button" class="sbtn sbtn-outline sm" data-dx="inv-finance" data-id="${esc(o.id)}" data-index="${index}" data-invoice="${esc(x.id || '')}">تجهيز إيميل السداد${d?' بالمرفق':''}</button> ` : ''}<button class="sbtn sbtn-ok sm" data-dx="inv-paid" data-id="${esc(o.id)}" data-i="${esc(x.id)}">تسجيل السداد</button>`}</td>
         <td><button class="sbtn sbtn-bad sm" data-dx="inv-del" data-id="${esc(o.id)}" data-i="${esc(x.id)}">حذف</button></td></tr>`; }).join('')}</tbody></table></div>` : ''}
    <div class="invf"><div class="field"><label>رقم الفاتورة أو عرض السعر</label><input id="iv-no" value="${_ivPending && _ivPending.poId === o.id ? esc(_ivPending.no) : ''}"></div>
     <div class="field"><label>إرفاق وقراءة الرقم</label><button class="sbtn sbtn-outline" data-dx="inv-attach" data-id="${esc(o.id)}">إرفاق فاتورة PDF أو صورة</button></div><div class="field"><label>التاريخ</label><input id="iv-date" type="date" value="${today()}"></div>
     <div class="field"><label>المبلغ شامل الضريبة</label><input id="iv-amt" inputmode="decimal" value="${tI < total ? (total - tI).toFixed(2) : ''}"></div>
-    <div class="field"><label>المستند المرفق</label><select id="iv-doc"><option value="">— بدون —</option>${invDocs.map(d => `<option value="${esc(d.id)}">${esc(d.type)} · ${esc(d.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>المستند المرفق</label><select id="iv-doc"><option value="">— بدون —</option>${invDocs.map(d => `<option value="${esc(d.id)}" ${_ivPending?.poId === o.id && _ivPending.docId === d.id ? 'selected' : ''}>${esc(d.type)} · ${esc(d.name)}</option>`).join('')}</select></div>
     <div class="field"><label>مدفوع؟</label><select id="iv-paid"><option value="0">لم يُدفع بعد</option><option value="1">مدفوع</option></select></div>
     <div class="field"><label>&nbsp;</label><button class="sbtn sbtn-purple" data-dx="inv-add" data-id="${esc(o.id)}">＋ تسجيل</button></div></div></div>`;
 }
@@ -357,6 +505,11 @@ document.addEventListener('click', async e => {
   else if (a.startsWith('inv-')) {
     const o = S.pos.find(x => x.id === b.dataset.id); if (!o) return;
     const inv = [...(o.inv || [])];
+    if (a === 'inv-finance') {
+      const invoice = inv[Number(b.dataset.index)];
+      if (!invoice || String(invoice.id || '') !== b.dataset.invoice) return toast('تغيّرت بيانات الفاتورة');
+      return preparePayment(o,invoice);
+    }
     if (a === 'inv-attach') { await dxUpload('po', o.id, 'فاتورة'); return; }
     if (a === 'inv-add') {
       const no = document.getElementById('iv-no').value.trim(), amount = Number(String(document.getElementById('iv-amt').value).replace(/[,،\s]/g, '')) || 0;
