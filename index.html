@@ -27,7 +27,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=15"></script>
+<script src="proc-common.js?v=16"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -1484,7 +1484,11 @@ function poForm(){
      <div class="g2 mt8"><div class="field"><label>شروط الدفع</label><select data-k="terms">${opts(PAY_TERMS,d.terms)}</select></div>
       <div class="field"><label>طريقة التسليم</label><select data-k="method">${opts(DELIV_METHODS,d.method)}</select></div></div></div></div>
     <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>بيانات المورد</h2></div><div class="section-body">
-     <div class="g2">${inp('vendorName','اسم المورد / الشركة <span class="rq">*</span>','اسم المورد')}${inp('vendorVAT','الرقم الضريبي للمورد','300XXXXXXXXX')}${inp('vendorContact','جهة التواصل','الاسم')}${inp('vendorPhone','رقم الهاتف','05XXXXXXXX')}${inp('vendorEmail','البريد الإلكتروني','vendor@company.com')}${inp('quote','رقم عرض السعر (إن وجد)','QT-XXXX')}</div>
+     <div class="g2">${inp('vendorName','اسم المورد / الشركة <span class="rq">*</span>','اسم المورد')}${inp('vendorVAT','الرقم الضريبي للمورد','300XXXXXXXXX')}${inp('vendorContact','جهة التواصل','الاسم')}${inp('vendorPhone','رقم الهاتف','05XXXXXXXX')}${inp('vendorEmail','البريد الإلكتروني','vendor@company.com')}<div class="field">
+       <label for="po-quote">رقم عرض السعر</label>
+       <input id="po-quote" data-k="quote" placeholder="QT-XXXX" value="${esc(d.quote)}" ${d.directExempt?'disabled':''}>
+       <label id="direct-choice" ${String(d.quote||'').trim()?'hidden':''}><input type="checkbox" id="direct-exempt" style="width:auto" ${d.directExempt?'checked':''}> شراء مباشر معفى من عرض السعر</label>
+     </div></div>
      <div class="mt8"><div class="field"><label>العنوان</label><textarea data-k="address" placeholder="عنوان المورد التفصيلي..." style="min-height:44px">${esc(d.address)}</textarea></div></div></div></div></div>
    <div class="section"><div class="section-head"><div class="section-head-bar"></div><h2>تفاصيل الأصناف والخدمات</h2></div><div class="section-body">
     <div class="tbl-wrap"><table><colgroup><col style="width:32px"><col style="width:28%"><col style="width:60px"><col style="width:80px"><col style="width:100px"><col style="width:100px"><col style="width:46px"></colgroup>
@@ -1504,6 +1508,15 @@ function refreshPOTotals(){
 }
 function bindPoForm(){
   const d = S.poDraft, box = $('#po-sheet');
+  const quoteInput = box.querySelector('#po-quote');
+  const direct = box.querySelector('#direct-exempt');
+  direct.onchange = () => {
+    d.directExempt = direct.checked;
+    quoteInput.disabled = direct.checked;
+  };
+  quoteInput.oninput = () => {
+    box.querySelector('#direct-choice').hidden = !!quoteInput.value.trim();
+  };
   const reopen = ()=>{ const y=$('#layer .ov').scrollTop; $('#layer').innerHTML = poForm(); bindPoForm(); $('#layer .ov').scrollTop=y; };
   box.addEventListener('input', e=>{
     const k=e.target.dataset.k; if (k) { d[k]=e.target.value; if(k==='discountPct') refreshPOTotals(); return; }
@@ -1557,6 +1570,10 @@ async function submitPO(){
     items, discountPct:Number(d.discountPct)||0, sub:t.sub, discAmt:t.discAmt, afterDisc:t.afterDisc, vat:t.vat, total:t.total, notes:d.notes, sigs,
     procSignedAt:issuedAt, procSignedBy:sigs[0].name, procSignedAcct:S.email || '',
     status:'issued', createdAt:issuedAt, log:[{t:issuedAt,by:actor(),a:'أصدر أمر الشراء ووقّع مسؤول المشتريات'}] };
+  if (d.directExempt && !String(doc.quote || '').trim()) {
+    doc.quoteExemption = PROC.directPurchaseExemption(S.email, issuedAt);
+    doc.log.push({ t: issuedAt, by: actor(), a: doc.quoteExemption.reason });
+  }
   const sendBtn = $('#po-send'); if (sendBtn) sendBtn.disabled = true;
   try {
     const no = await PROC.createNumbered(S.db, 'po', () => doc, {
@@ -1669,7 +1686,7 @@ async function savePDF(btn,mode){
   finally{ document.body.classList.remove('capturing'); if (btn){ btn.disabled=false; btn.textContent=old; } }
 }
 </script>
-<script src="po-docs.js?v=7"></script>
+<script src="po-docs.js?v=8"></script>
 <script src="po-phase2.js?v=16"></script>
 <script src="po-ui.js?v=4"></script>
 </body>
