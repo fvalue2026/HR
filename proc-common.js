@@ -650,7 +650,16 @@
   /* الاسم الموحد للعرض والتجميع: أي صيغة معروفة ترجع لاسم الإدارة العربي، وغير المعروف يبقى كما كُتب */
   const deptName = name => { const k = deptKey(name); return k ? deptAr(k) : String(name == null ? '' : name).trim(); };
 
+  function hasQuoteExemption(order) {
+    const exemption = order?.quoteExemption;
+    return exemption?.type === 'direct'
+      && typeof exemption.reason === 'string' && exemption.reason.trim().length > 0
+      && typeof exemption.by === 'string' && exemption.by.trim().length > 0
+      && Number.isFinite(exemption.at) && exemption.at > 0;
+  }
+
   const api = Object.freeze({
+    hasQuoteExemption,
     PR_ST,
     PO_ST,
     displayNo,

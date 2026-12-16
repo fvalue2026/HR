@@ -307,7 +307,7 @@ const p2fSave = () => { try { localStorage.setItem(P2F_KEY, JSON.stringify(S.f2)
 const P2_PER = [['', 'كل الفترات'], ['m', 'هذا الشهر'], ['pm', 'الشهر الماضي'], ['q', 'هذا الربع'], ['y', 'هذه السنة'], ['c', 'فترة محددة…']];
 const P2_FLAGS = {
   pr: [['today', 'الجديدة اليوم', p => PROC.isNewToday(p)], ['late', 'تجاوز هدف المرحلة (أيام عمل)', p => p2isLate(p)], ['hold', 'موقوف مؤقتًا', p => !!p.onHold], ['nopo', 'معتمد بدون أمر شراء', p => p.status === 'approved']],
-  po: [['noq', 'بدون عرض سعر', o => o.status !== 'cancelled' && p2fresh(o) && !p2hasQuote(o)],
+  po: [['noq', 'بدون عرض سعر', o => o.status !== 'cancelled' && p2fresh(o) && !PROC.hasQuoteExemption(o) && !p2hasQuote(o)],
     ['nosig', 'بدون توقيع', o => PROC.poStages(o).some(x => x.key === 'signature')],
     ['noinv', 'مستلم بدون فاتورة', o => PROC.poStages(o).some(x => x.key === 'invoice')],
     ['due', 'عليه متبقٍ للسداد', o => o.status !== 'cancelled' && p2fresh(o) && (Number(o.total) || 0) - p2paid(o) > 0.5],

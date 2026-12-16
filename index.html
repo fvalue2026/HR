@@ -27,7 +27,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=14"></script>
+<script src="proc-common.js?v=15"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -1200,6 +1200,7 @@ function bindDetail(){
     if (b('o-cn')) b('o-cn').onclick = ()=>st('cancelled','ألغى الأمر');
     if (b('o-cp')) b('o-cp').onclick = ()=>copyPO(o);
     if (b('o-rp')) b('o-rp').onclick = ()=>openReplace(o);
+    bindQuoteExemption(o);
     if (b('o-dt')) b('o-dt').onclick = ()=>openDates(o);
     if (b('o-psg')) b('o-psg').onclick = ()=>openProcSign(o);
     if (b('o-sg')) b('o-sg').onclick = ()=>openSign(o);
@@ -1668,8 +1669,8 @@ async function savePDF(btn,mode){
   finally{ document.body.classList.remove('capturing'); if (btn){ btn.disabled=false; btn.textContent=old; } }
 }
 </script>
-<script src="po-docs.js?v=6"></script>
-<script src="po-phase2.js?v=15"></script>
+<script src="po-docs.js?v=7"></script>
+<script src="po-phase2.js?v=16"></script>
 <script src="po-ui.js?v=4"></script>
 </body>
 </html>
