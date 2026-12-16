@@ -13,7 +13,7 @@
     const canon = name => {
       const s = String(name || '').trim();
       if (typeof window !== 'undefined' && window.PROC && PROC.deptName) return PROC.deptName(s) || 'غير محدد';
-      return /(^|[\s&/\-])(bd|b\.?\s?d\.?)($|[\s&/\-])|business\s*(development|dev\b)|تطوير\s*ال[اأ]عمال|علاقات\s*العملاء/i.test(s) ? 'تطوير الأعمال وعلاقات العملاء' : (s || 'غير محدد');
+      return /(^|[\s&/\-])(bdm|b[\s.\-]?d[\s.\-]?m\.?|bd|b\.?\s?d\.?)($|[\s&/\-])|business\s*(development|dev\b)|تطوير\s*ال[اأ]عمال|علاقات\s*العملاء/i.test(s) ? 'تطوير الأعمال وعلاقات العملاء' : (s || 'غير محدد');
     };
     const get = name => {
       const k = canon(name);
