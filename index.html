@@ -1043,21 +1043,31 @@ function evalReadyMsg(){
 }
 async function markEvalReady(o, receiptDate){
   S.evalReadyErr = '';
-  const p = linkedPR(o) || {};
-  const prId = o.prId || p.id;
-  if(!prId){ S.evalReadyErr='no-pr'; return null; }
-  const prev = p.evalReady || {};
-  const token = prev.token || evalToken();
-  const ready = {poId:o.id,prNo:prev.prNo||PROC.displayNo(p)||o.prNo||'',poNo:PROC.displayNo(o),vendor:o.vendorName||'',receiptDate:receiptDate||prev.receiptDate||(o.receipt&&o.receipt.date)||today(),token,at:prev.at||Date.now()};
-  try{
-    let submittedAt = null;
-    try{ const ls = await S.db.doc('proc_eval_link/'+token).get(); if(ls.exists && ls.data().submittedAt) submittedAt = ls.data().submittedAt; }catch(_){}
-    if(!submittedAt){ const ev0 = evalOf(prId); if(ev0) submittedAt = ev0.at || Date.now(); }
-    await S.db.doc('proc_eval_link/'+token).set({prId,prNo:ready.prNo,poId:o.id,poNo:ready.poNo,vendor:ready.vendor,dept:p.dept||o.dept||'',requesterId:p.requesterId||'',receiptDate:ready.receiptDate,at:ready.at,updatedAt:Date.now(),...(submittedAt?{submittedAt}:{})});
-    await S.db.doc('pr/'+prId).update({evalReady:ready});
-    p.evalReady = ready;
-    return {...ready,submittedAt,url:evalLinkUrl(token)};
-  }catch(e){ S.evalReadyErr=(e&&e.code)||'error'; return null; }
+  const prId = o.prId || linkedPR(o)?.id;
+  if (!prId) { S.evalReadyErr='no-pr'; return null; }
+  const ref = S.db.doc('pr/'+prId);
+  try {
+    return await S.db.runTransaction(async tx=>{
+      const pr = (await tx.get(ref)).data();
+      if (!pr) throw {code:'no-pr'};
+      const previous = pr.evalReady || {};
+      const token = previous.token || evalToken();
+      const link = S.db.doc('proc_eval_link/'+token);
+      const existing = (await tx.get(link)).data();
+      const evaluation = (await tx.get(S.db.doc('proc_eval/'+prId))).data();
+      if (existing?.submittedAt || evaluation) return {submittedAt:true};
+      if (existing && existing.prId !== prId) throw {code:'link-mismatch'};
+      const ready = {
+        poId:o.id, prNo:previous.prNo || PROC.displayNo({...pr,id:prId}) || o.prNo || '',
+        poNo:PROC.displayNo(o), vendor:o.vendorName || '',
+        receiptDate:receiptDate || previous.receiptDate || today(), token, at:previous.at || Date.now()
+      };
+      const {token:unused, ...fields} = ready;
+      tx.set(link,{...fields,prId,dept:pr.dept || o.dept || '',requesterId:pr.requesterId || '',updatedAt:Date.now()});
+      tx.update(ref,{evalReady:ready});
+      return {...ready,url:evalLinkUrl(token)};
+    });
+  } catch(e) { S.evalReadyErr=e.code || 'error'; return null; }
 }
 async function copyText(t){
   try{ await navigator.clipboard.writeText(t); return true; }catch(e){
@@ -1268,7 +1278,7 @@ function openReplace(o){
 function linkedPR(o){
   return S.prs.find(p=>p.id===o.prId) || S.prs.find(p=>o.prNo && PROC.displayNo(p)===o.prNo) || null;
 }
-async function openSurveyEmail(o){
+async function openSurveyEmail(o, direct=false){
   closeSign();
   const ready = await markEvalReady(o,(o.receipt&&o.receipt.date)||today());
   if(!ready){ toast(evalReadyMsg()); return; }
@@ -1277,9 +1287,22 @@ async function openSurveyEmail(o){
   const name = p ? (p.requester || '') : '';
   const itemNames = [...new Set((((o.items&&o.items.length)?o.items.map(i=>i&&i.desc):(p&&p.items?p.items.map(i=>i&&i.name):[]))).map(x=>String(x||'').replace(/\s+/g,' ').trim()).filter(Boolean))];
   const item = itemNames.length ? itemNames.join('، ') : String((p&&p.purpose)||'').replace(/\s+/g,' ').trim();
-  const employees = S.ic_employees || S.employees || [];
+  let employees = S.ic_employees || S.employees || [];
+  if (name && !PROC.companyEmail(p?.requesterEmail) && !employees.length) {
+    try {
+      const matches = await S.db.collection('ic_employees').where('name','==',name.trim()).limit(2).get();
+      if (matches.size === 1) employees = [matches.docs[0].data()];
+    } catch { /* يمكن استكمال البريد يدويًا */ }
+  }
   const email = (p && PROC.validEmail(p.requesterEmail) ? String(p.requesterEmail).trim().toLowerCase() : '')
     || PROC.employeeEmailByName(name, employees);
+  if (direct && name && PROC.companyEmail(email)) {
+    const mail = PROC.surveyEmail({to:email,name,prNo:ready.prNo,poNo:ready.poNo,item,evalUrl:ready.url});
+    if (mail) {
+      location.href = mail.href;
+      return;
+    }
+  }
   const w=document.createElement('div'); w.id='signov'; w.className='signov';
   w.innerHTML=`<div class="signcard"><h2>إرسال إيميل التقييم النهائي</h2>
    <div class="signsum"><div><span>طلب الشراء</span><b>${esc(p?PROC.displayNo(p):(o.prNo||'—'))}</b></div><div><span>أمر الشراء</span><b>${esc(PROC.displayNo(o))}</b></div></div>
@@ -1303,16 +1326,51 @@ async function openSurveyEmail(o){
   };
   setTimeout(()=>document.getElementById(email?'sv-ok':'sv-email').focus(),50);
 }
-function openSurveyAfterClose(o){
-  closeSign();
-  const w=document.createElement('div'); w.id='signov'; w.className='signov';
-  w.innerHTML=`<div class="signcard"><h2>انغلق الأمر</h2>
-   <p class="signnote">رابط التقييم جاهز برقم الطلب المقصود. نسخه وإرساله للموظف، أو إرسال إيميل التقييم النهائي.</p>
-   <div class="signact"><button class="sbtn sbtn-purple" id="ev-after">نسخ رابط التقييم</button><button class="sbtn sbtn-outline" id="sv-after">✉ إرسال إيميل التقييم</button><button class="sbtn sbtn-outline" id="sv-later">لاحقًا</button></div></div>`;
-  document.body.appendChild(w);
-  document.getElementById('sv-later').onclick=closeSign;
-  document.getElementById('ev-after').onclick=()=>copyEvalLink(o);
-  document.getElementById('sv-after').onclick=()=>openSurveyEmail(o);
+function matchedReceipt(o, receipt) {
+  if (o.isGroup || o.groupedInto || o.receipt || !['issued','received'].includes(o.status)) return false;
+  const match = PROC.poMatch({...o, status:'received', receipt}, S.pos);
+  return match.complete && !match.issues.some(issue=>issue.severity !== 'info');
+}
+
+async function saveOrderProgress(order, receipt, closing, reviewed, reason='') {
+  const ref = S.db.doc('po/'+order.id);
+  return S.db.runTransaction(async tx=>{
+    const data = (await tx.get(ref)).data();
+    if (!data || data.status !== order.status || (receipt && data.receipt)) throw {code:'changed'};
+    const current = {...data,id:order.id};
+    const patch = {log:[...(current.log || [])]};
+    const now = Date.now();
+    if (receipt) {
+      patch.receipt = receipt;
+      patch.status = current.status === 'issued' ? 'received' : current.status;
+      const late = current.delivery && receipt.date > current.delivery;
+      const action = 'سجّل الاستلام' + (late?' (متأخر)':'') + (!receipt.qtyOk?' · نقص في الكمية':'') + (!receipt.specOk?' · مواصفات غير مطابقة':'');
+      patch.log.push({t:now,by:actor(),a:action});
+    }
+    if (closing) {
+      const match = PROC.poMatch({...current,...patch},S.pos);
+      if (receipt && !matchedReceipt(current,receipt)) throw {code:'changed'};
+      if (!receipt && (!reviewed || JSON.stringify(match) !== JSON.stringify(reviewed))) throw {code:'changed'};
+      const override = match.issues.some(i=>i.severity!=='info');
+      patch.status = 'closed';
+      patch.closedAt = now;
+      patch.matchAtClose = {status:match.status,label:match.label,issues:match.issues.map(i=>i.text),override,reason,at:now};
+      patch.log.push({t:now,by:actor(),a:'أغلق الأمر'+(override?' رغم تحذير المطابقة الثلاثية':'')});
+    }
+    tx.update(ref,patch);
+    return {...current,...patch};
+  });
+}
+
+async function finishOrder(order, dialog) {
+  if (dialog.isConnected) closeSign();
+  toast('تم إغلاق أمر الشراء');
+  if (order.isGroup || (!order.prId && !linkedPR(order))) return;
+  try {
+    await openSurveyEmail(order,true);
+  } catch {
+    toast('تم الإغلاق. يمكن إعادة تجهيز إيميل التقييم من الأمر');
+  }
 }
 
 /* ===== إغلاق الأمر مع تحذير المطابقة الثلاثية القابل للتجاوز =====
@@ -1333,21 +1391,24 @@ function openClosePO(o){
      <p class="signnote">يمكن الإلغاء وإكمال الناقص أولًا، أو الإغلاق رغم التحذير. سبب التجاوز وحالة المطابقة ينسجلون على الأمر.</p>`
     : infos.length?`<p class="signnote">${infos.map(i=>esc(i.text)).join(' ')}</p>`
     : `<p class="signnote">المطابقة مكتملة: الاستلام والفاتورة والسداد مطابقة لأمر الشراء ضمن هامش ريال.</p>`}
-   <div class="signact"><button class="sbtn ${warns.length?'sbtn-bad':'sbtn-purple'}" id="cl-ok">${warns.length?'إغلاق رغم التحذير':'تأكيد إغلاق الأمر'}</button><button class="sbtn sbtn-outline" id="cl-x">إلغاء</button></div></div>`;
+   <div class="signact"><button class="sbtn ${warns.length?'sbtn-bad':'sbtn-purple'}" id="cl-ok">${warns.length?'إغلاق رغم التحذير':(o.isGroup || !linkedPR(o) ? 'تأكيد إغلاق الأمر' : 'إغلاق وتجهيز التقييم')}</button><button class="sbtn sbtn-outline" id="cl-x">إلغاء</button></div></div>`;
   document.body.appendChild(w);
   document.getElementById('cl-x').onclick=closeSign;
   document.getElementById('cl-ok').onclick=async()=>{
     const reasonEl=document.getElementById('cl-r'), reason=reasonEl?reasonEl.value.trim():'';
-    const btn=document.getElementById('cl-ok'); btn.disabled=true; btn.textContent='جارٍ الإغلاق…';
-    const now=Date.now();
-    const matchAtClose={status:m.status,label:m.label,issues:m.issues.map(i=>i.text),override:!!warns.length,reason,at:now};
-    try{
-      await S.db.doc('po/'+o.id).update({status:'closed',closedAt:now,matchAtClose,
-        log:[...(o.log||[]),{t:now,by:actor(),a:'أغلق الأمر'+(warns.length?' رغم تحذير المطابقة الثلاثية':'')}]});
-      const ready = await markEvalReady(o,(o.receipt&&o.receipt.date)||today());
-      if(ready && await copyText(ready.url)) toast('اننسخ رابط التقييم');
-      openSurveyAfterClose(o);
-    }catch(e){ btn.disabled=false; btn.textContent=warns.length?'إغلاق رغم التحذير':'تأكيد إغلاق الأمر'; toast('تعذّر الإغلاق: '+(e&&e.code||'خطأ')); }
+    const btn=w.querySelector('#cl-ok'), label=btn.textContent;
+    btn.disabled=true;
+    w.querySelector('#cl-x').disabled=true;
+    btn.textContent='جارٍ الإغلاق…';
+    try {
+      const saved = await saveOrderProgress(o,null,true,m,reason);
+      await finishOrder(saved,w);
+    } catch(e) {
+      btn.disabled=false;
+      btn.textContent=label;
+      w.querySelector('#cl-x').disabled=false;
+      toast(e.code==='changed' ? 'تغيّرت بيانات المطابقة. افتحي الأمر مجددًا' : 'تعذّر الإغلاق: '+(e.code||'خطأ'));
+    }
   };
   const r=document.getElementById('cl-r'); if(r) setTimeout(()=>r.focus(),50);
 }
@@ -1370,27 +1431,46 @@ function openReceipt(o){
    <label class="signlbl">هل الكمية مطابقة لأمر الشراء؟</label>${yn('qty')}
    <label class="signlbl">هل المواصفات مطابقة وبدون تلف؟</label>${yn('spec')}
    <label class="signlbl">ملاحظات (اختياري)</label><textarea id="rc-note" class="signname" style="min-height:70px;font-size:15px" placeholder="مثال: نقص صنفين، أو وصل بعد الموعد بيومين"></textarea>
-   <div class="signact" style="margin-top:16px"><button class="sbtn sbtn-ok" id="rc-ok">حفظ الاستلام</button><button class="sbtn sbtn-outline" id="rc-x">إلغاء</button></div></div>`;
+   <div class="signact" style="margin-top:16px"><button class="sbtn sbtn-purple" id="rc-close" hidden>استلام وإغلاق وتجهيز التقييم</button><button class="sbtn sbtn-ok" id="rc-ok">حفظ الاستلام فقط</button><button class="sbtn sbtn-outline" id="rc-x">إلغاء</button></div></div>`;
   document.body.appendChild(w);
   const val={qty:null,spec:null};
   w.querySelectorAll('.rcyn').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{ val[g.dataset.g]=b.dataset.v==='1';
     g.querySelectorAll('button').forEach(x=>x.className='sbtn '+(x===b?(b.dataset.v==='1'?'sbtn-ok':'sbtn-bad'):'sbtn-outline')); }));
   document.getElementById('rc-x').onclick=closeSign;
-  document.getElementById('rc-ok').onclick=async()=>{
-    const date=document.getElementById('rc-date').value;
-    if(!date){toast('تحديد تاريخ الاستلام');return;}
-    if(val.qty===null||val.spec===null){toast('الإجابة عن سؤال الكمية والمواصفات');return;}
-    const btn=document.getElementById('rc-ok'); btn.disabled=true; btn.textContent='جارٍ الحفظ…';
-    const now=Date.now(), note=document.getElementById('rc-note').value.trim();
-    const receipt={date,qtyOk:val.qty,specOk:val.spec,note,by:actor(),at:now};
-    const late=o.delivery&&date>o.delivery;
-    const a='سجّل الاستلام'+(late?' (متأخر)':'')+(!val.qty?' · نقص في الكمية':'')+(!val.spec?' · مواصفات غير مطابقة':'');
-    try{
-      await S.db.doc('po/'+o.id).update({receipt,status:o.status==='issued'?'received':o.status,log:[...(o.log||[]),{t:now,by:actor(),a}]});
-      await markEvalReady(o,date);
-      closeSign(); toast('انحفظ الاستلام');
-    }catch(e){ btn.disabled=false; btn.textContent='حفظ الاستلام'; toast('تعذّر الحفظ: '+(e&&e.code||'خطأ')); }
-  };
+  const closeButton = w.querySelector('#rc-close');
+  const saveButton = w.querySelector('#rc-ok');
+  const dateInput = w.querySelector('#rc-date');
+  function refreshAction(){
+    closeButton.hidden = !val.qty || !val.spec || !dateInput.value ||
+      !matchedReceipt(o,{date:dateInput.value,qtyOk:val.qty,specOk:val.spec});
+    closeButton.style.display = closeButton.hidden ? 'none' : '';
+  }
+  w.querySelectorAll('.rcyn').forEach(group=>group.addEventListener('click',refreshAction));
+  dateInput.onchange = refreshAction;
+  refreshAction();
+  async function saveReceipt(closing){
+    if (!dateInput.value) return toast('تحديد تاريخ الاستلام');
+    if (val.qty===null || val.spec===null) return toast('الإجابة عن سؤال الكمية والمواصفات');
+    const receipt = {date:dateInput.value,qtyOk:val.qty,specOk:val.spec,
+      note:w.querySelector('#rc-note').value.trim(),by:actor(),at:Date.now()};
+    const controls = w.querySelectorAll('button,input,textarea');
+    controls.forEach(el=>el.disabled=true);
+    try {
+      const saved = await saveOrderProgress(o,receipt,closing);
+      if (closing) return finishOrder(saved,w);
+      closeSign();
+      toast('انحفظ الاستلام');
+      if (saved.prId || linkedPR(saved)) await markEvalReady(saved,receipt.date);
+    } catch(e) {
+      controls.forEach(el=>el.disabled=false);
+      if (e.code==='changed') {
+        closeButton.style.display='none';
+        toast('تغيّرت حالة الأمر أو المطابقة. راجعي الأمر قبل الإغلاق');
+      } else toast('تعذّر الحفظ: '+(e.code || 'خطأ'));
+    }
+  }
+  saveButton.onclick = ()=>saveReceipt(false);
+  closeButton.onclick = ()=>saveReceipt(true);
 }
 
 /* ===== بنود التواصل الداخلي لأمر الشراء: تنقرا مرة وحدة، والأمر بتصنيف التواصل يحمل بنده عشان يطلع في مصروفاتهم مربوط بدون تدخل ===== */
@@ -1686,7 +1766,7 @@ async function savePDF(btn,mode){
   finally{ document.body.classList.remove('capturing'); if (btn){ btn.disabled=false; btn.textContent=old; } }
 }
 </script>
-<script src="po-docs.js?v=8"></script>
+<script src="po-docs.js?v=9"></script>
 <script src="po-phase2.js?v=16"></script>
 <script src="po-ui.js?v=4"></script>
 </body>
