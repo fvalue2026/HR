@@ -44,10 +44,11 @@ function subscribeDocs() {
 function docsSection(kind, x) {
   if (!S.admin) return '';
   const ds = docsOf(kind, x), can = !(kind === 'po' && x.status === 'cancelled');
-  const noQuote = kind === 'po' && x.status !== 'cancelled' && !ds.some(d => d.type === 'عرض سعر');
+  const noQuote = kind === 'po' && x.status !== 'cancelled' && !PROC.hasQuoteExemption(x) && !ds.some(d => d.type === 'عرض سعر');
   return `<div class="dxbox nopr" id="dx-${kind}">
    <div class="dxhead"><div><b>المستندات المرفقة</b><div class="dxsub">${ds.length ? ds.length + ' مستند' : 'لا توجد مستندات بعد'} · محفوظة في قاعدة البيانات المحمية، للفريق فقط</div></div>
     ${can ? `<div class="dxup"><select id="dx-type" aria-label="نوع المستند">${DOC_TYPES.map(t => `<option>${t}</option>`).join('')}</select><button class="sbtn sbtn-purple sm" data-dx="up" data-k="${kind}" data-id="${esc(x.id)}">＋ إرفاق ملف</button></div>` : ''}</div>
+   ${kind === 'po' ? quoteExemptionPanel(x) : ''}
    ${noQuote ? `<div class="dxwarn">ما فيه عرض سعر مرفق بهذا الأمر. إرفاقه قبل توقيع المعتمد.</div>` : ''}
    ${ds.length ? `<div class="tbl-wrap"><table class="dxt"><thead><tr><th>النوع</th><th>الملف</th><th>الحجم</th><th>أُرفق</th><th></th></tr></thead><tbody>${ds.map(d => `<tr>
      <td class="nw"><span class="dxtag">${esc(d.type)}</span>${d.locked ? ' <span title="مقفل بعد اعتماد الأمر">🔒</span>' : ''}${kind === 'po' && d.prId && !d.poId ? ' <span class="dxsub">من الطلب</span>' : ''}</td>
@@ -245,8 +246,9 @@ function renderSignDocs() {
   const ds = docsOf('po', SG);
   box.innerHTML = ds.length ? ds.map(d => `<div class="apd"><span><span class="dxtag">${esc(d.type)}</span> ${esc(d.name)}</span>
       <span class="row">${S.viewed.has(d.id) ? '<span class="dxseen">✓ تمت المعاينة</span>' : '<span class="dxsub">لم تُعاين</span>'}<button type="button" class="sbtn sbtn-outline sm" data-dx="view" data-id="${esc(d.id)}">معاينة</button></span></div>`).join('')
-    + (ds.some(d => d.type === 'عرض سعر') ? '' : '<div class="dxwarn">ما فيه عرض سعر مرفق بهذا الأمر.</div>')
-    : '<div class="dxwarn">ما فيه مستندات مرفقة بهذا الأمر. يفضّل إرفاق عرض السعر قبل الاعتماد.</div>';
+    + (PROC.hasQuoteExemption(SG) || ds.some(d => d.type === 'عرض سعر') ? '' : '<div class="dxwarn">ما فيه عرض سعر مرفق بهذا الأمر.</div>')
+    : PROC.hasQuoteExemption(SG) ? '<div class="dxsub">لا توجد مستندات مرفقة.</div>'
+        : '<div class="dxwarn">ما فيه مستندات مرفقة بهذا الأمر. يفضّل إرفاق عرض السعر قبل الاعتماد.</div>';
 }
 /* لوحة توقيع بسيطة مشتركة لشاشة توقيع مسؤول المشتريات */
 function bindSignPad(cv, hint, clr) {
@@ -304,8 +306,8 @@ function openSign(o) {
       ${o.discAmt ? `<tr class="s"><td colspan="3">الخصم ${esc(o.discountPct)}%</td><td class="n">− ${money(o.discAmt)}</td></tr>` : ''}
       <tr class="s"><td colspan="3">قبل الضريبة</td><td class="n">${money(o.afterDisc != null ? o.afterDisc : o.sub)}</td></tr><tr class="s"><td colspan="3">ضريبة القيمة المضافة</td><td class="n">${money(o.vat)}</td></tr>
       <tr class="g"><td colspan="3">الإجمالي شامل الضريبة</td><td class="n">${money(o.total)} ر.س</td></tr></tbody></table></div>
-   </div><div><div class="aph">المستندات — معاينة عرض السعر قبل التوقيع</div><div id="sg-docs"></div></div></div>
-   <label class="ack"><input type="checkbox" id="sg-ack"> اطّلعت على تفاصيل أمر الشراء وعرض السعر والمستندات المرفقة، وأعتمد الأمر بناءً عليها.</label>
+   </div><div><div class="aph">${PROC.hasQuoteExemption(o) ? 'شراء مباشر · ' + esc(o.quoteExemption.reason) : 'المستندات — معاينة عرض السعر قبل التوقيع'}</div><div id="sg-docs"></div></div></div>
+   <label class="ack"><input type="checkbox" id="sg-ack"> اطّلعت على تفاصيل أمر الشراء ${PROC.hasQuoteExemption(o) ? 'وإعفاء الشراء المباشر' : 'وعرض السعر'} والمستندات المرفقة، وأعتمد الأمر بناءً عليها.</label>
    <label class="signlbl">اسم المعتمد</label><input id="sg-name" class="signname" placeholder="الاسم الكامل" autocomplete="off" value="${esc(((o.sigs || [])[1] || {}).name || '')}">
    <label class="signlbl">التوقيع بالإصبع أو القلم أو الماوس</label>
    <div class="signpad"><canvas id="sg-cv"></canvas><span class="sig-hint" id="sg-hint">التوقيع هنا</span><button type="button" class="sig-clear" id="sg-clr">مسح</button></div>
@@ -372,3 +374,59 @@ document.addEventListener('click', async e => {
     }
   }
 });
+
+function quoteExemptionPanel(order) {
+  if (order.status === 'cancelled' || order.isGroup) return '';
+  const exempt = PROC.hasQuoteExemption(order);
+  const canEdit = S.admin && !S.ro;
+  if (!exempt && (!canEdit || String(order.quote || '').trim())) return '';
+  const current = order.quoteExemption;
+  const label = exempt ? 'إلغاء الإعفاء' : 'توثيق إعفاء الشراء المباشر';
+  return `<div class="dxsub" style="margin:10px 0">
+    ${exempt ? `<p><b>شراء مباشر معفى من عرض السعر</b> · ${esc(current.reason)}<br>${esc(current.by)} · ${esc(PROC.dateKey(current.at))}</p>` : ''}
+    ${canEdit ? `<details><summary style="cursor:pointer">${label}</summary>
+      <form id="quote-exemption-form" style="margin-top:8px">
+        <label for="quote-reason">${exempt ? 'سبب إلغاء الإعفاء' : 'سبب الإعفاء حسب سياسة المشتريات أو مرجع الموافقة'}</label>
+        <textarea required maxlength="500" id="quote-reason" rows="2" style="width:100%"></textarea>
+        <button type="submit" class="sbtn sbtn-purple sm">${exempt ? 'تأكيد الإلغاء' : 'حفظ الإعفاء'}</button>
+      </form></details>` : ''}
+  </div>`;
+}
+
+function bindQuoteExemption(order) {
+  const form = document.getElementById('quote-exemption-form');
+  if (!form || !S.admin || S.ro) return;
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const reason = form.querySelector('textarea').value.trim();
+    if (!reason || reason.length > 500) return toast('أدخل السبب في حدود 500 حرف');
+    const button = form.querySelector('button');
+    button.disabled = true;
+    const revoke = PROC.hasQuoteExemption(order);
+    const ref = S.db.doc('po/' + order.id);
+    try {
+      await S.db.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        const latest = snap.data();
+        if (!latest || latest.status === 'cancelled' || latest.isGroup ||
+            latest.quoteExemption?.at !== order.quoteExemption?.at ||
+            PROC.hasQuoteExemption(latest) !== revoke ||
+            (!revoke && String(latest.quote || '').trim())) {
+          throw new Error('order-changed');
+        }
+        const now = Date.now();
+        const action = revoke ? 'ألغى إعفاء عرض السعر' : 'وثّق إعفاء شراء مباشر من عرض السعر';
+        const exemption = revoke ? null : { type: 'direct', reason, at: now, by: S.email };
+        tx.update(ref, {
+          quoteExemption: exemption,
+          log: [...(latest.log || []), { t: now, by: actor(), a: action + ' · ' + reason }]
+        });
+      });
+      toast(revoke ? 'أُلغي الإعفاء' : 'تم توثيق الإعفاء');
+    } catch (error) {
+      toast(error.message === 'order-changed' ? 'تغيّرت بيانات الأمر. افتحه مجددًا' : 'تعذّر حفظ الإجراء. تحقّق من صلاحية المشتريات والاتصال');
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
