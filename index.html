@@ -974,18 +974,98 @@ function bindRevision(ev){
     }catch{log.textContent='تعذّر تحميل سجل التعديلات';}
   };
 }
+function bindRatingStars(box,val){
+  box.querySelectorAll('.evstars').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    val[g.dataset.ev]=Number(b.dataset.v);
+    g.querySelectorAll('button').forEach(x=>{ const on=Number(x.dataset.v)<=val[g.dataset.ev]; x.className=on?'on':''; x.textContent=on?'★':'☆'; });
+  }));
+}
+function pastOrders(p){
+  return p ? S.pos.filter(o=>!o.isGroup && ['received','closed'].includes(o.status)
+    && (o.prId ? o.prId===p.id : o.prNo && o.prNo===PROC.displayNo(p))) : [];
+}
+async function savePastEval(p,o,date,val,note){
+  if(!S.admin || S.ro || !p || !o) throw Error('تعذّر تحديد الطلب أو الصلاحية');
+  const at=Date.parse(date+'T00:00:00+03:00');
+  if(!Number.isFinite(at)||at<=0||PROC.dateKey(at)!==date||date>today()) throw Error('اختاري تاريخ تقييم صحيحًا حتى اليوم');
+  if(![val.overall,val.speed,val.quality].every(n=>Number.isInteger(n)&&n>=1&&n<=5)) throw Error('اختاري الدرجات الثلاث');
+  const prRef=S.db.doc('pr/'+p.id), evRef=S.db.doc('proc_eval/'+p.id);
+  await S.db.runTransaction(async tx=>{
+    const pr=(await tx.get(prRef)).data(), po=(await tx.get(S.db.doc('po/'+o.id))).data();
+    if(!pr || !po || po.isGroup || !['received','closed'].includes(po.status) ||
+      (po.prId ? po.prId!==p.id : !po.prNo || po.prNo!==PROC.displayNo({...pr,id:p.id}))) throw Error('تحققي من ارتباط الأمر بالطلب وحالة الاستلام');
+    const prev=pr.evalReady||{}, receipt=PROC.dateKey(po.receipt?.date);
+    if(receipt && date<receipt) throw Error('تاريخ التقييم يسبق الاستلام '+receipt);
+    if(prev.poId && prev.poId!==o.id) throw Error('التقييم مرتبط بأمر آخر لهذا الطلب');
+    if((await tx.get(evRef)).exists) throw Error('سبق حفظ تقييم لهذا الطلب');
+    const now=Date.now(), ready={...prev,poId:o.id,poNo:PROC.displayNo({...po,id:o.id}),
+      prNo:PROC.displayNo({...pr,id:p.id}),vendor:po.vendorName||prev.vendor||'',
+      receiptDate:receipt||prev.receiptDate||'',at:prev.at||now};
+    if(prev.token){
+      const link=S.db.doc('proc_eval_link/'+prev.token), old=(await tx.get(link)).data();
+      if(old){
+        if(old.prId!==p.id||old.poId!==o.id||old.submittedAt) throw Error('رابط التقييم مغلق أو مرتبط بأمر آخر');
+        tx.update(link,{submittedAt:now,updatedAt:now});
+      }
+    }
+    tx.update(prRef,{evalReady:ready});
+    tx.set(evRef,{prId:p.id,prNo:ready.prNo,poId:o.id,poNo:ready.poNo,vendor:ready.vendor,
+      dept:pr.dept||po.dept||'',requesterId:pr.requesterId||'',receiptDate:ready.receiptDate,
+      overall:val.overall,speed:val.speed,quality:val.quality,note:note.trim().slice(0,500),
+      at,updatedAt:now,source:'historical',enteredBy:S.uid,enteredAt:firebase.firestore.FieldValue.serverTimestamp()});
+  });
+}
+function bindPastEval(p,order){
+  const btn=document.getElementById('past-eval');
+  if(!btn) return;
+  const orders=pastOrders(p).filter(o=>(!order||order.id===o.id)&&(!p.evalReady?.poId||p.evalReady.poId===o.id));
+  if(!S.admin||S.ro||!orders.length||S.evalErr||evalOf(p.id)){ btn.remove(); return; }
+  btn.onclick=()=>{
+    closeSign();
+    const w=document.createElement('div'), val={overall:0,speed:0,quality:0};
+    w.id='signov'; w.className='signov';
+    w.innerHTML=`<form class="signcard" role="dialog" aria-modal="true" aria-label="إدخال تقييم سابق">
+      <h2>إدخال تقييم سابق · ${esc(PROC.displayNo(p))}</h2>
+      ${orders.length===1?'<b>'+esc(PROC.displayNo(orders[0]))+'</b>':'<label>أمر الشراء<select class="signname" required name="po"><option value="">اختاري الأمر</option>'+orders.map((o,i)=>'<option value="'+i+'">'+esc(PROC.displayNo(o))+'</option>').join('')+'</select></label>'}
+      <label class="signlbl">تاريخ التقييم الفعلي<input class="signname" type="date" name="day" max="${today()}" required></label>
+      <div class="evrow">الرضا العام ${stars('overall',0)}</div>
+      <div class="evrow">سرعة التنفيذ ${stars('speed',0)}</div>
+      <div class="evrow">جودة المستلم ${stars('quality',0)}</div>
+      <textarea name="note" class="signname" placeholder="ملاحظة الموظف (اختياري)" maxlength="500"></textarea>
+      <p>انقلي تقييم الموظف كما ورد. الحفظ يقفل رابط التقييم لهذا الطلب.</p>
+      <p role="alert"></p><div class="signact"><button class="sbtn sbtn-purple" type="submit">حفظ التقييم</button>
+      <button class="sbtn sbtn-outline" type="button" data-cancel>إلغاء</button></div></form>`;
+    document.body.appendChild(w);
+    bindRatingStars(w,val);
+    const form=w.querySelector('form'), cancel=w.querySelector('[data-cancel]'), save=w.querySelector('[type=submit]');
+    cancel.onclick=closeSign;
+    form.elements.day.focus();
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(save.disabled) return;
+      save.disabled=cancel.disabled=true;
+      try{
+        await savePastEval(p,orders[form.elements.po?.value??0],form.elements.day.value,val,form.elements.note.value);
+        w.remove(); toast('تم حفظ التقييم السابق');
+      }catch(err){
+        w.querySelector('[role=alert]').textContent=err.code==='permission-denied'?'تحققي من صلاحية المشتريات ونشر قواعد Firebase المحدثة':err.code?'تعذّر الحفظ، تحققي من الاتصال وحاولي مجددًا':err.message;
+        save.disabled=cancel.disabled=false;
+      }
+    };
+  };
+}
 function evalBoxHtml(ev, copyId){
   if (ev) return `<div class="rejbox nopr"><h3 style="margin:0 0 6px">تقييم الموظف لعملية الشراء</h3>`
     + `<div><b>${esc(PROC.evalStars(ev.overall))} ${ev.overall}/5</b> رضا عام · سرعة التنفيذ ${ev.speed}/5 · جودة المستلم ${ev.quality}/5</div>`
     + (ev.note?`<div>ملاحظة الموظف: ${esc(ev.note)}</div>`:'')
-    + `<div>وصل التقييم: ${esc(PROC.dateKey(ev.at||ev.updatedAt)||'—')} · انقفل الرابط بعد الإرسال</div>${revisionActions(ev)}</div>`;
+    + `<div>${ev.source==='historical'?'تقييم سابق':'وصل التقييم'}: ${esc(PROC.dateKey(ev.at||ev.updatedAt)||'—')} · انقفل الرابط بعد الإرسال</div>${revisionActions(ev)}</div>`;
   return `<div class="rejbox nopr"><h3 style="margin:0 0 6px">تقييم الموظف لعملية الشراء</h3>`
     + (S.evalErr?'تعذّر قراءة التقييمات ('+esc(S.evalErr)+') — التحقق من نشر قواعد Firebase':'بانتظار التقييم')
-    + (copyId?` <button type="button" class="sbtn sbtn-outline" id="${copyId}">نسخ رابط التقييم</button>`:'') + `</div>`;
+    + (copyId?` <button type="button" class="sbtn sbtn-outline" id="${copyId}">نسخ رابط التقييم</button>`:'') + (S.admin&&!S.ro&&!S.evalErr?'<button type="button" class="sbtn sbtn-outline" id="past-eval">إدخال تقييم سابق</button>':'') + `</div>`;
 }
 function evalSection(p){
   const ev = evalOf(p.id), mine = p.requesterId && p.requesterId===S.uid;
-  const linkedDone = S.pos.some(o=>o.prId===p.id && ['received','closed'].includes(o.status));
+  const linkedDone = pastOrders(p).length>0;
   if (!p.evalReady && !ev && !(S.admin && linkedDone)) return '';
   if (S.admin) return evalBoxHtml(ev, ev?'':'ev-copy');
   if (!mine) return '';
@@ -1002,10 +1082,7 @@ function bindEval(p){
   const cp=document.getElementById('ev-copy'); if(cp) cp.onclick=()=>copyEvalLinkForPR(p);
   const box=document.getElementById('evbox'); if(!box) return;
   const cur=evalOf(p.id)||{}, val={overall:cur.overall||0,speed:cur.speed||0,quality:cur.quality||0};
-  box.querySelectorAll('.evstars').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-    val[g.dataset.ev]=Number(b.dataset.v);
-    g.querySelectorAll('button').forEach(x=>{ const on=Number(x.dataset.v)<=val[g.dataset.ev]; x.className=on?'on':''; x.textContent=on?'★':'☆'; });
-  }));
+  bindRatingStars(box,val);
   document.getElementById('ev-save').onclick=async()=>{
     if(!val.overall||!val.speed||!val.quality){ toast('اختيار التقييم في البنود الثلاثة'); return; }
     const btn=document.getElementById('ev-save'); btn.disabled=true;
@@ -1124,10 +1201,7 @@ function vEvalLink(){
 function bindEvalLink(){
   const box=document.getElementById('evbox'); if(!box || S.view!=='eval' || !S.evalLink || S.evalLink.submittedAt) return;
   const val={overall:0,speed:0,quality:0};
-  box.querySelectorAll('.evstars').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-    val[g.dataset.ev]=Number(b.dataset.v);
-    g.querySelectorAll('button').forEach(x=>{ const on=Number(x.dataset.v)<=val[g.dataset.ev]; x.className=on?'on':''; x.textContent=on?'★':'☆'; });
-  }));
+  bindRatingStars(box,val);
   document.getElementById('ev-save').onclick=async()=>{
     if(!val.overall||!val.speed||!val.quality){ toast('اختيار التقييم في البنود الثلاثة'); return; }
     const btn=document.getElementById('ev-save'); btn.disabled=true;
@@ -1197,6 +1271,7 @@ function bindDetail(){
     if (b('a-re')) b('a-re').onclick = ()=>prAct(p,{status:'new',reason:''},'أعاد الطلب إلى «جديد»');
     if (b('a-po')) b('a-po').onclick = ()=>{ S.ov=null; startPO(p); };
     bindEval(p);
+    bindPastEval(p);
     bindRevision(evalOf(p.id));
     if (b('a-del')) b('a-del').onclick = async ()=>{ if(!confirm(`سحب طلب الشراء ${PROC.displayNo(p)} نهائيًا؟ لا يمكن التراجع.`)) return; try{ await S.db.doc('pr/'+p.id).delete(); toast('تم سحب الطلب'); closeOv(); }catch(e){ toast('تعذّر السحب'); } };
   } else {
@@ -1206,6 +1281,7 @@ function bindDetail(){
     if (b('o-cl')) b('o-cl').onclick = ()=>openClosePO(o);
     if (b('o-survey')) b('o-survey').onclick = ()=>openSurveyEmail(o);
     if (b('ev-copy-po')) b('ev-copy-po').onclick = ()=>copyEvalLink(o);
+    bindPastEval(linkedPR(o),o);
     bindRevision(evalOfPO(o));
     if (b('o-cn')) b('o-cn').onclick = ()=>st('cancelled','ألغى الأمر');
     if (b('o-cp')) b('o-cp').onclick = ()=>copyPO(o);
