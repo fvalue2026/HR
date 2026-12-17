@@ -117,14 +117,36 @@ service cloud.firestore {
           && evalLink().requesterId == request.resource.data.requesterId
           && !('submittedAt' in evalLink());
       }
+      function validScores() {
+        let d = request.resource.data;
+        return d.overall is int && d.overall >= 1 && d.overall <= 5
+          && d.speed is int && d.speed >= 1 && d.speed <= 5
+          && d.quality is int && d.quality >= 1 && d.quality <= 5
+          && d.note is string && d.note.size() <= 500;
+      }
+      function historicalEval() {
+        let d = request.resource.data;
+        let pr = getAfter(/databases/$(database)/documents/pr/$(id)).data;
+        let po = get(/databases/$(database)/documents/po/$(d.poId)).data;
+        let token = pr.evalReady.get('token', 'none');
+        let ref = /databases/$(database)/documents/proc_eval_link/$(token);
+        return d.keys().hasOnly(['prId','prNo','poId','poNo','vendor','dept','requesterId','receiptDate','overall','speed','quality','note','at','updatedAt','enteredAt','enteredBy','source'])
+          && d.prId == id && d.poId == pr.evalReady.poId && d.requesterId == pr.get('requesterId','')
+          && po.status in ['received','closed'] && po.get('isGroup',false) != true
+          && (po.get('prId','') == id || (po.get('prId','') in ['',null] && po.get('prNo','') != ''
+            && po.prNo == pr.get('no',pr.get('number',pr.get('prNo',pr.get('prNumber',id))))))
+          && d.at is int && d.at > 0 && d.at <= request.time.toMillis()
+          && d.enteredAt == request.time && d.enteredBy == request.auth.uid && d.updatedAt is int
+          && validScores()
+          && (!('token' in pr.evalReady) || !exists(ref) ||
+            (get(ref).data.prId == id && !('submittedAt' in get(ref).data) && getAfter(ref).data.submittedAt == d.updatedAt));
+      }
+      allow create: if canProc() && request.resource.data.get('source','') == 'historical' && historicalEval();
       function evalValid() {
         return request.resource.data.keys().hasOnly(['prId','prNo','poId','poNo','token','vendor','dept','requesterId','receiptDate','overall','speed','quality','note','at','updatedAt'])
           && request.resource.data.prId == id
           && request.resource.data.poId == get(/databases/$(database)/documents/pr/$(id)).data.evalReady.poId
-          && request.resource.data.overall is int && request.resource.data.overall >= 1 && request.resource.data.overall <= 5
-          && request.resource.data.speed is int && request.resource.data.speed >= 1 && request.resource.data.speed <= 5
-          && request.resource.data.quality is int && request.resource.data.quality >= 1 && request.resource.data.quality <= 5
-          && request.resource.data.note is string && request.resource.data.note.size() <= 500;
+          && validScores();
       }
       allow get: if isTeam() || (signedIn() && (resource == null ? evalOwner() : resource.data.requesterId == request.auth.uid));
       allow list: if isTeam() || (signedIn() && resource.data.requesterId == request.auth.uid);
