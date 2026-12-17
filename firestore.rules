@@ -349,7 +349,8 @@ service cloud.firestore {
     // ===== حصاد قيمة: إنجازات الإدارات في الربع الرابع 2026 =====
     // لكل إدارة رابط خاص فيه معرّف طويل عشوائي (hasad.html#d=<token>) يُرسل لإيميلها الرسمي،
     // دون رمز دخول يكتبه أحد. إنجازات كل إدارة في مجموعة فرعية تحت معرّفها،
-    // فلا يقرأ رابط إدارة إلا إنجازاتها ولا يكتب إلا باسمها. صفحة المسؤولة للمالكة فقط.
+    // فلا يقرأ رابط إدارة إلا إنجازاتها ولا يكتب إلا باسمها. صفحة المسؤولة لإيميل الموارد البشرية hr@valuecapital.sa فقط (مسؤول الحصاد الوحيد، دون أي صلاحية له خارج الحصاد).
+    function isHasadAdmin() { return em() == 'hr@valuecapital.sa'; }
     function hasadDepts() {
       return ['hr','finance','assets','ib','bd','safekeeping','ops','it','compliance','ceo'];
     }
@@ -372,42 +373,46 @@ service cloud.firestore {
         && d.updatedAt is int;
     }
     match /hasadQ4_links/{token} {
-      // يُقرأ بالرابط فقط (المعرّف طويل وعشوائي)، والسرد وإنشاء الروابط للمالكة فقط
+      // يُقرأ بالرابط فقط (المعرّف طويل وعشوائي)، والسرد وإنشاء الروابط لمسؤولة الحصاد فقط
       allow get: if signedIn() && token.matches('^[a-f0-9]{48}$');
-      allow list: if isOwner();
-      allow create: if isOwner() && token.matches('^[a-f0-9]{48}$')
+      allow list: if isHasadAdmin();
+      allow create: if isHasadAdmin() && token.matches('^[a-f0-9]{48}$')
         && request.resource.data.keys().hasOnly(['dept','deptName','createdAt'])
         && request.resource.data.dept in hasadDepts()
         && request.resource.data.deptName is string && request.resource.data.deptName.size() <= 80
         && request.resource.data.createdAt == request.time;
-      allow update, delete: if isOwner();
+      allow update, delete: if isHasadAdmin();
 
       match /hasadItems/{id} {
         function linkDept() {
           return get(/databases/$(database)/documents/hasadQ4_links/$(token)).data.dept;
         }
-        // حامل رابط الإدارة يقرأ إنجازات إدارته فقط من مجموعتها الفرعية، ويكتب باسمها فقط
-        allow get, list: if signedIn() && token.matches('^[a-f0-9]{48}$')
+        // حامل رابط الإدارة يقرأ إنجازات إدارته فقط من مجموعتها الفرعية، ويكتب باسمها فقط.
+        // السرد: العزل بالمسار نفسه (معرّف الرابط السري) مع وجود وثيقة الرابط، لأن شرطًا
+        // على resource.data في list لا يستطيع Firestore إثباته من استعلام بلا where فيرفضه كله.
+        allow get: if signedIn() && token.matches('^[a-f0-9]{48}$')
           && resource.data.dept == linkDept();
+        allow list: if signedIn() && token.matches('^[a-f0-9]{48}$')
+          && exists(/databases/$(database)/documents/hasadQ4_links/$(token));
         allow create: if signedIn() && token.matches('^[a-f0-9]{48}$')
           && hasadValid(request.resource.data, linkDept())
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.createdAt == request.time;
         // التعديل والحذف لحامل الرابط (الإدارة نفسها) مع بقاء الإدارة وتاريخ الإنشاء والمنشئ كما هي،
-        // أو للمالكة للتصحيح
-        allow update: if isOwner()
+        // أو لمسؤولة الحصاد للتصحيح
+        allow update: if isHasadAdmin()
           || (signedIn() && token.matches('^[a-f0-9]{48}$')
               && hasadValid(request.resource.data, linkDept())
               && request.resource.data.dept == resource.data.dept
               && request.resource.data.createdAt == resource.data.createdAt
               && request.resource.data.uid == resource.data.uid);
-        allow delete: if isOwner()
+        allow delete: if isHasadAdmin()
           || (signedIn() && token.matches('^[a-f0-9]{48}$') && resource.data.dept == linkDept());
       }
     }
-    // صفحة المسؤولة تقرأ إنجازات كل الإدارات مجمّعة، وتحذف عند الحاجة للتصحيح. للمالكة فقط
+    // صفحة المسؤولة تقرأ إنجازات كل الإدارات مجمّعة، وتحذف عند الحاجة للتصحيح. لمسؤولة الحصاد فقط
     match /{path=**}/hasadItems/{id} {
-      allow read, delete: if isOwner();
+      allow read, delete: if isHasadAdmin();
     }
   }
 }
