@@ -632,7 +632,7 @@ function loginDlg(){
 }
 
 function subscribe(){
-  unsubs.forEach(f=>f()); unsubs=[]; S.loaded={pr:false,po:false}; S.seenNew=null;
+  unsubs.forEach(f=>f()); unsubs=[]; S.loaded={pr:false,po:false,evals:false}; S.seenNew=null;
   const onErr = e => { S.err = 'تعذّر قراءة البيانات (' + (e && e.code || 'خطأ') + ').'; render(); };
   let q = S.db.collection('pr');
   q = S.admin ? q : q.where('requesterId','==',S.uid);   // بدون orderBy عشان ما تختفي الطلبات اللي ما فيها createdAt
@@ -646,7 +646,7 @@ function subscribe(){
   }, onErr));
   // بدون orderBy: الأوامر المنقولة من Google Sheets ما فيها createdAt وكانت تختفي من القائمة
   unsubs.push((S.admin ? S.db.collection('proc_eval') : S.db.collection('proc_eval').where('requesterId','==',S.uid)).onSnapshot(snap=>{
-    S.evals = snap.docs.map(d=>({id:d.id,...d.data()})); S.evalErr=''; render();
+    S.evals = snap.docs.map(d=>({id:d.id,...d.data()})); S.loaded.evals=true; S.evalErr=''; render();
   }, e=>{ S.evalErr=(e&&e.code)||'error'; render(); }));
   if (S.admin) unsubs.push(S.db.collection('po').onSnapshot(snap=>{
     S.pos = snap.docs.map(d=>normDept({id:d.id,...d.data()})).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || (b.createdAt||0)-(a.createdAt||0)); S.loaded.po = true; render(); openFromQuery();
@@ -756,14 +756,56 @@ function vOrders(){
 function saveXlsx(sheets, name){
   if (typeof XLSX==='undefined'){ toast('تعذّر تحميل مكتبة Excel، التحقق من الاتصال'); return; }
   const wb = XLSX.utils.book_new();
-  sheets.forEach(([title, rows, widths])=>{
+  sheets.forEach(([title, rows, widths, filter])=>{
     const ws = XLSX.utils.json_to_sheet(rows);
+    if (filter && ws['!ref']) ws['!autofilter']={ref:ws['!ref']};
     if (widths) ws['!cols'] = widths.map(w=>({wch:w}));
     XLSX.utils.book_append_sheet(wb, ws, title);
   });
   wb.Workbook = { Views:[{RTL:true}] };
   XLSX.writeFile(wb, name+'-'+today()+'.xlsx');
   toast('تم تنزيل ملف Excel');
+}
+// تقرير مستقل عن فلاتر تاريخ الطلب والأمر. الفترة هي شهر التقييم بتوقيت الرياض.
+function evaluationSheets(evaluations,prs,pos){
+  const byPr=new Map(prs.map(p=>[p.id,p])), byPo=new Map(pos.map(o=>[o.id,o]));
+  const score=x=>Number(x)>=1 && Number(x)<=5 ? Number(x) : '';
+  const groups=new Map();
+  const rows=evaluations.map(e=>{
+    const p=byPr.get(e.prId||e.id)||{}, o=byPo.get(e.poId)||{};
+    const date=PROC.dateKey(e.at||e.receiptDate), month=date.slice(0,7)||'بدون تاريخ';
+    if(!groups.has(month)) groups.set(month,[]);
+    groups.get(month).push(e);
+    return {'الشهر':month,'تاريخ التقييم':PROC.dateKey(e.at),'رقم الطلب':e.prNo||PROC.displayNo(p)||e.prId||'',
+      'أمر الشراء':e.poNo||PROC.displayNo(o)||e.poId||'','الإدارة':e.dept||p.dept||o.dept||'',
+      'المورد':e.vendor||o.vendorName||'','الغرض':p.purpose||o.purpose||'',
+      'الرضا العام من 5':score(e.overall),'سرعة التنفيذ من 5':score(e.speed),'جودة المستلم من 5':score(e.quality),
+      'ملاحظة الموظف':String(e.note||'').slice(0,32767),'المصدر':e.source==='historical'?'إدخال سابق':'تقييم إلكتروني',
+      'الحالة':e.revisionToken?'بانتظار التصحيح':'مستلم','تاريخ الاستلام':PROC.dateKey(e.receiptDate||o.receipt?.date)};
+  }).sort((a,b)=>b['تاريخ التقييم'].localeCompare(a['تاريخ التقييم']));
+  function summary(period,list){
+    const avg=k=>{
+      const vals=list.map(e=>score(e[k])).filter(x=>x!=='');
+      return vals.length?Number((vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2)):'';
+    };
+    return {'الفترة':period,'عدد التقييمات':list.length,'متوسط الرضا من 5':avg('overall'),
+      'متوسط السرعة من 5':avg('speed'),'متوسط الجودة من 5':avg('quality'),
+      'إدخال سابق':list.filter(e=>e.source==='historical').length,
+      'بانتظار التصحيح':list.filter(e=>e.revisionToken).length};
+  }
+  const monthly=Array.from(groups.keys()).sort().reverse().map(m=>summary(m,groups.get(m)));
+  return [
+    ['ملخص التقييمات',[summary('كل الفترات',evaluations),...monthly],[20,18,24,24,24,18,21]],
+    ['تفاصيل التقييمات',rows,[16,20,25,25,26,32,42,20,22,22,60,21,23,20],true]
+  ];
+}
+function exportEvaluations(){
+  if(!S.admin || S.ro) return;
+  if(S.evalErr || S.err) return toast('تعذّرت قراءة بيانات التقرير، حدّث الصفحة وحاول مجددًا');
+  if(!S.loaded.evals || !S.loaded.pr || !S.loaded.po) return toast('جارٍ تحميل بيانات التقييمات، حاول بعد لحظات');
+  if(!S.evals.length) return toast('لا توجد تقييمات للتصدير');
+  try { saveXlsx(evaluationSheets(S.evals,S.prs,S.pos),'تقييمات-طلبات-الشراء'); }
+  catch(err){ toast('تعذّر إنشاء تقرير التقييمات'); }
 }
 function exportPR(){
   let list = S.prs; if (S.admin && typeof p2List==='function') list = p2List('pr'); else if (S.flt==='today') list = PROC.newToday(S.prs); else if (S.flt!=='all') list = list.filter(p=>p.status===S.flt);   // التصدير يطلع النتائج المفلترة
@@ -834,6 +876,7 @@ function bind(){
   document.querySelectorAll('[data-pr]').forEach(r=>r.onclick=()=>openPR(r.dataset.pr));
   document.querySelectorAll('[data-po]').forEach(r=>r.onclick=()=>openPO(r.dataset.po));
   document.querySelectorAll('[data-startpo]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const p=S.prs.find(x=>x.id===b.dataset.startpo); if(p) startPO(p); });
+  const xe = $('#x-evals'); if (xe) xe.onclick = exportEvaluations;
   const xp = $('#x-pr'); if (xp) xp.onclick = exportPR;
   const xo = $('#x-po'); if (xo) xo.onclick = exportPO;
   const nb = $('#po-blank'); if (nb) nb.onclick = ()=>startPO(null);
@@ -1843,7 +1886,7 @@ async function savePDF(btn,mode){
 }
 </script>
 <script src="po-docs.js?v=9"></script>
-<script src="po-phase2.js?v=16"></script>
+<script src="po-phase2.js?v=17"></script>
 <script src="po-ui.js?v=4"></script>
 </body>
 </html>
