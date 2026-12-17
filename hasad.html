@@ -159,7 +159,6 @@ input:focus,textarea:focus,select:focus{border-color:var(--brand3);outline:none;
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="access.js?v=5"></script>
 <script>
 /*HASAD-JS-START*/
 'use strict';
@@ -230,9 +229,9 @@ function summaryText(items) {
   lines.push('', wait.length ? 'لم تسلّم بعد: ' + wait.map(d => d.n).join('، ') : 'كل الإدارات سلّمت.');
   return lines.join('\n');
 }
-function errText(e, what) {
+function errText(e, what, permMsg) {
   const code = (e && e.code) || '';
-  if (code === 'permission-denied') return 'تعذّر ' + what + ': لا توجد صلاحية (permission-denied). غالبًا قواعد Firebase الجديدة لم تُنشر بعد، أو الحساب غير مصرّح.';
+  if (code === 'permission-denied') return permMsg || ('تعذّر ' + what + ': لا توجد صلاحية (permission-denied). غالبًا قواعد Firebase الخاصة بالحصاد لم تُنشر بعد بنسختها الأخيرة.');
   if (code === 'unavailable' || code === 'network-request-failed') return 'تعذّر ' + what + ': مشكلة اتصال (' + code + '). التأكد من الإنترنت والمحاولة مرة ثانية.';
   return 'تعذّر ' + what + (code ? ' (' + code + ')' : '') + '. المحاولة مرة ثانية، وعند التكرار التواصل مع إدارة النظام.';
 }
@@ -413,11 +412,13 @@ async function submitDept(e) {
 }
 
 /* ===== صفحة المسؤولة ===== */
-function isOwnerUser(u) { return !!(u && !u.isAnonymous && window.VC_ACCESS && VC_ACCESS.isOwner(u.email)); }
+/* مسؤول الحصاد الوحيد: إيميل الموارد البشرية. لا علاقة له بصلاحيات مدار قيمة. */
+const HASAD_ADMIN = 'hr@valuecapital.sa';
+function isHasadAdminUser(u) { return !!(u && !u.isAnonymous && String(u.email || '').trim().toLowerCase() === HASAD_ADMIN); }
 function renderAdmin() {
   if (!S.user || S.user.isAnonymous) {
     app().innerHTML = '<div class="view"><div class="login"><img src="logo.png" alt="قيمة المالية"><h2>حصاد قيمة</h2>' +
-      '<p class="note">صفحة المسؤولة عن المتابعة — الدخول بحساب فريق القسم</p>' + errBox() +
+      '<p class="note">صفحة المسؤولة عن المتابعة — الدخول بإيميل الموارد البشرية HR@valuecapital.sa فقط</p>' + errBox() +
       '<form id="lg"><label class="f"><span>البريد الإلكتروني</span><input type="email" id="lg-e" required autocomplete="username"></label>' +
       '<label class="f"><span>كلمة المرور</span><input type="password" id="lg-p" required autocomplete="current-password"></label>' +
       '<button class="btn pri">دخول</button>' +
@@ -430,15 +431,15 @@ function renderAdmin() {
     document.getElementById('lg-f').onclick = async () => {
       const em = document.getElementById('lg-e').value.trim().toLowerCase();
       if (!em) { S.err = 'إدخال البريد أولًا، ثم النقر على «أول دخول أو نسيان كلمة المرور؟».'; render(); return; }
-      if (!window.VC_ACCESS || !VC_ACCESS.isOwner(em)) { S.err = 'هذا الإيميل مو ضمن صلاحية صفحة المسؤولة.'; render(); return; }
+      if (em !== HASAD_ADMIN) { S.err = 'صفحة المسؤولة تفتح بإيميل الموارد البشرية HR@valuecapital.sa فقط، وهذا الإيميل غير مصرّح.'; render(); return; }
       try { S.auth.languageCode = 'ar'; await S.auth.sendPasswordResetEmail(em); S.err = ''; toast('أُرسل رابط تعيين كلمة المرور إلى ' + em); }
       catch (x) { S.err = errText(x, 'إرسال رابط كلمة المرور'); render(); }
     };
     return;
   }
-  if (!isOwnerUser(S.user)) {
+  if (!isHasadAdminUser(S.user)) {
     app().innerHTML = '<div class="view">' + hero('حصاد قيمة') +
-      '<div class="msg err" role="alert">هذا الحساب مو ضمن صلاحية صفحة المسؤولة عن المتابعة.</div>' +
+      '<div class="msg err" role="alert">هذا الحساب غير مصرّح لصفحة المسؤولة: تفتح بإيميل الموارد البشرية HR@valuecapital.sa فقط. الخروج ثم الدخول به.</div>' +
       '<button type="button" class="btn" id="so2">خروج</button></div>';
     document.getElementById('so2').onclick = () => S.auth.signOut();
     return;
@@ -593,23 +594,23 @@ function subscribeAdmin() {
   S.unsub.push(S.db.collectionGroup('hasadItems').onSnapshot(snap => {
     S.items = snap.docs.map(d => Object.assign({ id: d.id, _path: d.ref.path }, d.data()));
     S.err = ''; S.loaded = true; render();
-  }, e => { S.err = errText(e, 'قراءة الإنجازات'); render(); }));
+  }, e => { S.err = errText(e, 'قراءة الإنجازات', 'تعذّرت قراءة الإنجازات: صلاحية مرفوضة (permission-denied) رغم الدخول بإيميل الموارد البشرية. غالبًا قواعد Firebase الخاصة بالحصاد لم تُنشر بعد بنسختها الأخيرة.'); render(); }));
   S.unsub.push(S.db.collection('hasadQ4_links').onSnapshot(snap => {
     S.links = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); render();
-  }, e => { S.err = errText(e, 'قراءة روابط الإدارات'); render(); }));
+  }, e => { S.err = errText(e, 'قراءة روابط الإدارات', 'تعذّرت قراءة روابط الإدارات: صلاحية مرفوضة (permission-denied) رغم الدخول بإيميل الموارد البشرية. غالبًا قواعد Firebase الخاصة بالحصاد لم تُنشر بعد بنسختها الأخيرة.'); render(); }));
 }
 async function startDept() {
   try {
     const snap = await S.db.collection('hasadQ4_links').doc(S.token).get();
-    if (!snap.exists) { S.err = 'هذا الرابط غير صحيح. الرجاء فتح رابط الإدارة كاملًا كما وصل في الإيميل.'; render(); return; }
+    if (!snap.exists) { S.err = 'رابط الإدارة هذا غير موجود: إما أنه ناقص أو لم يُنشأ بعد. فتح الرابط كاملًا كما وصل في الإيميل، وعند التكرار التواصل مع الموارد البشرية.'; render(); return; }
     const d = snap.data();
     S.dept = DEPTS.find(x => x.k === d.dept) || { k: d.dept, n: d.deptName || d.dept };
     document.title = 'حصاد قيمة — ' + S.dept.n;
     loadDraft(); render();
     S.unsub.push(S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').onSnapshot(s2 => {
       S.items = s2.docs.map(x => Object.assign({ id: x.id }, x.data())); S.err = ''; render();
-    }, e => { S.err = errText(e, 'قراءة إنجازات الإدارة'); render(); }));
-  } catch (e) { S.err = errText(e, 'فتح صفحة الإدارة'); render(); }
+    }, e => { S.err = errText(e, 'قراءة إنجازات الإدارة', 'تعذّرت قراءة إنجازات الإدارة: صلاحية مرفوضة (permission-denied). الرابط نفسه صحيح، وغالبًا قواعد Firebase الخاصة بالحصاد لم تُنشر بعد بنسختها الأخيرة؛ التواصل مع الموارد البشرية.'); render(); }));
+  } catch (e) { S.err = errText(e, 'فتح صفحة الإدارة', 'تعذّر فتح صفحة الإدارة: صلاحية مرفوضة (permission-denied). إما أن قواعد Firebase الخاصة بالحصاد لم تُنشر بعد، أو أن رابط الإدارة ناقص؛ فتح الرابط كاملًا كما وصل في الإيميل، وعند التكرار التواصل مع الموارد البشرية.'); render(); }
 }
 function init() {
   const m = location.hash.match(/#d=([a-f0-9]{32,})/);
@@ -626,7 +627,7 @@ function init() {
       return;
     }
     S.unsub.forEach(f => f()); S.unsub = [];
-    if (isOwnerUser(u)) subscribeAdmin();
+    if (isHasadAdminUser(u)) subscribeAdmin();
     render();
   });
   window.addEventListener('hashchange', () => location.reload());
