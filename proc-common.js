@@ -160,7 +160,8 @@
   function prStage(pr, now) {
     if (!pr || !['new', 'approved'].includes(pr.status)) return null;
     const key = pr.status === 'new' ? 'approval' : 'order';
-    const label = key === 'approval' ? 'بانتظار الاعتماد' : 'معتمد وبانتظار أمر شراء';
+    const rec = isRecurring(pr) && pr.status === 'approved';
+    const label = key === 'approval' ? 'بانتظار الاعتماد' : rec ? 'طلب متكرر مفتوح' : 'معتمد وبانتظار أمر شراء';
     const baseStart = key === 'approval'
       ? firstDate(pr.createdAt, pr.date)
       : firstDate(pr.decidedAt, logDate(pr, /اعتمد الطلب/));
@@ -181,9 +182,9 @@
     } else if (baseStart) {
       age = businessDaysBetween(baseStart, now == null ? Date.now() : now);
     }
-    const target = STAGE_TARGETS[key];
-    const late = !pr.onHold && age != null && age > target;
-    const near = !pr.onHold && age != null && !late && age >= Math.max(0, target - 1);
+    const target = rec ? null : STAGE_TARGETS[key];
+    const late = !pr.onHold && target != null && age != null && age > target;
+    const near = !pr.onHold && target != null && age != null && !late && age >= Math.max(0, target - 1);
     return {
       key, label, started: started || '', baseStarted: baseStart || '', baseAge, age, target,
       late, near, onHold: !!pr.onHold,
@@ -696,6 +697,102 @@
     }
   }
 
+
+  /* ===== الطلب المتكرر طول السنة بسقف =====
+     حقول داخل طلب الشراء نفسه (pr.recurring)، دون مجموعة جديدة.
+     كل مرة أمر شراء مستقل مرتبط بالطلب، والقيمة تُحتسب من الأوامر
+     نفسها مرة واحدة في اللوحة والتقارير وتكاليف الإدارات. */
+  const isRecurring = pr => !!(pr && pr.recurring && pr.recurring.enabled);
+  const recOf = pr => (isRecurring(pr) ? pr.recurring : null);
+  const RECUR_FREQ = Object.freeze({ monthly: 'شهري', quarterly: 'ربع سنوي', ondemand: 'حسب الحاجة' });
+  function recurringOrders(pr, pos) {
+    if (!pr) return [];
+    return countablePOs(pos).filter(o => o.prId === pr.id && o.status !== 'cancelled')
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  }
+  function addMonthsKey(key, n) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key || ''); if (!m) return '';
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1 + n, 1));
+    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(Math.min(+m[3], last));
+  }
+  function recurringNextDate(pr, pos) {
+    const r = recOf(pr); if (!r || r.freq === 'ondemand' || !RECUR_FREQ[r.freq]) return '';
+    const step = r.freq === 'quarterly' ? 3 : 1;
+    const orders = recurringOrders(pr, pos);
+    const last = orders.length ? dateKey(orders[orders.length - 1].date) : '';
+    const base = last || dateKey(r.nextDate) || dateKey(r.startDate) || dateKey(pr.date);
+    if (!base) return '';
+    return last ? addMonthsKey(base, step) : base;
+  }
+  function recurringSummary(pr, pos, now) {
+    const r = recOf(pr); if (!r) return null;
+    const orders = recurringOrders(pr, pos);
+    const spent = orders.reduce((a, o) => a + (Number(o.total) || 0), 0);
+    const cap = Number(r.cap) || 0;
+    const byDept = {};
+    orders.forEach(o => { const d = deptName(o.dept) || 'غير محددة'; byDept[d] = (byDept[d] || 0) + (Number(o.total) || 0); });
+    const todayK = dateKey(now == null ? Date.now() : now);
+    const endDate = dateKey(r.endDate);
+    return { orders, spent, cap, remaining: cap - spent, pct: cap > 0 ? spent / cap * 100 : 0,
+      byDept, endDate, expired: !!(endDate && todayK && todayK > endDate),
+      nextDate: recurringNextDate(pr, pos), count: orders.length };
+  }
+  const MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  function recurringForecast(pr, pos, now) {
+    const r = recOf(pr), sum = recurringSummary(pr, pos, now);
+    if (!r || !sum || !(sum.cap > 0) || !(sum.spent > 0)) return null;
+    const start = dateKey(r.startDate) || dateKey(pr.date), todayK = dateKey(now == null ? Date.now() : now);
+    if (!start || !todayK || todayK <= start) return null;
+    const months = Math.max((keyTime(todayK) - keyTime(start)) / (30.44 * DAY_MS), 0);
+    if (months < 1) return null;
+    const monthly = sum.spent / months;
+    if (!(monthly > 0)) return null;
+    if (sum.remaining <= 0) return { monthly, exhausted: true, label: 'السقف مستنفد' };
+    const eta = addMonthsKey(todayK, Math.ceil(sum.remaining / monthly));
+    const m = /^(\d{4})-(\d{2})/.exec(eta);
+    return { monthly, eta, label: m ? 'السقف بيخلص تقريبًا في ' + MONTHS_AR[+m[2] - 1] + ' ' + m[1] : '' };
+  }
+  function recurringAlerts(pr, pos, now) {
+    const r = recOf(pr), sum = recurringSummary(pr, pos, now);
+    if (!r || !sum || pr.status !== 'approved') return [];
+    const out = [], todayK = dateKey(now == null ? Date.now() : now);
+    if (sum.cap > 0 && sum.pct >= 100) out.push({ key: 'cap-full', label: 'وصل الصرف للسقف السنوي' });
+    else if (sum.cap > 0 && sum.pct >= 80) out.push({ key: 'cap-80', label: 'الصرف وصل ' + Math.round(sum.pct) + '% من السقف' });
+    if (sum.expired) out.push({ key: 'ended', label: 'انتهت مدة الطلب المتكرر' });
+    else if (sum.endDate && todayK && sum.endDate <= addDays(todayK, 30)) out.push({ key: 'ending', label: 'تنتهي مدة الطلب أو العقد في ' + sum.endDate });
+    if (sum.nextDate && todayK && sum.nextDate <= addDays(todayK, 7)) out.push({ key: 'next', label: 'قرب موعد المرة الجاية: ' + sum.nextDate });
+    return out;
+  }
+  /* اعتماد استثنائي لهذه المرة فقط: تجاوز حد المبلغ، أو صنف خارج
+     قائمة الأسعار المعتمدة، أو سعر أعلى من المعتمد. */
+  function recurringExceptionReasons(pr, items, total) {
+    const r = recOf(pr); if (!r) return [];
+    const reasons = [], limit = Number(r.exceptionLimit) || 0;
+    if (limit > 0 && Number(total) > limit) reasons.push('تجاوز حد الاعتماد الاستثنائي');
+    const list = Array.isArray(r.priceList) ? r.priceList : [];
+    if (list.length) {
+      const norm = v => String(v || '').trim().toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]+/gu, '');
+      (items || []).filter(i => String(i.desc || i.name || '').trim()).forEach(i => {
+        const hit = list.find(x => norm(x.name) === norm(i.desc || i.name));
+        if (!hit) reasons.push('صنف خارج قائمة الأسعار: ' + String(i.desc || i.name).trim());
+        else if (Number(i.price) > Number(hit.price) + 0.005) reasons.push('سعر أعلى من المعتمد: ' + hit.name);
+      });
+    }
+    return [...new Set(reasons)];
+  }
+  function recurringRenewal(pr, pos, now) {
+    const r = recOf(pr); if (!r) return null;
+    const sum = recurringSummary(pr, pos, now);
+    const end = dateKey(r.endDate), startBase = end ? addDays(end, 1) : dateKey(now == null ? Date.now() : now);
+    const yearEnd = startBase ? startBase.slice(0, 4) + '-12-31' : '';
+    return { service: r.service || pr.purpose || '', vendorName: r.vendorName || '', freq: r.freq || 'ondemand',
+      estCost: Number(r.estCost) || 0, cap: sum && sum.spent > 0 ? Math.round(sum.spent) : Number(r.cap) || 0,
+      exceptionLimit: Number(r.exceptionLimit) || 0, startDate: startBase, endDate: yearEnd,
+      nextDate: '', priceList: (r.priceList || []).map(x => ({ name: x.name, unit: x.unit || '', price: Number(x.price) || 0 })),
+      renewedFrom: pr.id };
+  }
+
   const api = Object.freeze({
     directPurchaseExemption,
     applyQuoteAction,
@@ -754,7 +851,16 @@
     DEPT_LIST,
     deptKey,
     deptAr,
-    deptName
+    deptName,
+    isRecurring,
+    RECUR_FREQ,
+    recurringOrders,
+    recurringSummary,
+    recurringForecast,
+    recurringAlerts,
+    recurringNextDate,
+    recurringExceptionReasons,
+    recurringRenewal
   });
 
   global.PROC = api;
