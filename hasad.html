@@ -45,22 +45,6 @@ button{font-family:inherit;cursor:pointer}
 .hero.slim p{font-size:15px;line-height:1.7;max-width:none}
 .hero.slim .rule{display:none}
 .note{color:var(--muted);font-size:13.5px;line-height:1.8}
-/* فهرس الإدارات: خط دائرة بعقد كبسولة يمتلئ مع التمرير */
-.index{margin:26px 0 6px}
-.index .idx-head{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:12px}
-.index .idx-head b{color:var(--accent)}
-.circuit{position:relative;padding:4px 0}
-.circuit::before{content:'';position:absolute;top:50%;right:0;left:0;height:2px;background:var(--line)}
-.circuit .fill{position:absolute;top:50%;right:0;height:2px;background:var(--accent);width:var(--fill,0%);transition:width .15s linear}
-.circuit ol{position:relative;display:flex;gap:8px;overflow-x:auto;list-style:none;margin:0;padding:6px 2px;scrollbar-width:none}
-.circuit ol::-webkit-scrollbar{display:none}
-.circuit li{flex:0 0 auto}
-.node{display:flex;align-items:center;gap:8px;background:var(--paper);border:1.5px solid var(--ink);border-radius:999px;padding:6px 15px 6px 8px;font-size:13.5px;font-weight:600;color:var(--ink);transition:background .2s,color .2s,border-color .2s}
-.node .no{font-size:11.5px;font-weight:700;color:var(--accent);border:1.5px solid var(--accent);border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;background:var(--paper)}
-.node:hover,.node.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.node:hover .no,.node.on .no{color:var(--accent-ink);border-color:var(--accent-ink);background:transparent}
-.node.done .no{background:var(--accent);color:var(--accent-ink)}
-.node.done:hover .no,.node.done.on .no{background:transparent}
 /* أقسام تحريرية */
 .card{scroll-margin-top:124px;background:var(--paper2);border:1px solid var(--line);border-top:4px solid var(--ink);padding:24px;margin:22px 0}
 .card h2{margin:0 0 8px;font-family:'Amiri',serif;font-size:28px;line-height:1.4}
@@ -128,7 +112,10 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);outline:3px s
 .sumline .t{font-size:14px;color:var(--muted);font-weight:600}
 /* بطاقات أرقام الإدارات العملاقة: تُغمر بالبنفسجي عند المرور */
 .dept-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:0;border:1px solid var(--ink);margin:22px 0;background:var(--paper2)}
-.dept-card{border:0;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line);background:transparent;text-align:start;padding:18px;min-height:196px;display:flex;flex-direction:column;transition:background .25s,color .25s;color:var(--ink);width:100%}
+.dept-cell{position:relative;display:flex;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}
+.dept-cell .remind{position:absolute;inset-inline-end:12px;bottom:14px;background:var(--paper2)}
+.dept-cell .remind:hover{background:var(--ink)}
+.dept-card{border:0;background:transparent;text-align:start;padding:18px;min-height:196px;display:flex;flex-direction:column;transition:background .25s,color .25s;color:var(--ink);width:100%}
 .dept-card:hover{background:var(--accent);color:var(--accent-ink)}
 .dept-card .dn{font-size:13px;font-weight:700}
 .dept-card .dno{font-size:12px;color:var(--muted);font-weight:700}
@@ -139,7 +126,28 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);outline:3px s
 /* مقالات الإنجازات */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:26px;margin:24px 0}
 .ach-card{background:var(--paper2);border:1px solid var(--line);border-top:4px solid var(--ink);overflow:hidden;text-align:start;padding:0;width:100%;transition:border-color .25s;color:var(--ink)}
-button.ach-card:hover{border-top-color:var(--accent)}
+button.ach-card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+button.ach-card:hover{border-color:var(--accent)}
+/* الحصاد: أبرز إنجاز بإطار بنفسجي وخلفية لافندر خفيفة جدًا، والبقية ورق هادئ */
+.sec{display:flex;align-items:baseline;gap:12px;margin:34px 0 0;font-family:'Amiri',serif;font-size:28px;line-height:1.4}
+.sec small{font-family:'IBM Plex Sans Arabic',sans-serif;font-size:13.5px;font-weight:600;color:var(--muted)}
+.grid.leads{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;margin:14px 0 0}
+.grid.rest{gap:18px;margin:14px 0 24px}
+.lead{border:1.5px solid var(--accent);text-align:start;width:100%;min-height:220px;padding:24px;display:flex;flex-direction:column;align-items:stretch;background-color:#f7f4fd;color:var(--ink);transition:background-color .25s}
+.lead:hover{background-color:#eee8fa}
+.lead .top{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.lead .top :first-child{color:var(--accent);font-weight:700}
+.lead h3{margin:16px 0 10px;font-family:'Amiri',serif;font-size:clamp(26px,3vw,34px);line-height:1.45}
+.lead p{margin:0;font-size:15px;line-height:1.9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lead .num{color:var(--accent);margin-top:auto;padding-top:14px;font-weight:700;font-size:15px}
+.quiet{border-top:1px solid var(--line)}
+.quiet .kick{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
+.quiet .kick b{color:var(--accent)}
+.ach-card.quiet h3{margin:10px 0 0;font-size:23px}
+.quiet .num{font-weight:700;color:var(--ink);-webkit-line-clamp:1}
+.filters{margin-top:20px}
+.pill .c{font-weight:500;opacity:.75;margin-inline-start:5px}
+.pill.none:not(.on){color:var(--muted);border-style:dashed}
 .cover{height:168px;position:relative;display:flex;align-items:flex-end;justify-content:space-between;padding:16px;color:var(--accent-ink);background-color:var(--accent);overflow:hidden}
 .cover .dept{font-weight:700;font-size:13.5px;background:var(--paper);color:var(--ink);padding:3px 13px;border-radius:999px;position:relative;z-index:2}
 .cover .star{position:absolute;top:14px;inset-inline-start:14px;background:var(--paper);color:var(--accent);font-weight:700;font-size:12.5px;padding:3px 12px;border-radius:999px;z-index:2}
@@ -164,9 +172,6 @@ button.ach-card:hover{border-top-color:var(--accent)}
 .ach-body dd{margin:0;white-space:pre-wrap}
 .meta{color:var(--muted);font-size:13px;font-weight:600;display:flex;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:9px}
 .ach-body p{color:#33312a;line-height:1.9;margin:11px 0 0;font-size:14.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.tbl{width:100%;border-collapse:collapse;font-size:14.5px}
-.tbl th,.tbl td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
-.tbl th{color:var(--muted);font-size:12.5px;border-bottom:2px solid var(--ink)}
 .chip{display:inline-block;padding:2px 12px;border-radius:999px;font-size:12.5px;font-weight:700;border:1.5px solid currentColor}
 .chip.ok{background:var(--okbg);color:var(--ok)}
 .chip.wait{background:var(--warnbg);color:var(--warn)}
@@ -176,6 +181,14 @@ button.ach-card:hover{border-top-color:var(--accent)}
 .tl-item::before{content:'';position:absolute;inset-inline-start:-29px;top:20px;width:12px;height:12px;border-radius:50%;background:var(--paper);border:3px solid var(--accent)}
 .link-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:15px 0;border-bottom:1px solid var(--line)}
 .link-row:last-child{border-bottom:0}
+.more{position:relative}
+.more summary{list-style:none;cursor:pointer}
+.more summary::-webkit-details-marker{display:none}
+.more[open] summary{background:var(--ink);color:var(--paper)}
+.more .menu{position:absolute;top:calc(100% + 4px);inset-inline-end:0;z-index:20;min-width:190px;background:var(--paper2);border:1.5px solid var(--ink);box-shadow:0 12px 28px rgba(28,28,28,.16);display:flex;flex-direction:column}
+.more .menu>*{border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-family:inherit;font-size:14px;font-weight:600;text-align:start;text-decoration:none;padding:12px 14px}
+.more .menu>:last-child{border-bottom:0}
+.more .menu>:hover,.more .menu>:focus-visible{background:var(--accent);color:var(--accent-ink)}
 .link-row .idx{font-family:'Amiri',serif;font-size:22px;color:var(--accent);min-width:42px}
 .link-row .dn{font-weight:700;min-width:200px}
 .empty{text-align:center;color:var(--muted);padding:48px 16px;line-height:2;font-family:'Amiri',serif;font-size:21px}
@@ -218,9 +231,15 @@ button.ach-card:hover{border-top-color:var(--accent)}
   .wrap.dept{padding-top:116px}
   .hd .who{max-width:calc(100vw - 192px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hd .who+nav{flex:1 0 100%}
+  /* المسؤولة: الشعار والخروج في سطر، والأقسام في سطر */
+  .hd .out{margin-inline-start:auto}
+  .hd .tabs{order:2;flex:1 0 100%;flex-wrap:nowrap;justify-content:space-between;overflow-x:auto;scrollbar-width:none}
+  .hd .tabs .nav-btn{padding:8px 6px;font-size:14px;white-space:nowrap}
+  .filters{flex-wrap:nowrap;overflow-x:auto;margin-inline:-14px;padding:3px 14px;scrollbar-width:none}
+  .filters .pill{flex:0 0 auto}
+  .lead{min-height:190px;padding:18px}
   .submit-bar{padding:9px 12px;margin-inline:-14px;border-inline:0}
   .submit-bar .note{font-size:12.5px}
-  .tbl{font-size:13.5px}
   .dept-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
   .dept-card{min-height:158px}
   .dept-card .big{font-size:56px}
@@ -231,7 +250,7 @@ button.ach-card:hover{border-top-color:var(--accent)}
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 @media print{
-  .hd,.foot,.no-print,.index,.dept-grid{display:none!important}
+  .hd,.foot,.no-print,.dept-grid{display:none!important}
   body{background:#fff}
   .wrap{padding:0;max-width:none}
   .card{background:#fff;break-inside:avoid}
@@ -334,13 +353,13 @@ function csvText(items) {
 function summaryText(items) {
   const s = statsOf(items);
   const lines = ['حصاد قيمة — إنجازات الربع الرابع 2026',
-    'إجمالي الإنجازات: ' + s.total + ' · الإدارات المسلّمة: ' + s.doneCount + ' من ' + DEPTS.length + ' (' + s.pct + '%)', '', 'أبرز الإنجازات:'];
+    'إجمالي الإنجازات: ' + s.total + ' · الإدارات التي سجّلت: ' + s.doneCount + ' من ' + DEPTS.length + ' (' + s.pct + '%)', '', 'أبرز الإنجازات:'];
   DEPTS.forEach(d => {
     const h = items.find(x => x.dept === d.k && x.highlight) || items.filter(x => x.dept === d.k).sort((a, b) => (a.date || '').localeCompare(b.date || ''))[0];
     if (h) lines.push('- ' + d.n + ': ' + h.title + ' (' + fmtDate(h.date) + ')');
   });
   const wait = DEPTS.filter(d => !s.done.has(d.k));
-  lines.push('', wait.length ? 'لم تسلّم بعد: ' + wait.map(d => d.n).join('، ') : 'كل الإدارات سلّمت.');
+  lines.push('', wait.length ? 'لم تسجّل بعد: ' + wait.map(d => d.n).join('، ') : 'سجّلت كل الإدارات.');
   return lines.join('\n');
 }
 function errText(e, what, permMsg) {
@@ -377,23 +396,8 @@ function coverHtml(x) {
     '<span><span class="dept">' + esc(deptName(x.dept)) + '</span><br><span class="mon">' + esc(monOf(x.date)) + '</span></span>' +
     '<span class="day">' + esc(dayOf(x.date)) + '</span></div>';
 }
-function deptIndexHtml(active) {
-  const done = new Set(S.items.map(x => x.dept));
-  return '<div class="index"><div class="idx-head"><span><b>الفهرس</b> · إدارات العدد</span><span>' + done.size + ' من ' + DEPTS.length + ' سلّمت</span></div>' +
-    '<div class="circuit"><div class="fill"></div><ol>' + DEPTS.map((d, i) =>
-      '<li><button type="button" class="node' + (done.has(d.k) ? ' done' : '') + (active === d.k ? ' on' : '') + '" data-idx="' + d.k + '">' +
-      '<span class="no">' + String(i + 1).padStart(2, '0') + '</span>' + esc(d.n) + '</button></li>').join('') + '</ol></div></div>';
-}
 function bindIndex() {
   app().querySelectorAll('[data-idx]').forEach(b => b.onclick = () => { S.filter = b.dataset.idx; S.view = 'harvest'; S.detail = null; render(); window.scrollTo({ top: 0 }); });
-  updateCircuit();
-}
-function updateCircuit() {
-  const f = document.querySelector('.circuit .fill'); if (!f) return;
-  const h = document.documentElement;
-  const max = h.scrollHeight - h.clientHeight;
-  f.style.setProperty('--fill', (max > 0 ? Math.min(100, h.scrollTop / max * 100) : 0) + '%');
-  f.style.width = 'var(--fill)';
 }
 function countUps() {
   const els = document.querySelectorAll('[data-count]'); if (!els.length) return;
@@ -419,8 +423,8 @@ function renderHeader() {
   } else if (S.mode === 'admin' && S.user && !S.user.isAnonymous) {
     nav = [['dash', 'لوحة المتابعة'], ['harvest', 'الحصاد'], ['links', 'روابط الإدارات'], ['report', 'التقرير']].map(([v, t]) =>
       '<button type="button" class="nav-btn' + (S.view === v || (v === 'harvest' && S.view === 'detail') ? ' on" aria-current="page' : '') + '" data-view="' + v + '">' + t + '</button>').join('');
-    hd.innerHTML = '<span class="hd-logo"><img src="logo.png" alt="قيمة المالية">حصاد قيمة</span><nav>' + nav +
-      '<button type="button" class="nav-btn" id="signout">خروج</button></nav>';
+    hd.innerHTML = '<span class="hd-logo"><img src="logo.png" alt="قيمة المالية">حصاد قيمة</span><nav class="tabs">' + nav +
+      '</nav><button type="button" class="nav-btn out" id="signout">خروج</button>';
     const so = document.getElementById('signout');
     if (so) so.onclick = () => S.auth.signOut();
   } else {
@@ -436,7 +440,7 @@ function focusSel() {
   return d ? a.tagName.toLowerCase() + (a.classList[0] ? '.' + a.classList[0] : '') + '[' + d.name + '="' + CSS.escape(d.value) + '"]' : '';
 }
 function render() {
-  const sel = focusSel(), key = [S.mode, !!S.dept, S.view, S.detail, S.filter, S.loaded, !!S.user].join('|');
+  const sel = focusSel(), key = [S.mode, !!S.dept, S.view, S.detail, S.loaded, !!S.user].join('|');
   app().classList.toggle('still', key === S.key); S.key = key;
   app().classList.toggle('dept', S.mode === 'dept');
   renderHeader();
@@ -813,25 +817,19 @@ function renderDash() {
   const s = statsOf(S.items);
   app().innerHTML = '<div class="view">' + hero('لوحة المتابعة', 'إنجازات الإدارات في الربع الرابع 2026، تصل هنا فور تسجيلها من روابط الإدارات.') + errBox() +
     '<div class="sumline"><span><span class="n" data-count="' + s.total + '">0</span> <span class="t">إنجازًا مسجلًا</span></span>' +
-    '<span><span class="n" data-count="' + s.doneCount + '">0</span> <span class="t">من ' + DEPTS.length + ' إدارات سلّمت</span></span>' +
-    '<span><span class="n" data-count="' + s.pct + '">0</span><span class="n">%</span> <span class="t">نسبة الاكتمال</span></span>' +
+    '<span><span class="n" data-count="' + s.doneCount + '">0</span> <span class="t">من ' + DEPTS.length + ' إدارات سجّلت</span></span>' +
+    '<span><span class="n" data-count="' + s.pct + '">0</span><span class="n">%</span> <span class="t">نسبة التسجيل</span></span>' +
     (noImpact ? '<span><span class="n" data-count="' + noImpact + '">0</span> <span class="t">بلا أثر مكتوب</span></span>' : '') + '</div>' +
-    '<div class="progress"><i style="width:' + s.pct + '%"></i></div>' + deptIndexHtml('') +
+    '<div class="progress"><i style="width:' + s.pct + '%"></i></div>' +
     '<div class="dept-grid">' + DEPTS.map((d, i) => {
       const mine = S.items.filter(x => x.dept === d.k);
       const h = mine.find(x => x.highlight);
-      return '<button type="button" class="dept-card" data-idx="' + d.k + '"><span class="dno">' + String(i + 1).padStart(2, '0') + '</span>' +
+      const l = linkOf[d.k];
+      return '<div class="dept-cell"><button type="button" class="dept-card" data-idx="' + d.k + '"><span class="dno">' + String(i + 1).padStart(2, '0') + '</span>' +
         '<span class="dn">' + esc(d.n) + '</span><span class="big">' + mine.length + '</span>' +
-        '<span class="st">' + (mine.length ? (h ? '★ ' + esc(h.title) : 'سلّمت') : 'بانتظار التسجيل') + '</span></button>';
+        '<span class="st">' + (mine.length ? (h ? '★ ' + esc(h.title) : 'سجّلت') : 'بانتظار التسجيل') + '</span></button>' +
+        (!mine.length && l ? '<a class="btn sm remind" href="' + esc(mailHref(d, l, true)) + '" aria-label="تذكير بالإيميل: ' + esc(d.n) + '">تذكير</a>' : '') + '</div>';
     }).join('') + '</div>' +
-    '<section class="card"><h2>حالة الإدارات</h2><table class="tbl"><thead><tr><th>الإدارة</th><th>الحالة</th><th>الإنجازات</th><th>أبرز إنجاز</th></tr></thead><tbody>' +
-    DEPTS.map(d => {
-      const mine = S.items.filter(x => x.dept === d.k);
-      const h = mine.find(x => x.highlight);
-      return '<tr><td><b>' + esc(d.n) + '</b></td><td>' + (mine.length ? '<span class="chip ok">سلّمت</span>' : '<span class="chip wait">بانتظار التسجيل</span>' +
-          (linkOf[d.k] ? ' <a class="btn sm" href="' + esc(mailHref(d, linkOf[d.k], true)) + '" aria-label="تذكير بالإيميل: ' + esc(d.n) + '">تذكير</a>' : '')) +
-        '</td><td>' + mine.length + '</td><td>' + esc(h ? h.title : '—') + '</td></tr>';
-    }).join('') + '</tbody></table></section>' +
     '<section class="card"><h2>التسلسل الزمني للإنجازات</h2>' +
     (S.items.length ? '<div class="tl">' + sortedItems().map(x =>
       '<div class="tl-item"><div class="meta"><span>' + esc(fmtDate(x.date)) + '</span><span>' + esc(deptName(x.dept)) + '</span>' +
@@ -843,17 +841,20 @@ function renderDash() {
 function renderHarvest() {
   if (!S.loaded) { app().innerHTML = '<div class="view">' + hero('الحصاد') + waitHtml() + '</div>'; return; }
   const list = sortedItems().filter(x => S.filter === 'all' || x.dept === S.filter);
-  app().innerHTML = '<div class="view">' + hero('الحصاد', 'إنجازات الربع الرابع 2026 كما سجّلتها الإدارات.') + errBox() + deptIndexHtml(S.filter) +
-    '<div class="pills"><button type="button" class="pill' + (S.filter === 'all' ? ' on' : '') + '" data-filter="all">الكل</button>' +
-    DEPTS.map(d => '<button type="button" class="pill' + (S.filter === d.k ? ' on' : '') + '" data-filter="' + d.k + '">' + esc(d.n) + '</button>').join('') + '</div>' +
-    (list.length ? '<div class="grid">' + list.map(x =>
-      '<button type="button" class="ach-card" data-open="' + esc(x._path) + '">' + coverHtml(x) +
-      '<div class="ach-body"><h3>' + esc(x.title) + '</h3><div class="meta"><span>' + esc(fmtDate(x.date)) + '</span>' +
-      (x.category ? '<span>' + esc(x.category) + '</span>' : '') + (x.numbers ? '<span>' + esc(x.numbers) + '</span>' : '') +
-      '</div><p>' + esc(x.desc) + '</p></div></button>').join('') + '</div>'
-      : '<div class="empty">لا توجد إنجازات هنا بعد.</div>') + '</div>';
-  bindIndex();
+  const leads = list.filter(x => x.highlight), rest = list.filter(x => !x.highlight);
+  const pill = (k, n, c) => '<button type="button" class="pill' + (S.filter === k ? ' on' : '') + (c ? '' : ' none') + '" aria-pressed="' + (S.filter === k ? 'true' : 'false') + '" data-filter="' + k + '">' + esc(n) + '<span class="c">' + c + '</span></button>';
+  const lead = x => '<button type="button" class="lead" data-open="' + esc(x._path) + '"><span class="top"><span>' + esc(deptName(x.dept)) + '</span><span>' + esc(fmtDate(x.date)) + '</span></span>' +
+    '<h3>' + esc(x.title) + '</h3><p>' + esc(x.impact || x.desc) + '</p>' + (x.numbers ? '<span class="num">' + esc(x.numbers) + '</span>' : '') + '</button>';
+  const quiet = x => '<button type="button" class="ach-card quiet" data-open="' + esc(x._path) + '"><div class="ach-body"><div class="kick"><b>' + esc(deptName(x.dept)) + '</b><span>' + esc(fmtDate(x.date)) + '</span></div>' +
+    '<h3>' + esc(x.title) + '</h3><p>' + esc(x.desc) + '</p>' + (x.numbers ? '<p class="num">' + esc(x.numbers) + '</p>' : '') + '</div></button>';
+  app().innerHTML = '<div class="view">' + hero('الحصاد', 'إنجازات الربع الرابع 2026 كما سجّلتها الإدارات.') + errBox() +
+    '<div class="pills filters" role="group" aria-label="تصفية حسب الإدارة">' + pill('all', 'الكل', S.items.length) + DEPTS.map(d => pill(d.k, d.n, S.items.filter(x => x.dept === d.k).length)).join('') + '</div>' +
+    (leads.length ? '<h2 class="sec">أبرز الإنجازات <small>كما حدّدتها الإدارات</small></h2><div class="grid leads">' + leads.map(lead).join('') + '</div>' : '') +
+    (rest.length ? (leads.length ? '<h2 class="sec">بقية الإنجازات <small>' + rest.length + '</small></h2>' : '') + '<div class="grid rest">' + rest.map(quiet).join('') + '</div>' : '') +
+    (list.length ? '' : '<div class="empty">لا توجد إنجازات هنا بعد.</div>') + '</div>';
   app().querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.filter; render(); });
+  const on = $('.filters .on'), bar = $('.filters');
+  if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - (bar.getBoundingClientRect().left + bar.clientWidth / 2);
   app().querySelectorAll('[data-open]').forEach(b => b.onclick = () => { S.detail = b.dataset.open; S.view = 'detail'; render(); window.scrollTo({ top: 0 }); });
 }
 function renderDetail() {
@@ -862,7 +863,7 @@ function renderDetail() {
   app().innerHTML = '<div class="view"><button type="button" class="btn sm" id="back">→ عودة للحصاد</button>' +
     '<div class="hero" style="padding-top:16px"><div class="q">' + esc(deptName(x.dept)) + ' · ' + esc(fmtDate(x.date)) +
     (x.category ? ' · ' + esc(x.category) : '') + (x.highlight ? ' · ★ أبرز إنجاز' : '') + '</div><h1 style="font-size:clamp(28px,5vw,44px)">' + esc(x.title) + '</h1></div>' +
-    '<div class="detail-hero c' + deptIdx(x.dept) + '"><span><span class="dept">' + esc(deptName(x.dept)) + '</span><br><span class="mon">' + esc(monOf(x.date)) + '</span></span><span class="day">' + esc(dayOf(x.date)) + '</span></div>' + errBox() +
+    (!x.highlight ? '' : '<div class="detail-hero c' + deptIdx(x.dept) + '"><span><span class="dept">' + esc(deptName(x.dept)) + '</span><br><span class="mon">' + esc(monOf(x.date)) + '</span></span><span class="day">' + esc(dayOf(x.date)) + '</span></div>') + errBox() +
     '<div class="detail-cols"><aside class="side-idx"><a href="#d-what">ماذا تم</a>' +
     (x.impact ? '<a href="#d-impact">الأثر</a>' : '') + (x.numbers ? '<a href="#d-numbers">بالأرقام</a>' : '') +
     ((x.partners || []).length ? '<a href="#d-partners">الإدارات المشاركة</a>' : '') + '</aside><div>' +
@@ -908,11 +909,12 @@ function renderLinks() {
     '<section class="card">' + DEPTS.map((d, di) => {
       const l = byDept[d.k]; const n = S.items.filter(x => x.dept === d.k).length;
       return '<div class="link-row"><span class="idx">' + String(di + 1).padStart(2, '0') + '</span><span class="dn">' + esc(d.n) + '</span>' +
-        (n ? '<span class="chip ok">سلّمت · ' + n + '</span>' : '<span class="chip wait">بانتظار التسجيل</span>') + '<span class="sp"></span>' +
-        (l ? '<a class="btn sm pri" href="' + esc(mailHref(d, l, false)) + '" aria-label="إرسال بالإيميل: ' + esc(d.n) + '">إرسال بالإيميل</a>' +
-          '<button type="button" class="btn sm" data-copy-msg="' + esc(d.k) + '">نسخ الرسالة</button>' +
-          '<button type="button" class="btn sm" data-copy="' + esc(l.id) + '">نسخ رابط الإدارة</button>' +
-          '<a class="btn sm" href="' + esc(deptLink(l.id)) + '" target="_blank" rel="noopener">معاينة صفحة الإدارة</a>'
+        (n ? '<span class="chip ok">سجّلت · ' + n + '</span>' : '<span class="chip wait">بانتظار التسجيل</span>') + '<span class="sp"></span>' +
+        (l ? '<a class="btn sm' + (n ? '' : ' pri') + '" href="' + esc(mailHref(d, l, false)) + '" aria-label="إرسال بالإيميل: ' + esc(d.n) + '">إرسال بالإيميل</a>' +
+          '<details class="more"><summary class="btn sm" aria-label="المزيد: ' + esc(d.n) + '">المزيد</summary><div class="menu">' +
+          '<button type="button" data-copy-msg="' + esc(d.k) + '">نسخ الرسالة</button>' +
+          '<button type="button" data-copy="' + esc(l.id) + '">نسخ رابط الإدارة</button>' +
+          '<a href="' + esc(deptLink(l.id)) + '" target="_blank" rel="noopener">معاينة صفحة الإدارة</a></div></details>'
           : '<span class="note">الرابط لم يُنشأ بعد</span>') + '</div>';
     }).join('') + '</section></div>';
   const mk = document.getElementById('mk');
@@ -957,8 +959,8 @@ function renderReport() {
     '<button type="button" class="btn" id="csv">تصدير Excel</button>' +
     '<button type="button" class="btn" id="copy-sum">نسخ ملخص للإيميل</button></div>' +
     '<section class="card"><h2>حصاد قيمة — إنجازات الربع الرابع 2026</h2>' +
-    '<p>إجمالي الإنجازات: <b>' + s.total + '</b> · الإدارات المسلّمة: <b>' + s.doneCount + ' من ' + DEPTS.length + '</b> · نسبة الاكتمال: <b>' + s.pct + '%</b></p>' +
-    (wait.length ? '<p>لم تسلّم بعد: ' + esc(wait.map(d => d.n).join('، ')) + '</p>' : '<p>كل الإدارات سلّمت.</p>') + '</section>' +
+    '<p>إجمالي الإنجازات: <b>' + s.total + '</b> · الإدارات التي سجّلت: <b>' + s.doneCount + ' من ' + DEPTS.length + '</b> · نسبة التسجيل: <b>' + s.pct + '%</b></p>' +
+    (wait.length ? '<p>لم تسجّل بعد: ' + esc(wait.map(d => d.n).join('، ')) + '</p>' : '<p>سجّلت كل الإدارات.</p>') + '</section>' +
     DEPTS.map(d => {
       const mine = S.items.filter(x => x.dept === d.k).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
       if (!mine.length) return '';
@@ -1032,7 +1034,9 @@ function init() {
     render();
   });
   window.addEventListener('beforeunload', e => { if (S.mode === 'dept' && S.busy) { e.preventDefault(); e.returnValue = ''; } });
-  window.addEventListener('scroll', updateCircuit, { passive: true });
+  /* قائمة «المزيد»: تُغلق بالضغط خارجها أو بمفتاح Esc */
+  document.addEventListener('click', e => document.querySelectorAll('.more[open]').forEach(m => { if (!m.contains(e.target) || e.target.closest('.menu')) m.open = false; }));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.more[open]').forEach(m => { m.open = false; m.querySelector('summary').focus(); }); });
   render();
 }
 if (typeof document !== 'undefined' && document.getElementById('app')) init();
