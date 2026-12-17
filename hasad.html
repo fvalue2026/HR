@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--paper:#edede2;--paper2:#f6f4ea;--ink:#1c1c1c;--muted:#5c5a52;--line:#c9c6b8;--accent:#442182;--accent-ink:#f6f4ea;--ok:#145c3a;--okbg:#e2ecdf;--warn:#7a4a00;--warnbg:#f3e8cf;--err:#a31d12;--errbg:#f6ded6}
+:root{--paper:#edede2;--paper2:#f6f4ea;--ink:#1c1c1c;--muted:#5c5a52;--line:#c9c6b8;--accent:#442182;--accent-deep:#2e1560;--accent-ink:#f6f4ea;--ok:#145c3a;--okbg:#e2ecdf;--warn:#7a4a00;--warnbg:#f3e8cf;--err:#a31d12;--errbg:#f6ded6}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;font-family:'IBM Plex Sans Arabic',sans-serif;color:var(--ink);background:var(--paper);min-height:100vh}
@@ -27,6 +27,8 @@ button{font-family:inherit;cursor:pointer}
 .hd .who{font-size:13.5px;color:var(--accent);font-weight:700;border:1.5px solid var(--accent);border-radius:999px;padding:2px 14px}
 .wrap{max-width:1180px;margin:0 auto;padding:104px 20px 80px}
 .view{animation:reveal .5s ease both}
+/* تحديث البيانات داخل الصفحة نفسها لا يعيد حركة الظهور */
+.still .view,.still .detail-hero{animation:none}
 @keyframes reveal{from{opacity:0;filter:blur(6px);transform:translateY(10px)}to{opacity:1;filter:none;transform:none}}
 /* ترويسة مجلة */
 .hero{padding:18px 0 22px;border-bottom:1px solid var(--ink);margin-bottom:8px}
@@ -37,6 +39,11 @@ button{font-family:inherit;cursor:pointer}
 .hero .stand{display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap}
 .hero p{margin:0;color:#3d3b34;font-size:17px;line-height:1.9;max-width:620px}
 .hero .rule{flex:1;min-width:120px;border-top:1px solid var(--line);margin-top:16px}
+/* صفحة التسجيل: عنوان قصير حتى تظهر أول خانة مباشرة */
+.hero.slim{padding:0 0 12px}
+.hero.slim h1{font-size:clamp(28px,4vw,38px);margin:6px 0 2px;line-height:1.35}
+.hero.slim p{font-size:15px;line-height:1.7;max-width:none}
+.hero.slim .rule{display:none}
 .note{color:var(--muted);font-size:13.5px;line-height:1.8}
 /* فهرس الإدارات: خط دائرة بعقد كبسولة يمتلئ مع التمرير */
 .index{margin:26px 0 6px}
@@ -55,12 +62,12 @@ button{font-family:inherit;cursor:pointer}
 .node.done .no{background:var(--accent);color:var(--accent-ink)}
 .node.done:hover .no,.node.done.on .no{background:transparent}
 /* أقسام تحريرية */
-.card{background:var(--paper2);border:1px solid var(--line);border-top:4px solid var(--ink);padding:24px;margin:22px 0}
+.card{scroll-margin-top:124px;background:var(--paper2);border:1px solid var(--line);border-top:4px solid var(--ink);padding:24px;margin:22px 0}
 .card h2{margin:0 0 8px;font-family:'Amiri',serif;font-size:28px;line-height:1.4}
 .btn{border:1.5px solid var(--ink);background:transparent;color:var(--ink);padding:10px 20px;font-size:14.5px;font-weight:600;transition:background .2s,color .2s}
 .btn:hover{background:var(--ink);color:var(--paper)}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.btn.pri:hover{background:var(--ink);border-color:var(--ink)}
+.btn.pri:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
 .btn.sm{padding:6px 14px;font-size:13px}
 .btn.danger{color:var(--err);border-color:var(--err)}
 .btn.danger:hover{background:var(--err);color:#fff}
@@ -74,8 +81,18 @@ button{font-family:inherit;cursor:pointer}
 .msg.info{border-color:var(--accent);color:var(--accent)}
 /* قسيمة التسجيل: مدمجة واضحة */
 .f{display:block;margin:16px 0}
-.f>span{display:block;font-weight:700;margin-bottom:7px;font-size:15px;color:var(--ink)}
+.f>span,.f>label,.f>legend{display:block;font-weight:700;margin-bottom:7px;font-size:15px;color:var(--ink)}
 .req{color:var(--err)}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+fieldset.f{margin:16px 0}
+.f>legend{padding:0}
+.hint{margin:-3px 0 8px;color:var(--muted);font-size:13.5px;line-height:1.7}
+.ferr{margin:7px 0 0;color:var(--err);font-weight:700;font-size:14px;line-height:1.7}
+.ferr:empty,.dnote:empty,.bar-msg:empty{display:none}
+.bad input,.bad textarea,.bad select,.bad .pill:not(.on){border-color:var(--err)}
+.dnote{margin:9px 0 0;font-size:14px;font-weight:600;color:var(--ink)}
+.dnote.warn{color:var(--warn)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 input[type=text],input[type=email],input[type=password],input[type=url],textarea,select{width:100%;border:1.5px solid #8f8c7d;background:#fffdf4;color:var(--ink);padding:12px 14px;font-family:inherit;font-size:15.5px;border-radius:0}
 textarea{min-height:92px;resize:vertical;line-height:1.8}
 input:focus,textarea:focus,select:focus{border-color:var(--accent);outline:3px solid rgba(68,33,130,.25);background:#fff}
@@ -87,15 +104,21 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);outline:3px s
 .dayrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dayrow select{width:150px}
 .ach-head{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px}
-.ach-head .no{font-family:'Amiri',serif;font-size:20px;font-weight:700;color:var(--accent)}
+.card .ach-head .no{margin:0;line-height:1.5;font-family:'Amiri',serif;font-size:20px;font-weight:700;color:var(--accent)}
 .opt-toggle{border:0;background:none;color:var(--accent);font-weight:700;font-size:14.5px;padding:10px 0;text-decoration:underline;text-underline-offset:4px}
-.opt{border-top:1px dashed var(--line);margin-top:8px;padding-top:6px;animation:reveal .35s ease both}
+.opt{border-top:1px dashed var(--line);margin-top:8px;padding-top:6px}
 .switch{display:inline-flex;align-items:center;gap:9px;font-weight:600;cursor:pointer}
 .switch input{width:20px;height:20px;accent-color:var(--accent)}
 .add-ach{width:100%;border:2px dashed var(--accent);background:transparent;color:var(--accent);padding:18px;font-size:16px;font-weight:700;transition:background .2s,color .2s}
 .add-ach:hover{background:var(--accent);color:var(--accent-ink)}
-.submit-bar{position:sticky;bottom:14px;background:var(--ink);color:var(--paper);padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 16px 36px rgba(28,28,28,.3);margin-top:18px;flex-wrap:wrap}
-.submit-bar .note{color:#cfccbd}
+.submit-bar{position:sticky;bottom:0;z-index:5;background:var(--paper2);border:1px solid var(--line);border-top:3px solid var(--ink);padding:12px 16px;display:flex;gap:8px 14px;align-items:center;box-shadow:0 -8px 22px rgba(28,28,28,.1);margin-top:18px;flex-wrap:wrap}
+.submit-bar .btn{flex:0 0 auto;min-height:44px}
+.submit-bar .note{flex:1 1 130px;min-width:0;line-height:1.6}
+.bar-msg{flex:1 0 100%;margin:0;font-weight:700;font-size:14px;line-height:1.7}
+.bar-msg.err{color:var(--err)}
+.bar-msg.warn{color:var(--warn)}
+.restored{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}
+.restored span{flex:1 1 220px}
 .progress{height:3px;background:var(--line);margin:14px 0 4px;position:relative}
 .progress i{display:block;height:100%;background:var(--accent);transition:width .4s ease}
 /* سطر تحريري بدل بطاقات الأرقام */
@@ -134,6 +157,10 @@ button.ach-card:hover{border-top-color:var(--accent)}
 .c9{background-image:repeating-linear-gradient(135deg,transparent 0 22px,rgba(246,244,234,.26) 22px 24px)}
 .ach-body{padding:18px}
 .ach-body h3{margin:0 0 8px;font-family:'Amiri',serif;font-size:25px;line-height:1.45}
+.ach-body.full p{display:block;-webkit-line-clamp:none;overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere}
+.ach-body dl{margin:14px 0 0;font-size:14.5px;line-height:1.8;overflow-wrap:anywhere}
+.ach-body dt{font-weight:700;margin-top:8px}
+.ach-body dd{margin:0;white-space:pre-wrap}
 .meta{color:var(--muted);font-size:13px;font-weight:600;display:flex;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:9px}
 .ach-body p{color:#33312a;line-height:1.9;margin:11px 0 0;font-size:14.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .tbl{width:100%;border-collapse:collapse;font-size:14.5px}
@@ -159,9 +186,10 @@ button.ach-card:hover{border-top-color:var(--accent)}
 .side-idx{position:sticky;top:100px;font-size:14px;line-height:2.2;border-top:3px solid var(--ink);padding-top:10px}
 .side-idx a{display:block;color:var(--muted);text-decoration:none;font-weight:600}
 .side-idx a:hover{color:var(--accent)}
-.detail-cols h2{font-family:'Amiri',serif;font-size:27px;margin:30px 0 10px}
+.detail-cols h2{scroll-margin-top:96px;font-family:'Amiri',serif;font-size:27px;margin:30px 0 10px}
 .detail-cols p{line-height:2.05;color:#2c2a24;margin:0;white-space:pre-wrap;font-size:16.5px}
-.detail-cols p.lede::first-letter{font-family:'Amiri',serif;font-size:56px;line-height:1;color:var(--accent);float:right;margin-inline-end:8px}
+/* الحرف الأول وحده لا يُكبَّر في العربية لأنه ينفصل عن كلمته؛ يُبرز السطر الأول كاملًا */
+.detail-cols p.lede::first-line{font-size:20px;font-weight:600;color:var(--ink)}
 .pull{font-family:'Amiri',serif;font-size:clamp(24px,4vw,34px);line-height:1.7;color:var(--ink);border-inline-start:5px solid var(--accent);padding:6px 20px;margin:18px 0}
 .big-num{font-family:'Amiri',serif;font-size:52px;color:var(--accent);line-height:1.2}
 /* الدخول */
@@ -184,6 +212,13 @@ button.ach-card:hover{border-top-color:var(--accent)}
   .link-row .dn{min-width:100%}
   .hd-in{padding:9px 14px;gap:8px}
   .card{padding:18px}
+  .hero.slim .issue span:not(:first-child){display:none}
+  .hero.slim .issue{border-top-width:4px;padding-top:6px}
+  .wrap.dept{padding-top:116px}
+  .hd .who{max-width:calc(100vw - 192px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hd .who+nav{flex:1 0 100%}
+  .submit-bar{padding:9px 12px;margin-inline:-14px;border-inline:0}
+  .submit-bar .note{font-size:12.5px}
   .tbl{font-size:13.5px}
   .dept-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
   .dept-card{min-height:158px}
@@ -207,6 +242,7 @@ button.ach-card:hover{border-top-color:var(--accent)}
 <body>
 <header class="hd"><div class="hd-in" id="hd"></div></header>
 <main class="wrap" id="app"><div class="empty">جاري التحميل…</div></main>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
 <footer class="foot"><div class="fs">قيمة المالية · Value Capital — الربع الرابع 2026</div><div class="fw">حصاد قيمة.</div></footer>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -245,18 +281,37 @@ function cardDate(c) {
   if (!c.month || !c.day) return '';
   return '2026-' + String(c.month).padStart(2, '0') + '-' + String(c.day).padStart(2, '0');
 }
-function validateCards(cards) {
-  for (let i = 0; i < cards.length; i++) {
-    const c = cards[i];
-    if (!c.title.trim()) return { i, f: 'title', msg: 'عنوان الإنجاز ' + (i + 1) + ' ناقص.' };
-    if (!c.month || !c.day) return { i, f: 'date', msg: 'تاريخ الإنجاز ' + (i + 1) + ' ناقص: اختيار الشهر ثم اليوم.' };
-    const mo = MONTHS.find(x => x.m === c.month);
-    if (!mo || c.day < 1 || c.day > mo.d) return { i, f: 'date', msg: 'تاريخ الإنجاز ' + (i + 1) + ' غير صحيح داخل الربع الرابع.' };
-    if (!c.desc.trim()) return { i, f: 'desc', msg: 'وصف «ماذا أنجزت الإدارة؟» في الإنجاز ' + (i + 1) + ' ناقص.' };
-    if (c.docLink.trim() && !/^https?:\/\/\S+$/.test(c.docLink.trim())) return { i, f: 'docLink', msg: 'رابط المستند الداعم في الإنجاز ' + (i + 1) + ' غير صحيح، أو يُترك فارغًا.' };
-  }
-  return null;
+/* بطاقة لم يُكتب فيها شيء: تُتجاهل ولا تمنع التسجيل */
+function isBlankCard(c) {
+  return !c.month && !c.category && !c.highlight && !(c.partners || []).length &&
+    ['title', 'desc', 'impact', 'numbers', 'docLink'].every(f => !String(c[f] || '').trim());
 }
+function validateAll(cards) {
+  const out = [], none = cards.every(isBlankCard);
+  cards.forEach((c, i) => {
+    if (isBlankCard(c) && !(none && i === 0)) return;
+    if (!c.title.trim()) out.push({ i, f: 'title', msg: 'عنوان الإنجاز مطلوب.' });
+    const mo = MONTHS.find(x => x.m === c.month);
+    if (!mo) out.push({ i, f: 'date', msg: 'يلزم اختيار الشهر ثم اليوم.' });
+    else if (!c.day || c.day < 1 || c.day > mo.d) out.push({ i, f: 'date', msg: 'يلزم اختيار اليوم من شهر ' + mo.n + '.' });
+    if (!c.desc.trim()) out.push({ i, f: 'desc', msg: 'وصف ما أنجزته الإدارة مطلوب، وتكفي جملة واحدة.' });
+    if (c.docLink.trim() && !/^https?:\/\/\S+$/.test(c.docLink.trim())) out.push({ i, f: 'docLink', msg: 'يبدأ الرابط بـ https:// ودون مسافات، أو تُترك الخانة فارغة.' });
+  });
+  return out;
+}
+function validateCards(cards) { return validateAll(cards)[0] || null; }
+function sendText(n) {
+  if (n < 1) return 'تسجيل الإنجاز';
+  return n === 1 ? 'تسجيل إنجاز واحد' : n === 2 ? 'تسجيل إنجازين' : n <= 10 ? 'تسجيل ' + n + ' إنجازات' : 'تسجيل ' + n + ' إنجازًا';
+}
+function doneText(n) {
+  const to = ' إلى الموارد البشرية.';
+  return n === 1 ? 'سُجّل الإنجاز ووصل' + to : n === 2 ? 'سُجّل إنجازان ووصلا' + to : n <= 10 ? 'سُجّلت ' + n + ' إنجازات ووصلت' + to : 'سُجّل ' + n + ' إنجازًا ووصلت' + to;
+}
+const pad2 = n => String(n).padStart(2, '0');
+function todayIso() { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function fmtTime(ms) { const d = new Date(ms), h = d.getHours(); return (h % 12 || 12) + ':' + pad2(d.getMinutes()) + (h < 12 ? ' ص' : ' م'); }
+function fmtStamp(ms) { const d = new Date(ms); return fmtDate(d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())) + '، ' + fmtTime(ms); }
 function statsOf(items) {
   const done = new Set(items.map(x => x.dept));
   return { total: items.length, doneCount: done.size, pct: Math.round(done.size / DEPTS.length * 100), done };
@@ -289,21 +344,24 @@ function errText(e, what, permMsg) {
   return 'تعذّر ' + what + (code ? ' (' + code + ')' : '') + '. المحاولة مرة ثانية، وعند التكرار التواصل مع إدارة النظام.';
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { DEPTS, CATS, MONTHS, deptName, fmtDate, blankCard, cardDate, validateCards, statsOf, csvText, summaryText };
+  module.exports = { DEPTS, CATS, MONTHS, deptName, fmtDate, blankCard, isBlankCard, cardDate, validateAll, validateCards, sendText, doneText, statsOf, csvText, summaryText };
 }
 
 /* ===== التطبيق ===== */
-const S = { mode: 'admin', token: '', dept: null, user: null, db: null, auth: null, items: [], links: [], view: 'dash', filter: 'all', detail: null, cards: [blankCard()], err: '', busy: false, loaded: false, unsub: [] };
+const S = { mode: 'admin', token: '', dept: null, user: null, db: null, auth: null, items: [], links: [], view: 'dash', filter: 'all', detail: null, cards: [blankCard()], err: '', itemErr: '', linkErr: '', busy: false, loaded: false, linksLoaded: false, edit: null, done: null, formMsg: null, draftAt: 0, draftBad: false, restored: false, exp: 'all', unsub: [] };
+const SLOW_MS = 12000;
 const $ = s => document.querySelector(s);
 const app = () => document.getElementById('app');
 function toast(t) {
   document.querySelectorAll('.toast').forEach(x => x.remove());
   const el = document.createElement('div'); el.className = 'toast'; el.textContent = t;
-  document.body.append(el); setTimeout(() => el.remove(), 3600);
+  document.body.append(el); setTimeout(() => el.remove(), 3600); say(t);
 }
-function hero(title, sub) {
+/* منطقة ثابتة يقرؤها قارئ الشاشة */
+function say(t) { const l = document.getElementById('live'); if (!l) return; l.textContent = ''; setTimeout(() => { l.textContent = t; }, 60); }
+function hero(title, sub, slim) {
   const t = esc(title).replace(/حصاد قيمة(?!\.)/g, 'حصاد قيمة<span class="dot">.</span>');
-  return '<div class="hero"><div class="issue"><span><b>حصاد قيمة</b> · العدد الأول</span><span>الربع الرابع 2026 · من 1 أكتوبر إلى 31 ديسمبر</span><span>قيمة المالية</span></div>' +
+  return '<div class="hero' + (slim ? ' slim' : '') + '"><div class="issue"><span><b>حصاد قيمة</b> · العدد الأول</span><span>الربع الرابع 2026 · من 1 أكتوبر إلى 31 ديسمبر</span><span>قيمة المالية</span></div>' +
     '<h1>' + t + '</h1><div class="stand">' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '<div class="rule"></div></div></div>';
 }
 function dayOf(iso) { const p = String(iso || '').split('-'); return p[2] ? String(+p[2]) : ''; }
@@ -333,7 +391,7 @@ function updateCircuit() {
 }
 function countUps() {
   const els = document.querySelectorAll('[data-count]'); if (!els.length) return;
-  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = app().classList.contains('still') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   els.forEach(el => {
     const end = +el.dataset.count || 0;
     if (reduced || !end) { el.textContent = end; return; }
@@ -342,17 +400,19 @@ function countUps() {
     requestAnimationFrame(step);
   });
 }
-function errBox() { return S.err ? '<div class="msg err" role="alert">' + esc(S.err) + '</div>' : ''; }
+function errBox() { return [S.err, S.itemErr, S.linkErr].filter(Boolean).map(t => '<div class="msg err" role="alert">' + esc(t) + '</div>').join(''); }
+/* قبل وصول البيانات لا تُعرض أصفار كأنها نتائج */
+function waitHtml() { return errBox() + (S.itemErr || S.linkErr ? '' : '<div class="empty">جاري التحميل…</div>'); }
 function renderHeader() {
   const hd = document.getElementById('hd'); if (!hd) return;
   let nav = '';
   if (S.mode === 'dept' && S.dept) {
-    nav = [['form', 'تسجيل الإنجازات'], ['mine', 'إنجازات إدارتي']].map(([v, t]) =>
-      '<button type="button" class="nav-btn' + (S.view === v ? ' on' : '') + '" data-view="' + v + '">' + t + '</button>').join('');
+    nav = [['form', 'إضافة إنجاز'], ['mine', 'المسجّل' + (S.loaded ? ' (' + S.items.length + ')' : '')]].map(([v, t]) =>
+      '<button type="button" class="nav-btn' + (S.view === v || (v === 'mine' && S.view === 'edit') ? ' on" aria-current="page' : '') + '" data-view="' + v + '">' + t + '</button>').join('');
     hd.innerHTML = '<span class="hd-logo"><img src="logo.png" alt="قيمة المالية">حصاد قيمة</span><span class="who">' + esc(S.dept.n) + '</span><nav>' + nav + '</nav>';
   } else if (S.mode === 'admin' && S.user && !S.user.isAnonymous) {
     nav = [['dash', 'لوحة المتابعة'], ['harvest', 'الحصاد'], ['links', 'روابط الإدارات'], ['report', 'التقرير']].map(([v, t]) =>
-      '<button type="button" class="nav-btn' + (S.view === v || (v === 'harvest' && S.view === 'detail') ? ' on' : '') + '" data-view="' + v + '">' + t + '</button>').join('');
+      '<button type="button" class="nav-btn' + (S.view === v || (v === 'harvest' && S.view === 'detail') ? ' on" aria-current="page' : '') + '" data-view="' + v + '">' + t + '</button>').join('');
     hd.innerHTML = '<span class="hd-logo"><img src="logo.png" alt="قيمة المالية">حصاد قيمة</span><nav>' + nav +
       '<button type="button" class="nav-btn" id="signout">خروج</button></nav>';
     const so = document.getElementById('signout');
@@ -360,145 +420,319 @@ function renderHeader() {
   } else {
     hd.innerHTML = '<span class="hd-logo"><img src="logo.png" alt="قيمة المالية">حصاد قيمة</span>';
   }
-  hd.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { S.view = b.dataset.view; S.detail = null; render(); window.scrollTo({ top: 0 }); });
+  hd.querySelectorAll('[data-view]').forEach(b => b.onclick = () => goView(b.dataset.view));
+}
+/* محدد العنصر النشط، لإرجاع التركيز إليه بعد تحديث الصفحة */
+function focusSel() {
+  const a = document.activeElement; if (!a || a === document.body) return '';
+  if (a.id) return '#' + CSS.escape(a.id);
+  const d = Array.from(a.attributes).find(x => x.name.indexOf('data-') === 0);
+  return d ? a.tagName.toLowerCase() + (a.classList[0] ? '.' + a.classList[0] : '') + '[' + d.name + '="' + CSS.escape(d.value) + '"]' : '';
 }
 function render() {
+  const sel = focusSel(), key = [S.mode, !!S.dept, S.view, S.detail, S.filter, S.loaded, !!S.user].join('|');
+  app().classList.toggle('still', key === S.key); S.key = key;
+  app().classList.toggle('dept', S.mode === 'dept');
   renderHeader();
-  if (S.mode === 'dept') return renderDept();
-  return renderAdmin();
+  if (S.mode === 'dept') renderDept(); else renderAdmin();
+  if (sel && document.activeElement === document.body) { const el = $(sel); if (el) el.focus({ preventScroll: true }); }
 }
 /* ===== صفحة الإدارة ===== */
+/* النموذج لا يُعاد رسمه أثناء التعبئة: كل اختيار يحدّث جزأه فقط، حتى لا تضيع الكتابة أو التركيز. */
+function formCards() { return S.edit ? S.edit.cards : S.cards; }
 function draftKey() { return 'hasad-draft-' + S.token; }
-function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify(S.cards)); } catch (e) {} }
+function saveDraft() {
+  if (S.edit) return;
+  try {
+    if (S.cards.every(isBlankCard)) { localStorage.removeItem(draftKey()); localStorage.removeItem(draftKey() + '-at'); S.draftAt = 0; }
+    else { S.draftAt = Date.now(); localStorage.setItem(draftKey(), JSON.stringify(S.cards)); localStorage.setItem(draftKey() + '-at', String(S.draftAt)); }
+    S.draftBad = false;
+  } catch (e) { S.draftBad = true; }
+  drawBar();
+}
 function loadDraft() {
   try {
     const d = JSON.parse(localStorage.getItem(draftKey()) || 'null');
-    if (Array.isArray(d) && d.length) S.cards = d.map(c => Object.assign(blankCard(), c));
+    if (!Array.isArray(d) || !d.length) return;
+    const cards = d.map(c => Object.assign(blankCard(), c));
+    if (cards.every(isBlankCard)) return;
+    S.cards = cards; S.draftAt = +localStorage.getItem(draftKey() + '-at') || 0; S.restored = true;
   } catch (e) {}
 }
-function cardHtml(c, i) {
-  const mo = MONTHS.find(x => x.m === c.month);
-  const days = mo ? Array.from({ length: mo.d }, (_, k) => k + 1) : [];
-  return '<section class="card" data-card="' + i + '">' +
-    '<div class="ach-head"><span class="no">الإنجاز ' + (i + 1) + '</span><span class="sp"></span>' +
-    (S.cards.length > 1 ? '<button type="button" class="btn sm danger" data-del="' + i + '">حذف</button>' : '') + '</div>' +
-    '<label class="f"><span>عنوان الإنجاز <span class="req">*</span></span>' +
-    '<input type="text" data-i="' + i + '" data-f="title" maxlength="160" placeholder="مثال: إطلاق منصة طلبات الشراء الداخلية" value="' + esc(c.title) + '"></label>' +
-    '<div class="f"><span>تاريخ الإنجاز <span class="req">*</span></span><div class="dayrow">' +
-    '<div class="pills">' + MONTHS.map(m => '<button type="button" class="pill soft' + (c.month === m.m ? ' on' : '') + '" data-month="' + i + ':' + m.m + '">' + m.n + ' 2026</button>').join('') + '</div>' +
-    '<select data-i="' + i + '" data-f="day" aria-label="يوم الإنجاز" ' + (mo ? '' : 'disabled') + '><option value="">اليوم</option>' +
-    days.map(d => '<option value="' + d + '"' + (c.day === d ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></div></div>' +
-    '<label class="f"><span>ماذا أنجزت الإدارة؟ <span class="req">*</span></span>' +
-    '<textarea data-i="' + i + '" data-f="desc" maxlength="2000" placeholder="وصف مختصر لما تم تنفيذه خلال الربع">' + esc(c.desc) + '</textarea></label>' +
-    '<button type="button" class="opt-toggle" data-opt="' + i + '">' + (c.open ? 'إخفاء التفاصيل الاختيارية ▴' : 'إضافة تفاصيل (اختياري) ▾') + '</button>' +
-    (c.open ? '<div class="opt">' +
-      '<label class="f"><span>الأثر الناتج عن الإنجاز</span>' +
-      '<textarea data-i="' + i + '" data-f="impact" maxlength="1200" placeholder="مثال: انخفض وقت معالجة الطلب من ثلاثة أيام إلى يوم واحد">' + esc(c.impact) + '</textarea></label>' +
-      '<div class="f"><span>تصنيف الإنجاز</span><div class="pills">' +
-      CATS.map(cat => '<button type="button" class="pill soft' + (c.category === cat ? ' on' : '') + '" data-cat="' + i + ':' + esc(cat) + '">' + esc(cat) + '</button>').join('') + '</div></div>' +
-      '<label class="f"><span>الإنجاز بالأرقام</span>' +
-      '<input type="text" data-i="' + i + '" data-f="numbers" maxlength="200" placeholder="مثال: توفير 15% أو خدمة 40 موظفًا" value="' + esc(c.numbers) + '"></label>' +
-      '<div class="f"><span>الإدارات المشاركة</span><div class="pills">' +
-      DEPTS.filter(d => d.k !== S.dept.k).map(d => '<button type="button" class="pill soft' + (c.partners.includes(d.k) ? ' on' : '') + '" data-partner="' + i + ':' + d.k + '">' + esc(d.n) + '</button>').join('') + '</div></div>' +
-      '<label class="f"><span>رابط مستند داعم</span>' +
-      '<input type="url" dir="ltr" style="text-align:left" data-i="' + i + '" data-f="docLink" maxlength="500" placeholder="https://…" value="' + esc(c.docLink) + '"></label>' +
-      '<label class="switch"><input type="checkbox" data-i="' + i + '" data-f="highlight"' + (c.highlight ? ' checked' : '') + '> ★ أبرز إنجاز للإدارة (واحد فقط)</label>' +
-      '</div>' : '') +
-    '</section>';
+function draftText() {
+  if (S.edit) return 'لا يتغيّر الإنجاز المسجّل إلا بعد «حفظ التعديل».';
+  if (S.draftBad) return 'تعذّر حفظ المسودة في هذا المتصفح، فتُترك الصفحة مفتوحة حتى التسجيل.';
+  if (S.draftAt) return 'حُفظت المسودة ' + fmtTime(S.draftAt) + ' على هذا الجهاز فقط، ولم تُسجَّل بعد.';
+  return 'تُحفظ المسودة تلقائيًا على هذا الجهاز، ولا تُسجَّل إلا بهذا الزر.';
 }
+function sendLabel() {
+  if (S.edit) return S.busy ? 'جاري الحفظ…' : 'حفظ التعديل';
+  return S.busy ? 'جاري التسجيل…' : sendText(S.cards.filter(c => !isBlankCard(c)).length);
+}
+function drawBar() {
+  const b = document.getElementById('send'); if (!b) return;
+  b.textContent = sendLabel(); b.disabled = S.busy;
+  const c = document.getElementById('cancel'); if (c) c.disabled = S.busy;
+  const fs = document.getElementById('fs'); if (fs) fs.disabled = S.busy;
+  document.getElementById('draftNote').textContent = draftText();
+  const m = document.getElementById('formMsg');
+  const t = S.formMsg ? S.formMsg.t : '';
+  if (m.textContent !== t) m.textContent = t;
+  m.className = 'bar-msg' + (S.formMsg ? ' ' + S.formMsg.k : '');
+  const p = document.querySelector('.progress i'); if (p) p.style.width = filledCount() + '%';
+}
+function dateNote(c) {
+  if (c.dayDropped) { const m = MONTHS.find(x => x.m === c.month); return { k: 'warn', t: m.n + ' ' + m.d + ' يومًا، فيلزم اختيار اليوم من جديد.' }; }
+  const iso = cardDate(c); if (!iso) return { k: '', t: '' };
+  if (iso > todayIso()) return { k: 'warn', t: 'التاريخ: ' + fmtDate(iso) + '. هذا التاريخ لم يأتِ بعد، ويمكن التسجيل به إن كان صحيحًا.' };
+  return { k: '', t: 'التاريخ: ' + fmtDate(iso) };
+}
+function dayOptions(c) {
+  const mo = MONTHS.find(x => x.m === c.month);
+  return '<option value="">' + (mo ? 'اليوم' : 'الشهر أولًا') + '</option>' +
+    (mo ? Array.from({ length: mo.d }, (_, k) => k + 1).map(d => '<option value="' + d + '"' + (c.day === d ? ' selected' : '') + '>' + d + '</option>').join('') : '');
+}
+function pillBtn(on, attr, val, label) {
+  return '<button type="button" class="pill soft' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-' + attr + '="' + esc(val) + '">' + esc(label) + '</button>';
+}
+function fieldHtml(i, f, label, req, hint, control) {
+  return '<div class="f" data-fw="' + i + ':' + f + '"><label for="f-' + i + '-' + f + '">' + label + (req ? ' <span class="req" aria-hidden="true">*</span>' : '') + '</label>' +
+    (hint ? '<p class="hint" id="h-' + i + '-' + f + '">' + hint + '</p>' : '') + control +
+    '<p class="ferr" id="e-' + i + '-' + f + '"></p></div>';
+}
+function ctl(i, f, req, hint) {
+  return 'id="f-' + i + '-' + f + '" data-i="' + i + '" data-f="' + f + '" aria-describedby="' + (hint ? 'h-' + i + '-' + f + ' ' : '') + 'e-' + i + '-' + f + '"' + (req ? ' aria-required="true"' : '');
+}
+function optHtml(c, i) {
+  return '<div class="f" role="group" aria-labelledby="g-' + i + '-cat"><span id="g-' + i + '-cat">تصنيف الإنجاز</span><div class="pills">' +
+    CATS.map(cat => pillBtn(c.category === cat, 'cat', i + ':' + cat, cat)).join('') + '</div></div>' +
+    fieldHtml(i, 'numbers', 'الإنجاز بالأرقام', false, '', '<input type="text" ' + ctl(i, 'numbers') + ' maxlength="200" placeholder="مثال: توفير 15% أو خدمة 40 موظفًا" value="' + esc(c.numbers) + '">') +
+    '<div class="f" role="group" aria-labelledby="g-' + i + '-par"><span id="g-' + i + '-par">الإدارات المشاركة</span><div class="pills">' +
+    DEPTS.filter(d => d.k !== S.dept.k).map(d => pillBtn(c.partners.includes(d.k), 'partner', i + ':' + d.k, d.n)).join('') + '</div></div>' +
+    fieldHtml(i, 'docLink', 'رابط مستند داعم', false, '', '<input type="url" dir="ltr" style="text-align:left" ' + ctl(i, 'docLink') + ' maxlength="500" placeholder="https://…" value="' + esc(c.docLink) + '">') +
+    '<label class="switch"><input type="checkbox" data-i="' + i + '" data-f="highlight"' + (c.highlight ? ' checked' : '') + '> ★ أبرز إنجاز للإدارة (واحد فقط)</label>';
+}
+function cardHtml(c, i) {
+  const n = dateNote(c);
+  return '<section class="card" data-card="' + i + '" aria-labelledby="c-' + i + '">' +
+    '<div class="ach-head"><h2 class="no" id="c-' + i + '">' + (S.edit ? 'تعديل الإنجاز' : 'الإنجاز ' + (i + 1)) + '</h2><span class="sp"></span>' +
+    (formCards().length > 1 ? '<button type="button" class="btn sm danger" data-del="' + i + '" aria-label="حذف الإنجاز ' + (i + 1) + '">حذف</button>' : '') + '</div>' +
+    fieldHtml(i, 'title', 'عنوان الإنجاز', true, '', '<input type="text" ' + ctl(i, 'title', true) + ' maxlength="160" enterkeyhint="next" placeholder="مثال: إطلاق منصة طلبات الشراء الداخلية" value="' + esc(c.title) + '">') +
+    '<fieldset class="f" data-fw="' + i + ':date" aria-describedby="h-' + i + '-date e-' + i + '-date"><legend>تاريخ الإنجاز <span class="req" aria-hidden="true">*</span></legend>' +
+    '<p class="hint" id="h-' + i + '-date">يوم الاكتمال أو الإطلاق، وإن امتد العمل فآخر يوم.</p><div class="dayrow"><div class="pills">' +
+    MONTHS.map(m => pillBtn(c.month === m.m, 'month', i + ':' + m.m, m.n)).join('') + '</div>' +
+    '<select id="f-' + i + '-day" data-i="' + i + '" data-f="day" aria-label="يوم الإنجاز"' + (c.month ? '' : ' disabled') + '>' + dayOptions(c) + '</select></div>' +
+    '<p class="dnote ' + n.k + '" data-dnote="' + i + '" aria-live="polite">' + esc(n.t) + '</p><p class="ferr" id="e-' + i + '-date"></p></fieldset>' +
+    fieldHtml(i, 'desc', 'ماذا أنجزت الإدارة؟', true, '', '<textarea ' + ctl(i, 'desc', true) + ' maxlength="2000" placeholder="وصف مختصر لما تم تنفيذه خلال الربع">' + esc(c.desc) + '</textarea>') +
+    fieldHtml(i, 'impact', 'الأثر الناتج عن الإنجاز', false, 'اختياري، ويظهر في تقرير الإدارة.', '<textarea ' + ctl(i, 'impact', false, true) + ' maxlength="1200" placeholder="مثال: انخفض وقت معالجة الطلب من ثلاثة أيام إلى يوم واحد">' + esc(c.impact) + '</textarea>') +
+    '<button type="button" class="opt-toggle" data-opt="' + i + '" aria-expanded="' + (c.open ? 'true' : 'false') + '" aria-controls="opt-' + i + '">' + optLabel(c) + '</button>' +
+    '<div class="opt" id="opt-' + i + '"' + (c.open ? '' : ' hidden') + '>' + (c.open ? optHtml(c, i) : '') + '</div></section>';
+}
+function optLabel(c) { return c.open ? 'إخفاء التفاصيل الإضافية ▴' : 'تفاصيل إضافية (اختياري) ▾'; }
 function filledCount() {
-  let n = 0, t = 0;
-  S.cards.forEach(c => { t += 3; if (c.title.trim()) n++; if (c.month && c.day) n++; if (c.desc.trim()) n++; });
-  return t ? Math.round(n / t * 100) : 0;
+  const cards = formCards(), used = cards.filter(c => !isBlankCard(c));
+  let n = 0; used.forEach(c => { if (c.title.trim()) n++; if (c.month && c.day) n++; if (c.desc.trim()) n++; });
+  return used.length ? Math.round(n / (used.length * 3) * 100) : 0;
+}
+function drawCards() { document.getElementById('cards').innerHTML = formCards().map(cardHtml).join(''); drawBar(); }
+function setFieldErr(i, f, msg) {
+  const w = document.querySelector('[data-fw="' + i + ':' + f + '"]'), e = document.getElementById('e-' + i + '-' + f);
+  if (!w || !e) return;
+  w.classList.toggle('bad', !!msg); e.textContent = msg || '';
+  w.querySelectorAll('input,textarea,select').forEach(x => msg ? x.setAttribute('aria-invalid', 'true') : x.removeAttribute('aria-invalid'));
+}
+function clearErr(i, f) {
+  setFieldErr(i, f, '');
+  if (S.formMsg && S.formMsg.fields) { if (document.querySelector('#cards .bad')) return; S.formMsg = null; }
+}
+function setOpt(i, open) {
+  const c = formCards()[i]; c.open = open;
+  const b = document.querySelector('[data-opt="' + i + '"]'), o = document.getElementById('opt-' + i);
+  b.textContent = optLabel(c); b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  o.hidden = !open; o.innerHTML = open ? optHtml(c, i) : '';
+}
+function setPressed(sel, isOn) {
+  document.querySelectorAll(sel).forEach(b => { const on = isOn(b); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+}
+function drawDate(i) {
+  const c = formCards()[i], n = dateNote(c), s = document.getElementById('f-' + i + '-day'), p = document.querySelector('[data-dnote="' + i + '"]');
+  setPressed('[data-month^="' + i + ':"]', b => b.dataset.month === i + ':' + c.month);
+  s.disabled = !c.month; s.innerHTML = dayOptions(c);
+  p.className = 'dnote ' + n.k; p.textContent = n.t;
+}
+function startEdit(id) {
+  const x = S.items.find(v => v.id === id); if (!x) return;
+  const p = String(x.date || '').split('-').map(Number);
+  const c = Object.assign(blankCard(), { title: x.title || '', month: p[1] || 0, day: p[2] || 0, desc: x.desc || '', impact: x.impact || '', category: x.category || '', highlight: !!x.highlight, numbers: x.numbers || '', partners: (x.partners || []).slice(), docLink: x.docLink || '' });
+  c.open = !!(c.category || c.numbers || c.partners.length || c.docLink || c.highlight);
+  S.edit = { id, cards: [c], was: cardSig(c) }; S.view = 'edit'; S.formMsg = null; S.done = null; S.err = '';
+  render(); window.scrollTo({ top: 0 });
+}
+function cardSig(c) { return JSON.stringify(Object.assign({}, c, { open: 0, dayDropped: 0 })); }
+/* قبل مغادرة التعديل: تأكيد إن وُجدت تغييرات غير محفوظة */
+function leaveEdit() {
+  if (!S.edit) return true;
+  if (S.busy) return false;
+  if (cardSig(S.edit.cards[0]) !== S.edit.was && !confirm('ترك التعديل دون حفظ؟')) return false;
+  S.edit = null; S.formMsg = null; return true;
+}
+function mineCard(x) {
+  const row = (t, v) => '<dt>' + t + '</dt><dd>' + v + '</dd>';
+  return '<article class="ach-card">' + coverHtml(x) + '<div class="ach-body full"><h3>' + esc(x.title) + '</h3>' +
+    '<div class="meta"><span>' + esc(fmtDate(x.date)) + '</span>' + (x.category ? '<span>' + esc(x.category) + '</span>' : '') + '</div>' +
+    '<p>' + esc(x.desc) + '</p><dl>' +
+    row('الأثر', x.impact ? esc(x.impact) : '<span class="note">لم يُضف، ويمكن إضافته من «تعديل».</span>') +
+    (x.numbers ? row('بالأرقام', esc(x.numbers)) : '') +
+    ((x.partners || []).length ? row('الإدارات المشاركة', esc(x.partners.map(deptName).join('، '))) : '') +
+    (x.docLink ? row('المستند الداعم', '<a href="' + esc(x.docLink) + '" target="_blank" rel="noopener">فتح المستند</a>') : '') + '</dl>' +
+    '<div class="row" style="margin-top:14px">' + (x._pending ? '<span class="chip wait">بانتظار الاتصال</span>' :
+      '<span class="chip ok">مسجّل</span><span class="sp"></span><button type="button" class="btn sm" data-edit="' + esc(x.id) + '" aria-label="تعديل: ' + esc(x.title) + '">تعديل</button>' +
+      '<button type="button" class="btn sm danger" data-del-item="' + esc(x.id) + '" aria-label="حذف: ' + esc(x.title) + '">حذف</button>') + '</div></div></article>';
+}
+function renderMine() {
+  const mine = S.items.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  app().innerHTML = '<div class="view">' + hero('إنجازات ' + S.dept.n, 'ما سجّلته الإدارة في الربع الرابع 2026.') + errBox() +
+    (S.done ? '<div class="msg ok done" id="done" tabindex="-1"><b>' + esc(S.done.t) + '</b><br>' + esc(S.done.s) +
+      '<div class="row" style="margin-top:10px"><button type="button" class="btn sm" id="more">إضافة إنجاز آخر</button></div></div>' : '') +
+    (mine.length ? '<div class="grid">' + mine.map(mineCard).join('') + '</div>'
+      : '<div class="empty">' + (S.itemErr ? '' : S.loaded ? 'لا توجد إنجازات مسجّلة بعد.<br>من «إضافة إنجاز» يُضاف أول إنجاز.' : 'جاري التحميل…') + '</div>') + '</div>';
+  const more = document.getElementById('more'); if (more) more.onclick = () => goView('form');
+  app().querySelectorAll('[data-edit]').forEach(b => b.onclick = () => startEdit(b.dataset.edit));
+  app().querySelectorAll('[data-del-item]').forEach(b => b.onclick = async () => {
+    if (!confirm('حذف هذا الإنجاز نهائيًا؟ لتصحيح خطأ يكفي «تعديل».')) return;
+    try { await S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').doc(b.dataset.delItem).delete(); S.done = null; render(); toast('حُذف الإنجاز'); }
+    catch (e) { S.err = deptErr(e, 'حذف الإنجاز'); render(); }
+  });
 }
 function renderDept() {
   if (!S.dept) { app().innerHTML = '<div class="view">' + hero('حصاد قيمة') + errBox() + '<div class="empty">' + (S.err ? '' : 'جاري فتح صفحة الإدارة…') + '</div></div>'; return; }
-  if (S.view === 'mine') {
-    const mine = S.items.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    app().innerHTML = '<div class="view">' + hero('إنجازات ' + S.dept.n, 'ما سجّلته الإدارة في الربع الرابع 2026.') + errBox() +
-      (mine.length ? '<div class="grid">' + mine.map(x =>
-        '<article class="ach-card" style="cursor:default">' + coverHtml(x) + '<div class="ach-body"><h3>' + esc(x.title) + '</h3>' +
-        '<div class="meta"><span>' + esc(fmtDate(x.date)) + '</span>' + (x.category ? '<span>' + esc(x.category) + '</span>' : '') + '</div>' +
-        '<p>' + esc(x.desc) + '</p><div class="row" style="margin-top:12px"><span class="chip ok">مسجّل</span><span class="sp"></span>' +
-        '<button type="button" class="btn sm danger" data-del-item="' + esc(x.id) + '">حذف</button></div></div></article>').join('') + '</div>'
-        : '<div class="empty">لا توجد إنجازات مسجّلة بعد.<br>من «تسجيل الإنجازات» تُضاف أول إنجاز.</div>') + '</div>';
-    app().querySelectorAll('[data-del-item]').forEach(b => b.onclick = async () => {
-      if (!confirm('حذف هذا الإنجاز نهائيًا؟')) return;
-      try { await S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').doc(b.dataset.delItem).delete(); toast('حُذف الإنجاز'); }
-      catch (e) { S.err = errText(e, 'حذف الإنجاز'); render(); }
-    });
-    return;
-  }
-  app().innerHTML = '<div class="view">' + hero('حصاد قيمة — ' + S.dept.n, 'تسجيل إنجازات الإدارة في الربع الرابع 2026. ثلاث خانات أساسية لكل إنجاز، والباقي اختياري.') +
-    '<div class="msg info">هذا الرابط خاص بإدارة ' + esc(S.dept.n) + '، وما يُسجَّل منه يُنسب إليها.</div>' + errBox() +
-    '<div class="progress" aria-hidden="true"><i style="width:' + filledCount() + '%"></i></div>' +
-    '<form id="frm" novalidate>' + S.cards.map(cardHtml).join('') +
-    '<button type="button" class="add-ach" id="add">＋ إضافة إنجاز آخر</button>' +
-    '<div class="submit-bar"><button type="submit" class="btn pri" id="send"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'جاري التسجيل…' : 'تسجيل الإنجازات') + '</button>' +
-    '<span class="note">تُحفظ المسودة تلقائيًا في هذا الجهاز حتى التسجيل.</span></div></form></div>';
+  if (S.view === 'mine') return renderMine();
+  app().innerHTML = '<div class="view">' + (S.edit
+      ? hero('تعديل إنجاز', 'يُحفظ التعديل على الإنجاز نفسه دون تسجيل نسخة ثانية.', true)
+      : hero('إنجازات ' + S.dept.n, 'ثلاث خانات لكل إنجاز، والباقي اختياري. هذا الرابط خاص بإدارتكم.', true)) +
+    '<div id="errs">' + errBox() + '</div>' +
+    (S.restored && !S.edit ? '<div class="msg info restored" id="restored"><span>استُرجعت مسودة سابقة' + (S.draftAt ? ' من ' + esc(fmtStamp(S.draftAt)) : '') + '، ولم تُسجَّل بعد.</span><button type="button" class="btn sm" id="fresh">بدء جديد</button></div>' : '') +
+    '<div class="progress" aria-hidden="true"><i></i></div>' +
+    '<form id="frm" novalidate><fieldset id="fs" class="plain"><legend class="sr">بيانات الإنجازات</legend><div id="cards"></div>' +
+    (S.edit ? '' : '<button type="button" class="add-ach" id="add">＋ إضافة إنجاز آخر</button>') + '</fieldset>' +
+    '<div class="submit-bar"><p id="formMsg" class="bar-msg" role="alert"></p><button type="submit" class="btn pri" id="send"></button>' +
+    (S.edit ? '<button type="button" class="btn" id="cancel">إلغاء</button>' : '') + '<span class="note" id="draftNote"></span></div></form></div>';
+  drawCards(); bindForm();
+}
+function bindForm() {
   const frm = document.getElementById('frm');
   frm.addEventListener('input', e => {
-    const el = e.target, i = +el.dataset.i, f = el.dataset.f;
+    const el = e.target, i = +el.dataset.i, f = el.dataset.f, cards = formCards();
     if (isNaN(i) || !f) return;
-    if (f === 'day') S.cards[i].day = +el.value || 0;
-    else if (f === 'highlight') { S.cards.forEach((c, k) => c.highlight = k === i ? el.checked : (el.checked ? false : c.highlight)); }
-    else S.cards[i][f] = el.value;
-    saveDraft();
-    const bar = document.querySelector('.progress i'); if (bar) bar.style.width = filledCount() + '%';
-    if (f === 'highlight') render();
+    if (f === 'day') { cards[i].day = +el.value || 0; cards[i].dayDropped = false; drawDate(i); clearErr(i, 'date'); }
+    else if (f === 'highlight') {
+      cards.forEach((c, k) => { c.highlight = k === i ? el.checked : (el.checked ? false : c.highlight); });
+      frm.querySelectorAll('[data-f="highlight"]').forEach(x => { x.checked = cards[+x.dataset.i].highlight; });
+    } else { cards[i][f] = el.value; clearErr(i, f); }
+    saveDraft(); drawBar();
   });
-  frm.querySelectorAll('[data-month]').forEach(b => b.onclick = () => {
-    const [i, m] = b.dataset.month.split(':').map(Number);
-    S.cards[i].month = m; const mo = MONTHS.find(x => x.m === m);
-    if (S.cards[i].day > mo.d) S.cards[i].day = 0;
-    saveDraft(); render();
+  frm.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const d = b.dataset, cards = formCards();
+    if (d.month) {
+      const [i, m] = d.month.split(':').map(Number), c = cards[i], mo = MONTHS.find(x => x.m === m);
+      c.month = m; c.dayDropped = c.day > mo.d; if (c.dayDropped) c.day = 0;
+      drawDate(i); clearErr(i, 'date');
+    } else if (d.cat) {
+      const k = d.cat.indexOf(':'), i = +d.cat.slice(0, k), v = d.cat.slice(k + 1), c = cards[i];
+      c.category = c.category === v ? '' : v; setPressed('[data-cat^="' + i + ':"]', x => x.dataset.cat === i + ':' + c.category);
+    } else if (d.partner) {
+      const [i, k] = d.partner.split(':'), c = cards[+i];
+      c.partners = c.partners.includes(k) ? c.partners.filter(x => x !== k) : c.partners.concat(k);
+      setPressed('[data-partner="' + d.partner + '"]', () => c.partners.includes(k));
+    } else if (d.opt) setOpt(+d.opt, !cards[+d.opt].open);
+    else if (d.del) { cards.splice(+d.del, 1); S.formMsg = null; drawCards(); document.getElementById('add').focus({ preventScroll: true }); }
+    else if (b.id === 'add') { cards.push(blankCard()); drawCards(); gotoField(cards.length - 1, 'title', 'start'); }
+    else if (b.id === 'cancel') { if (leaveEdit()) goView('mine'); return; }
+    else return;
+    saveDraft(); drawBar();
   });
-  frm.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
-    const p = b.dataset.cat.split(':'); const i = +p[0];
-    S.cards[i].category = S.cards[i].category === p[1] ? '' : p[1]; saveDraft(); render();
+  /* Enter ينتقل للخانة التالية ولا يرسل النموذج */
+  frm.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || e.target.tagName !== 'INPUT') return;
+    e.preventDefault();
+    const all = Array.from(frm.querySelectorAll('input,textarea,select:not([disabled]),.pill,#send'));
+    const next = all[all.indexOf(e.target) + 1]; if (next) next.focus();
   });
-  frm.querySelectorAll('[data-partner]').forEach(b => b.onclick = () => {
-    const [i, k] = b.dataset.partner.split(':'); const c = S.cards[+i];
-    c.partners = c.partners.includes(k) ? c.partners.filter(x => x !== k) : c.partners.concat(k);
-    saveDraft(); render();
-  });
-  frm.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => { const c = S.cards[+b.dataset.opt]; c.open = !c.open; saveDraft(); render(); });
-  frm.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { S.cards.splice(+b.dataset.del, 1); saveDraft(); render(); });
-  document.getElementById('add').onclick = () => { S.cards.push(blankCard()); saveDraft(); render(); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); };
-  frm.onsubmit = submitDept;
+  const fresh = document.getElementById('fresh');
+  if (fresh) fresh.onclick = () => {
+    if (!confirm('حذف المسودة والبدء من جديد؟ الإنجازات المسجّلة لا تتأثر.')) return;
+    S.cards = [blankCard()]; S.restored = false; S.formMsg = null; saveDraft(); render(); gotoField(0, 'title');
+  };
+  frm.onsubmit = e => { e.preventDefault(); if (!S.busy) submitForm(); };
 }
-async function submitDept(e) {
-  e.preventDefault();
-  const bad = validateCards(S.cards);
-  if (bad) {
-    S.err = bad.msg; render();
-    const el = document.querySelector('[data-card="' + bad.i + '"] [data-f="' + (bad.f === 'date' ? 'day' : bad.f) + '"]') ||
-      document.querySelector('[data-card="' + bad.i + '"]');
-    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el.focus) el.focus(); }
-    return;
+function gotoField(i, f, block) {
+  const el = f === 'date'
+    ? (formCards()[i].month ? document.getElementById('f-' + i + '-day') : document.querySelector('[data-month^="' + i + ':"]'))
+    : document.getElementById('f-' + i + '-' + f);
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (block === 'start' ? el.closest('.card') : el.closest('.f')).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: block || 'center' });
+}
+function cardPayload(c) {
+  return {
+    title: c.title.trim().slice(0, 160), date: cardDate(c), desc: c.desc.trim().slice(0, 2000), impact: c.impact.trim().slice(0, 1200),
+    category: c.category || '', highlight: !!c.highlight, numbers: c.numbers.trim().slice(0, 200), partners: c.partners.slice(0, 9),
+    docLink: c.docLink.trim().slice(0, 500), updatedAt: Date.now()
+  };
+}
+/* رسائل يفهمها موظف الإدارة؛ الرمز التقني يبقى في الكونسول للدعم */
+function deptErr(e, what) {
+  const code = (e && e.code) || '';
+  if (window.console) console.error('hasad:', what, e);
+  if (code === 'unavailable' || code === 'network-request-failed' || code === 'auth/network-request-failed') return 'تعذّر ' + what + ' لانقطاع الاتصال. يُرجى التأكد من الإنترنت والمحاولة مرة ثانية.';
+  return 'تعذّر ' + what + '. يُرجى المحاولة مرة ثانية، وعند التكرار التواصل مع الموارد البشرية.';
+}
+async function submitForm() {
+  const cards = formCards(), edit = S.edit;
+  const bad = validateAll(cards);
+  for (let i = 0; i < cards.length; i++) ['title', 'date', 'desc', 'docLink'].forEach(f => setFieldErr(i, f, ''));
+  if (bad.length) {
+    bad.forEach(b => { if (b.f === 'docLink' && !cards[b.i].open) setOpt(b.i, true); setFieldErr(b.i, b.f, b.msg); });
+    S.formMsg = { k: 'err', t: bad.length === 1 ? 'خانة واحدة تحتاج إكمالًا أو تصحيحًا.' : 'الخانات التي تحتاج إكمالًا أو تصحيحًا: ' + bad.length + '.', fields: true };
+    drawBar(); gotoField(bad[0].i, bad[0].f); return;
   }
-  S.busy = true; S.err = ''; render();
+  const keep = edit ? 'التعديل باقٍ في الصفحة.' : S.draftBad ? 'ما كُتب باقٍ في الصفحة.' : 'المسودة محفوظة.';
+  if (navigator.onLine === false) { S.formMsg = { k: 'err', t: 'لا يوجد اتصال بالإنترنت، ولم يُسجَّل شيء. ' + keep }; drawBar(); return; }
+  if (edit && !S.items.some(x => x.id === edit.id)) { S.formMsg = { k: 'err', t: 'هذا الإنجاز حُذف من جهاز آخر، فلا يمكن حفظ التعديل عليه.' }; drawBar(); return; }
+  S.busy = true; S.formMsg = null; S.err = ''; drawBar();
+  /* عند الانقطاع لا يرجع Firestore خطأ بل يبقى منتظرًا، ويكمل وحده عند عودة الاتصال */
+  const slow = setTimeout(() => {
+    S.formMsg = { k: 'warn', t: 'الاتصال بطيء أو منقطع. تُترك الصفحة مفتوحة، ويكتمل الحفظ وحده عند عودة الاتصال دون ضغط الزر مرة ثانية.' }; drawBar();
+  }, SLOW_MS);
   try {
-    const col = S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems');
-    const batch = S.db.batch();
-    const hasHighlight = S.cards.some(c => c.highlight);
-    if (hasHighlight) S.items.filter(x => x.highlight).forEach(x => batch.update(col.doc(x.id), { highlight: false, updatedAt: Date.now() }));
-    S.cards.forEach(c => {
-      batch.set(col.doc(), {
-        dept: S.dept.k, deptName: S.dept.n, title: c.title.trim().slice(0, 160), date: cardDate(c),
-        desc: c.desc.trim().slice(0, 2000), impact: c.impact.trim().slice(0, 1200), category: c.category || '',
-        highlight: !!c.highlight, numbers: c.numbers.trim().slice(0, 200), partners: c.partners.slice(0, 9),
-        docLink: c.docLink.trim().slice(0, 500), uid: S.user.uid, src: 'dept-link',
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: Date.now()
-      });
-    });
+    const col = S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems'), batch = S.db.batch();
+    const used = cards.filter(c => !isBlankCard(c));
+    if (used.some(c => c.highlight)) S.items.filter(x => x.highlight && !(edit && x.id === edit.id)).forEach(x => batch.update(col.doc(x.id), { highlight: false, updatedAt: Date.now() }));
+    if (edit) batch.update(col.doc(edit.id), cardPayload(used[0]));
+    else used.forEach(c => batch.set(col.doc(), Object.assign(cardPayload(c), {
+      dept: S.dept.k, deptName: S.dept.n, uid: S.user.uid, src: 'dept-link', createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    })));
     await batch.commit();
-    S.cards = [blankCard()]; saveDraft(); S.busy = false; S.view = 'mine'; render();
-    toast('سُجّلت إنجازات ' + S.dept.n + '، شكرًا لكم');
-    window.scrollTo({ top: 0 });
+    const at = fmtStamp(Date.now());
+    S.done = edit ? { t: 'حُفظ التعديل.', s: '«' + used[0].title.trim() + '» · ' + at } : { t: doneText(used.length), s: S.dept.n + ' · ' + at };
+    S.busy = false; S.formMsg = null;
+    if (edit) S.edit = null; else { S.cards = [blankCard()]; S.restored = false; saveDraft(); }
+    S.view = 'mine'; render(); window.scrollTo({ top: 0 });
+    const box = document.getElementById('done'); if (box) box.focus({ preventScroll: true });
+    say(S.done.t);
   } catch (x) {
-    S.busy = false; S.err = errText(x, 'تسجيل الإنجازات') + ' لم يُحفظ شيء، والمسودة باقية كما هي.'; render();
-  }
+    S.busy = false; S.view = edit ? 'edit' : 'form';
+    S.formMsg = { k: 'err', t: deptErr(x, edit ? 'حفظ التعديل' : 'التسجيل') + ' ' + keep };
+    if (document.getElementById('frm')) drawBar(); else render();
+  } finally { clearTimeout(slow); }
+}
+/* التنقل بين الأقسام: يمسح الأخطاء القديمة ويحمي التعديل غير المحفوظ */
+function goView(v) {
+  if (S.view === 'edit' && v !== 'edit' && !leaveEdit()) return;
+  if (v === 'form') S.done = null;
+  S.view = v; S.detail = null; S.err = ''; render(); window.scrollTo({ top: 0 });
 }
 
 /* ===== صفحة المسؤولة ===== */
@@ -508,6 +742,7 @@ function isHasadAdminUser(u) { return !!(u && !u.isAnonymous && String(u.email |
 function renderAdmin() {
   if (!S.user || S.user.isAnonymous) {
     app().innerHTML = '<div class="view"><div class="login"><img src="logo.png" alt="قيمة المالية"><h2>حصاد قيمة</h2>' +
+      '<p class="msg info" style="text-align:start">للإدارات: يُفتح الرابط كاملًا كما وصل في الإيميل. هذه الصفحة لمسؤولة المتابعة فقط.</p>' +
       '<p class="note">صفحة المسؤولة عن المتابعة — الدخول بإيميل الموارد البشرية HR@valuecapital.sa فقط</p>' + errBox() +
       '<form id="lg"><label class="f"><span>البريد الإلكتروني</span><input type="email" id="lg-e" required autocomplete="username"></label>' +
       '<label class="f"><span>كلمة المرور</span><input type="password" id="lg-p" required autocomplete="current-password"></label>' +
@@ -542,11 +777,14 @@ function renderAdmin() {
 }
 function sortedItems() { return S.items.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
 function renderDash() {
+  if (!S.loaded) { app().innerHTML = '<div class="view">' + hero('لوحة المتابعة') + waitHtml() + '</div>'; return; }
+  const noImpact = S.items.filter(x => !String(x.impact || '').trim()).length;
   const s = statsOf(S.items);
   app().innerHTML = '<div class="view">' + hero('لوحة المتابعة', 'إنجازات الإدارات في الربع الرابع 2026، تصل هنا فور تسجيلها من روابط الإدارات.') + errBox() +
     '<div class="sumline"><span><span class="n" data-count="' + s.total + '">0</span> <span class="t">إنجازًا مسجلًا</span></span>' +
     '<span><span class="n" data-count="' + s.doneCount + '">0</span> <span class="t">من ' + DEPTS.length + ' إدارات سلّمت</span></span>' +
-    '<span><span class="n" data-count="' + s.pct + '">0</span><span class="n">%</span> <span class="t">نسبة الاكتمال</span></span></div>' +
+    '<span><span class="n" data-count="' + s.pct + '">0</span><span class="n">%</span> <span class="t">نسبة الاكتمال</span></span>' +
+    (noImpact ? '<span><span class="n" data-count="' + noImpact + '">0</span> <span class="t">بلا أثر مكتوب</span></span>' : '') + '</div>' +
     '<div class="progress"><i style="width:' + s.pct + '%"></i></div>' + deptIndexHtml('') +
     '<div class="dept-grid">' + DEPTS.map((d, i) => {
       const mine = S.items.filter(x => x.dept === d.k);
@@ -571,6 +809,7 @@ function renderDash() {
   bindIndex(); countUps();
 }
 function renderHarvest() {
+  if (!S.loaded) { app().innerHTML = '<div class="view">' + hero('الحصاد') + waitHtml() + '</div>'; return; }
   const list = sortedItems().filter(x => S.filter === 'all' || x.dept === S.filter);
   app().innerHTML = '<div class="view">' + hero('الحصاد', 'إنجازات الربع الرابع 2026 كما سجّلتها الإدارات.') + errBox() + deptIndexHtml(S.filter) +
     '<div class="pills"><button type="button" class="pill' + (S.filter === 'all' ? ' on' : '') + '" data-filter="all">الكل</button>' +
@@ -602,6 +841,11 @@ function renderDetail() {
     (x.docLink ? '<h2>المستند الداعم</h2><p><a href="' + esc(x.docLink) + '" target="_blank" rel="noopener">فتح المستند</a></p>' : '') +
     '<div class="row no-print" style="margin-top:34px"><button type="button" class="btn sm danger" id="del">حذف الإنجاز</button></div>' +
     '</div></div></div>';
+  /* تمرير داخلي لا يغيّر الرابط */
+  app().querySelectorAll('.side-idx a').forEach(a => a.onclick = e => {
+    e.preventDefault(); const t = $(a.getAttribute('href')); if (!t) return;
+    t.tabIndex = -1; t.scrollIntoView({ block: 'start' }); t.focus({ preventScroll: true });
+  });
   document.getElementById('back').onclick = () => { S.view = 'harvest'; S.detail = null; render(); };
   document.getElementById('del').onclick = async () => {
     if (!confirm('حذف إنجاز «' + x.title + '» نهائيًا؟')) return;
@@ -615,6 +859,8 @@ function randomToken() {
   return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
 }
 function renderLinks() {
+  /* لا يظهر زر الإنشاء قبل وصول الروابط الحالية، حتى لا تُنشأ روابط مكررة */
+  if (!S.linksLoaded || !S.loaded) { app().innerHTML = '<div class="view">' + hero('روابط الإدارات') + waitHtml() + '</div>'; return; }
   const byDept = {}; S.links.forEach(l => byDept[l.dept] = l);
   const missing = DEPTS.filter(d => !byDept[d.k]);
   app().innerHTML = '<div class="view">' + hero('روابط الإدارات', 'رابط خاص لكل إدارة يُرسل إلى إيميلها الرسمي، وما يُسجَّل منه يُنسب إليها. لا ترى أي إدارة إنجازات غيرها.') + errBox() +
@@ -655,9 +901,10 @@ function downloadCsv() {
   toast('نُزّل ملف Excel (' + items.length + ' إنجاز)');
 }
 function renderReport() {
+  if (!S.loaded) { app().innerHTML = '<div class="view">' + hero('تقرير الحصاد') + waitHtml() + '</div>'; return; }
   const s = statsOf(S.items);
   const wait = DEPTS.filter(d => !s.done.has(d.k));
-  app().innerHTML = '<div class="view">' + hero('تقرير الحصاد', 'إنجازات الربع الرابع 2026 — للطباعة أو الحفظ PDF أو التصدير.') + errBox() +
+  app().innerHTML = '<div class="view">' + hero('تقرير الحصاد', 'إنجازات إدارات قيمة المالية خلال الربع الرابع 2026.') + errBox() +
     '<div class="row no-print" style="margin:14px 0"><button type="button" class="btn pri" id="print">طباعة / حفظ PDF</button>' +
     '<select id="exp-dept" style="width:220px" aria-label="نطاق التصدير"><option value="all">كل الإدارات</option>' +
     DEPTS.map(d => '<option value="' + d.k + '">' + esc(d.n) + '</option>').join('') + '</select>' +
@@ -679,6 +926,7 @@ function renderReport() {
         '</div>').join('') + '</section>';
     }).join('') +
     (S.items.length ? '' : '<div class="empty">لا توجد إنجازات مسجّلة بعد، فالتقرير فارغ حتى تصل أول تسجيلات.</div>') + '</div>';
+  const exp = document.getElementById('exp-dept'); exp.value = S.exp; exp.onchange = () => { S.exp = exp.value; };
   document.getElementById('print').onclick = () => window.print();
   document.getElementById('csv').onclick = downloadCsv;
   document.getElementById('copy-sum').onclick = async () => {
@@ -690,44 +938,54 @@ function renderReport() {
 function subscribeAdmin() {
   S.unsub.push(S.db.collectionGroup('hasadItems').onSnapshot(snap => {
     S.items = snap.docs.map(d => Object.assign({ id: d.id, _path: d.ref.path }, d.data()));
-    S.err = ''; S.loaded = true; render();
-  }, e => { S.err = errText(e, 'قراءة الإنجازات', 'تعذّرت قراءة الإنجازات: صلاحية مرفوضة (permission-denied) رغم الدخول بإيميل الموارد البشرية. غالبًا قواعد Firebase الخاصة بالحصاد لم تُنشر بعد بنسختها الأخيرة.'); render(); }));
+    S.itemErr = ''; S.loaded = true; render();
+  }, e => { S.itemErr = errText(e, 'قراءة الإنجازات', 'تعذّرت قراءة الإنجازات: صلاحية مرفوضة (permission-denied) رغم الدخول بإيميل الموارد البشرية. غالبًا قواعد Firebase الخاصة بالحصاد لم تُنشر بعد بنسختها الأخيرة.'); render(); }));
   S.unsub.push(S.db.collection('hasadQ4_links').onSnapshot(snap => {
-    S.links = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); render();
-  }, e => { S.err = errText(e, 'قراءة روابط الإدارات', 'تعذّرت قراءة روابط الإدارات: صلاحية مرفوضة (permission-denied) رغم الدخول بإيميل الموارد البشرية. غالبًا قواعد Firebase الخاصة بالحصاد لم تُنشر بعد بنسختها الأخيرة.'); render(); }));
+    S.links = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); S.linkErr = ''; S.linksLoaded = true; render();
+  }, e => { S.linkErr = errText(e, 'قراءة روابط الإدارات', 'تعذّرت قراءة روابط الإدارات: صلاحية مرفوضة (permission-denied) رغم الدخول بإيميل الموارد البشرية. غالبًا قواعد Firebase الخاصة بالحصاد لم تُنشر بعد بنسختها الأخيرة.'); render(); }));
 }
+const BAD_LINK = 'رابط الإدارة ناقص أو غير صحيح. يُرجى فتحه كاملًا كما وصل في الإيميل، وعند التكرار التواصل مع الموارد البشرية.';
 async function startDept() {
   try {
     const snap = await S.db.collection('hasadQ4_links').doc(S.token).get();
-    if (!snap.exists) { S.err = 'رابط الإدارة هذا غير موجود: إما أنه ناقص أو لم يُنشأ بعد. فتح الرابط كاملًا كما وصل في الإيميل، وعند التكرار التواصل مع الموارد البشرية.'; render(); return; }
+    if (!snap.exists) { S.err = BAD_LINK; render(); return; }
     const d = snap.data();
     S.dept = DEPTS.find(x => x.k === d.dept) || { k: d.dept, n: d.deptName || d.dept };
     document.title = 'حصاد قيمة — ' + S.dept.n;
     loadDraft(); render();
-    S.unsub.push(S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').onSnapshot(s2 => {
-      S.items = s2.docs.map(x => Object.assign({ id: x.id }, x.data())); S.err = ''; render();
-    }, e => { S.err = errText(e, 'قراءة إنجازات الإدارة', 'تعذّرت قراءة إنجازات الإدارة: صلاحية مرفوضة (permission-denied). الرابط نفسه صحيح، وغالبًا قواعد Firebase الخاصة بالحصاد لم تُنشر بعد بنسختها الأخيرة؛ التواصل مع الموارد البشرية.'); render(); }));
-  } catch (e) { S.err = errText(e, 'فتح صفحة الإدارة', 'تعذّر فتح صفحة الإدارة: صلاحية مرفوضة (permission-denied). إما أن قواعد Firebase الخاصة بالحصاد لم تُنشر بعد، أو أن رابط الإدارة ناقص؛ فتح الرابط كاملًا كما وصل في الإيميل، وعند التكرار التواصل مع الموارد البشرية.'); render(); }
+    S.unsub.push(S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').onSnapshot({ includeMetadataChanges: true }, s2 => {
+      S.items = s2.docs.map(x => Object.assign({ id: x.id, _pending: !!(x.metadata && x.metadata.hasPendingWrites) }, x.data())); S.itemErr = ''; S.loaded = true; refreshDept();
+    }, e => { S.itemErr = deptErr(e, 'عرض إنجازات الإدارة المسجّلة'); refreshDept(); }));
+  } catch (e) { S.err = deptErr(e, 'فتح صفحة الإدارة'); render(); }
+}
+/* وصول بيانات أثناء التعبئة يحدّث العدد والتنبيهات فقط، ولا يمس النموذج */
+function refreshDept() {
+  const box = document.getElementById('errs');
+  if (!document.getElementById('frm') || !box) return render();
+  const sel = focusSel(); renderHeader(); box.innerHTML = errBox();
+  if (sel && document.activeElement === document.body) { const el = $(sel); if (el) el.focus({ preventScroll: true }); }
 }
 function init() {
-  const m = location.hash.match(/#d=([a-f0-9]{32,})/);
-  S.mode = m ? 'dept' : 'admin'; S.token = m ? m[1] : '';
+  const m = location.hash.match(/^#d=([a-f0-9]{48})/), deptHash = /^#d\b(?!-)/.test(location.hash);
+  S.mode = deptHash ? 'dept' : 'admin'; S.token = m ? m[1] : '';
   S.view = S.mode === 'dept' ? 'form' : 'dash';
+  window.addEventListener('hashchange', () => { if (S.mode === 'dept' || /^#d=/.test(location.hash)) location.reload(); });
+  if (deptHash && !m) { S.err = BAD_LINK; render(); return; }
   try { firebase.initializeApp(FIREBASE_CONFIG); S.db = firebase.firestore(); S.auth = firebase.auth(); }
   catch (e) { S.err = 'تعذّر الاتصال بقاعدة البيانات.'; render(); return; }
   let started = false;
   S.auth.onAuthStateChanged(u => {
     S.user = u;
     if (S.mode === 'dept') {
-      if (!u) { S.auth.signInAnonymously().catch(e => { S.err = errText(e, 'فتح صفحة الإدارة'); render(); }); return; }
+      if (!u) { S.auth.signInAnonymously().catch(e => { S.err = deptErr(e, 'فتح صفحة الإدارة'); render(); }); return; }
       if (!started) { started = true; startDept(); }
       return;
     }
-    S.unsub.forEach(f => f()); S.unsub = [];
+    S.unsub.forEach(f => f()); S.unsub = []; S.items = []; S.links = []; S.loaded = S.linksLoaded = false; S.itemErr = S.linkErr = '';
     if (isHasadAdminUser(u)) subscribeAdmin();
     render();
   });
-  window.addEventListener('hashchange', () => location.reload());
+  window.addEventListener('beforeunload', e => { if (S.mode === 'dept' && S.busy) { e.preventDefault(); e.returnValue = ''; } });
   window.addEventListener('scroll', updateCircuit, { passive: true });
   render();
 }
