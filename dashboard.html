@@ -441,14 +441,14 @@ document.addEventListener('focusout', () => setTimeout(()=>{ if (D.pending) { co
 const vKey = v => normV(String(v||'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي'));   // الأفق والافق مورد واحد
 const plA = (n,one,two,many) => n===1 ? one : n===2 ? two : (n>=3&&n<=10) ? N(n)+' '+many : N(n)+' '+one;
 const dayDiff = (a,b) => Math.round((Date.parse(ymd(b))-Date.parse(ymd(a)))/864e5);
-function vendStats(Y){
+function vendStats(Y, matches=d=>inP(d,Y)){
   const m = new Map(), get = name => { const k=vKey(name); if(k.length<2) return null;
     let e=m.get(k); if(!e){ e={k, names:new Map(), orders:[]}; m.set(k,e); }
     const n=String(name).trim(); e.names.set(n,(e.names.get(n)||0)+1); return e; };
-  D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && live(o) && inP(purchaseDate(o),Y)).forEach(o=>{ const e=get(o.vendorName); if(!e) return; const r=o.receipt;
+  D.pos.filter(o=>o.status!=='cancelled' && !o.isGroup && live(o) && matches(purchaseDate(o))).forEach(o=>{ const e=get(o.vendorName); if(!e) return; const r=o.receipt;
     e.orders.push({src:'site', id:o.id, no:PROC.displayNo(o), date:ymd(o.date), total:Number(o.total)||0, dept:o.dept||'', exp:o.delivery?ymd(o.delivery):'', act:r?ymd(r.date):'',
       rec:!!r, def:r?(!r.qtyOk||!r.specOk):null, onTime:(r&&o.delivery)?(!!r.qtyOk && ymd(r.date)<=ymd(o.delivery)):null, note:r?(r.note||''):'', status:o.status}); });
-  histRows().filter(r=>inP(r.date,Y)).forEach(r=>{ const e=get(r.vendor); if(!e) return;
+  histRows().filter(r=>matches(r.date)).forEach(r=>{ const e=get(r.vendor); if(!e) return;
     e.orders.push({src:'file', no:'', date:ymd(r.date), total:Number(r.total)||0, dept:r.dept||'', exp:r.exp?ymd(r.exp):'', act:r.act?ymd(r.act):'', desc:r.desc||'',
       rec:!!r.act || r.defect!=null || r.onTime!=null, def:r.defect==null?null:!!r.defect, onTime:r.onTime==null?null:!!r.onTime, note:''}); });
   const t = today();
@@ -812,11 +812,10 @@ function impactStats(y){
   const sat=scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:null;
   const eligible=D.prs.filter(p=>p.evalReady&&inPerY(p.evalReady.receiptDate,y)).length;
   // تركيز الإنفاق وأداء الموردين بعد التوقيع من أداء الموردين الحالي
-  const vend=vendStats(Y).sort((a,b)=>b.total-a.total);
+  const vend=vendStats(Y,d=>inPerY(d,y)).sort((a,b)=>b.total-a.total);
   const vendTotal=vend.reduce((a,v)=>a+v.total,0);
   const top=vend[0]||null;
-  const recAll=vend.reduce((a,v)=>a+v.nOn,0), onAll=vend.reduce((a,v)=>a+(v.on==null?0:v.on*v.nOn/100),0);
-  const dAll=vend.reduce((a,v)=>a+v.nDef,0), defAll=vend.reduce((a,v)=>a+(v.def==null?0:v.def*v.nDef/100),0);
+  const metrics=receiptMetrics(d=>inPerY(d,y));
   return { y, prCount:prs.length, poCount:pos.length,
     savings:compared?savings:null, compared, savedBuys,
     cycleAvg, cycleN:cycles.length, sat, satN:scores.length, eligible,
@@ -825,7 +824,7 @@ function impactStats(y){
     top3Share:vendTotal?vend.slice(0,3).reduce((a,v)=>a+v.total,0)/vendTotal*100:null,
     vendCount:vend.length, vendTotal,
     topVendors:vend.slice(0,4).map(v=>({name:v.name,total:v.total,share:vendTotal?v.total/vendTotal*100:null,on:v.on,def:v.def,grade:v.grade})),
-    onTime:pctOf(onAll,recAll), onN:recAll, defect:pctOf(defAll,dAll), defN:dAll,
+    onTime:metrics.k3, onN:metrics.n3, defect:metrics.k2, defN:metrics.n2,
     badVend:vend.filter(v=>v.grade==='bad').length,
     soon:agSoon().slice(0,4).map(r=>({vendor:r.a.vendor,subject:r.a.subject||'',end:ymd(r.a.endDate),t:r.x.t,lv:r.x.lv})) };
 }
@@ -861,7 +860,7 @@ function impactCard(y){
   let acc=0; const donutBg=spendTotal?cats.map((c,i)=>{const a=acc/spendTotal*100; acc+=c[1]; const b=acc/spendTotal*100;
     return `${catColors[i%catColors.length]} ${a.toFixed(1)}% ${b.toFixed(1)}%`;}).join(','):'#ECE6F7 0 100%';
   // فقاعات الموردين: الحجم بقدر الإنفاق
-  const vends=vendStats(String(y)).sort((a,b)=>b.total-a.total).slice(0,6);
+  const vends=vendStats(String(y),d=>inPerY(d,y)).sort((a,b)=>b.total-a.total).slice(0,6);
   const vmax=vends.length?vends[0].total:1;
   const bubPos=[[8,6],[158,34],[44,158],[196,158],[150,228],[18,246]];
   const bubBg=['#442182','#5A35A8','#6B48B8','#7A5CC0','#9479D6','#A893EE'];
@@ -871,7 +870,7 @@ function impactCard(y){
     return `<div class="pc-bub" title="${esc(v.name+' · '+int(v.total)+' ريال'+(v.grade?' · '+GRADE[v.grade][0]:''))}"
       style="width:${size}px;height:${size}px;right:${pos[0]}px;top:${pos[1]}px;background:${bubBg[i%bubBg.length]};font-size:${size>90?12.5:size>70?11.5:10.5}px">
       <div>${esc(v.name.length>16?v.name.slice(0,15)+'…':v.name)}<small>${N(int(v.total))} ريال${v.on!=null?' · '+N(pctTxt(v.on)):''}</small></div></div>`;
-  }).join(''):'<div class="pc-empty">لا بيانات موردين في هالسنة</div>';
+  }).join(''):'<div class="pc-empty">لا بيانات موردين في الفترة المحددة</div>';
   const follow=[
     [cntPr('new'),'طلبات بانتظار الاعتماد','#7A5CC0','#7A5CC0','p-pink','اعتماد'],
     [cntPr('approved'),'معتمدة بانتظار أمر شراء','#5A35A8','#5A35A8','p-warn','إصدار'],
@@ -972,7 +971,7 @@ function impactCard(y){
     <div class="pc-yc">${wheel}
     <div class="pc-top5"><span class="k">أكبر خمس أوامر شراء</span><h3>على مدار السنة</h3>
       ${top5.length?top5.map((o,i)=>`<a class="pc-t5" href="${PROC.poLink(o.id)}"><span class="r">${i+1}</span><span class="t"><b>${esc(o.vendorName||'أمر شراء')}</b><span>${esc(PROC.displayNo(o))} · ${N(ymd(o.date))}</span></span><span class="a">${N(money(o.total))} <small>ريال</small></span></a>`).join('')
-        :'<div class="pc-empty">ما فيه أوامر شراء هالسنة</div>'}</div></div></div>
+        :'<div class="pc-empty">ما فيه أوامر شراء الفترة المحددة</div>'}</div></div></div>
   <div class="pc-kpis">
     ${ring(s.savings!=null&&s.vendTotal?s.savings/s.vendTotal*100:0,'#5A35A8','var(--vc-brand-50)',
       s.savings==null?'—':N(int(s.savings)),s.savings==null?'لا بيانات كافية بعد':'ريال','وفورات موثقة',
@@ -990,16 +989,16 @@ function impactCard(y){
   <div class="pc-mid">
     <div class="pc-card"><h2>مدار الطلبات</h2><div class="pc-sub">أين تقف طلبات السنة الآن</div>
       <div class="pc-orbitbox"><div class="pc-oring"></div>
-        <div class="pc-center"><div><b>${N(s.prCount)}</b><span>طلب هالسنة</span></div></div>
+        <div class="pc-center"><div><b>${N(s.prCount)}</b><span>طلب الفترة المحددة</span></div></div>
         ${stages.map(st=>`<div class="pc-stage" style="left:${st[4]};top:${st[5]}">
           <div class="s" style="background:${st[2]}">${N(st[0])}</div>
           <span>${st[1]}</span></div>`).join('')}
       </div></div>
     <div class="pc-card"><h2>توزيع الإنفاق</h2><div class="pc-sub">حسب تصنيف أمر الشراء</div>
       <div class="pc-donut" style="background:conic-gradient(from -90deg,${donutBg})">
-        <div class="val"><b class="num">${spendTotal?N(int(spendTotal)):'—'}</b><span>ريال هالسنة</span></div></div>
+        <div class="val"><b class="num">${spendTotal?N(int(spendTotal)):'—'}</b><span>ريال الفترة المحددة</span></div></div>
       <div class="pc-legend">${cats.length?cats.map((c,i)=>`<span><span class="pc-dot" style="background:${catColors[i%catColors.length]}"></span>${esc(c[0])} ${N(Math.round(c[1]/spendTotal*100)+'%')}</span>`).join('')
-        :'<span>لا أوامر شراء هالسنة</span>'}</div></div>
+        :'<span>لا أوامر شراء الفترة المحددة</span>'}</div></div>
     <div class="pc-card"><h2>فقاعات الموردين</h2><div class="pc-sub">الحجم بقدر الإنفاق</div>
       <div class="pc-bubbles">${bubbles}</div></div>
   </div>
@@ -1021,7 +1020,7 @@ function impactCard(y){
         <span><b>${esc(o.vendorName||'أمر شراء')}</b><span>${esc(PROC.displayNo(o))} · ${N(ymd(o.date))}${o.cat?' · '+esc(o.cat):''}</span></span>
         <span class="amt num">${N(money(o.total))} ريال</span>
         <span class="pc-pill ${o.status==='closed'?'p-ok':o.status==='received'?'p-purp':'p-warn'}">${esc(PO_ST[o.status]||o.status)}</span></a>`).join('')
-        :'<div class="pc-empty">ما فيه أوامر شراء هالسنة</div>'}
+        :'<div class="pc-empty">ما فيه أوامر شراء الفترة المحددة</div>'}
       </div></div>
   </div></section>`;
 }
@@ -1063,13 +1062,13 @@ function impactSoft(y, mid){
   const follow=[[cntPr('new'),'طلبات بانتظار الاعتماد','اعتماد','pink'],[cntPr('approved'),'معتمدة بانتظار أمر شراء','إصدار','warn'],[cntPo('issued'),'أوامر قيد التنفيذ','متابعة',''],[s.soon.length,'اتفاقيات قريبة الانتهاء','تجديد','ok']].filter(f=>f[0]>0);
   const li=(lead,title,sub,tail,href)=>`${href?`<a class="hp-li" href="${href}"`:'<div class="hp-li"'}>${lead}<span class="t"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>${tail}${href?'</a>':'</div>'}`;
   const row1=`<div class="hc-row hp-row">
-    ${H.panel({id:'pb-stages',title:'مراحل الطلبات',sub:`${s.prCount} طلب هالسنة`,body:pipe})}
+    ${H.panel({id:'pb-stages',title:'مراحل الطلبات',sub:`${s.prCount} طلب الفترة المحددة`,body:pipe})}
     ${H.panel({id:'pb-cats',title:'توزيع الإنفاق',sub:'حسب تصنيف أمر الشراء',body:H.hbars(cats,{max:5})})}
     ${H.panel({id:'pb-follow',title:'يحتاج متابعة',sub:'الأقرب لهدف مرحلته أولًا',body:follow.length?`<div class="hp-list">${follow.map(f=>li(`<span class="hp-c num">${f[0]}</span>`,f[1],'',`<span class="hp-pill ${f[3]}">${f[2]}</span>`,'#follow-up')).join('')}</div>`:'<div class="hc-empty">ما فيه شي ينتظر</div>'})}
   </div>`;
   // تفاصيل الإنفاق والاتفاقيات
   const MN=MONTHS, lastM=Number(y)===new Date().getFullYear()?new Date().getMonth():11;
-  const pulse=(()=>{ const top=catAll.slice(0,3).map(c=>c[0]); if(!top.length) return '<div class="hc-empty">ما فيه أوامر شراء هالسنة</div>';
+  const pulse=(()=>{ const top=catAll.slice(0,3).map(c=>c[0]); if(!top.length) return '<div class="hc-empty">ما فيه أوامر شراء الفترة المحددة</div>';
     const ser=top.map(c=>{const a=Array(12).fill(0); posY.forEach(o=>{ if((o.cat||'غير مصنف')!==c) return; const m=+ymd(o.date).slice(5,7)-1; if(m>=0&&m<12) a[m]+=Number(o.total)||0;}); return a;});
     const W=320,Hh=118,L=6,R=6,T=10,B=20, mx=Math.max(1,...ser.flat()), x=i=>W-R-i*(W-L-R)/11, yv=v=>T+(Hh-T-B)*(1-v/mx), n=lastM+1;
     let g=[.5,1].map(f=>`<line class="gr" x1="${L}" x2="${W-R}" y1="${yv(mx*f).toFixed(1)}" y2="${yv(mx*f).toFixed(1)}"/>`).join('');
@@ -1420,13 +1419,24 @@ function reconcilePurchases(){
   return reconciliationCache={pos:D.pos,hist:D.hist,matches,issues,rows:file.filter(e=>e.date&&!matches.has(e.row)).map(e=>e.row)};
 }
 function histRows(){ return reconcilePurchases().rows; }
+// نفس أساس مؤشرات الأداء في اللوحة والتقرير، بما فيه الاستلام بعد شهر الشراء.
+function receiptMetrics(inPeriod, H=histRows(), okD=()=>true){
+  const h2 = H.filter(r=>r.defect!=null && inPeriod(r.act||r.date)), h2bad = h2.filter(r=>r.defect);
+  const h3 = H.filter(r=>r.onTime!=null && inPeriod(r.act||r.date)), h3ok = h3.filter(r=>r.onTime);
+  const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && !o.isGroup && live(o) && okD(o.dept) && inPeriod(o.receipt.date));
+  const def = rec.filter(o=>!o.receipt.qtyOk || !o.receipt.specOk);
+  const rec3 = rec.filter(o=>o.delivery);
+  const acc = rec3.filter(o=>o.receipt.qtyOk && o.receipt.date<=ymd(o.delivery));
+  const n2=rec.length+h2.length, n3=rec3.length+h3.length;
+  return {rec, def, h2, h2bad, n2, k2:pctOf(def.length+h2bad.length,n2),
+    rec3, acc, h3, h3ok, n3, k3:pctOf(acc.length+h3ok.length,n3)};
+}
 function kpiCalc(m, dept){   // dept: إدارة واحدة، أو بدون = كل الإدارات
   const okD = x => !dept || deptN(x||'—')===deptN(dept);
   // السجل التاريخي (من ملف متابعة المشتريات)
   const H = histRows().filter(r=>okD(r.dept));
   const h1 = H.filter(r=>r.comp!=null && inP(r.date,m)), h1bad = h1.filter(r=>!r.comp);
-  const h2 = H.filter(r=>r.defect!=null && inP(r.act||r.date,m)), h2bad = h2.filter(r=>r.defect);
-  const h3 = H.filter(r=>r.onTime!=null && inP(r.act||r.date,m)), h3ok = h3.filter(r=>r.onTime);
+  const receipts=receiptMetrics(d=>inP(d,m),H,okD);
   // 1) الامتثال لدورة الاعتماد: أوامر الشهر المرتبطة بطلب شراء فقط (بدون الملغاة)، والعهدة خارج الحساب
   // أمر بدون طلب شراء مرتبط معفى من دورة الاعتماد: ما يظهر في حالات عدم الامتثال ولا يدخل عدّ المؤشر أو نسبته،
   // ويبقى ظاهرًا في قائمة أوامر الشراء وتفاصيله وقيمته في اللوحة والتقارير المالية مرة واحدة.
@@ -1436,17 +1446,12 @@ function kpiCalc(m, dept){   // dept: إدارة واحدة، أو بدون = ك
   const chk = o => ({pr:true, blanket:false,
     sig:!!(o.signedAt || ((o.sigs||[])[1]||{}).img), quote:!!String(o.quote||'').trim() || PROC.hasQuoteExemption(o)});
   const bad1 = pos.map(o=>({o,c:chk(o)})).filter(x=>!(x.c.pr&&x.c.sig&&x.c.quote));
-  // 2 و3) من بيانات الاستلام المسجلة في الشهر
-  const rec = D.pos.filter(o=>o.receipt && o.status!=='cancelled' && !o.isGroup && live(o) && okD(o.dept) && inP(o.receipt.date,m));
-  const def = rec.filter(o=>!o.receipt.qtyOk || !o.receipt.specOk);
-  const rec3 = rec.filter(o=>o.delivery);
-  const acc = rec3.filter(o=>o.receipt.qtyOk && o.receipt.date<=ymd(o.delivery));
+
   // 4) اتفاقيات التوريد الموقعة: تراكمي من بداية السنة لنهاية الشهر
   const y = m.slice(0,4), agY = D.ags.filter(a=>inP(a.signDate,y) && (m.length===4 || mk(a.signDate)<=qEnd(m))), agM = D.ags.filter(a=>inP(a.signDate,m));
-  const n1=pos.length+h1.length, n2=rec.length+h2.length, n3=rec3.length+h3.length;
+  const n1=pos.length+h1.length;
   return { pos, bad1, h1, h1bad, n1, k1:pctOf(n1-bad1.length-h1bad.length,n1),
-    rec, def, h2, h2bad, n2, k2:pctOf(def.length+h2bad.length,n2),
-    rec3, acc, h3, h3ok, n3, k3:pctOf(acc.length+h3ok.length,n3),
+    ...receipts,
     agY, agM, k4:dept ? null : agY.length };
 }
 const K_DEF = [
