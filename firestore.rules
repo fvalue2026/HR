@@ -345,5 +345,69 @@ service cloud.firestore {
       allow create, update: if false;
       allow delete: if isOwner();
     }
+
+    // ===== حصاد قيمة: إنجازات الإدارات في الربع الرابع 2026 =====
+    // لكل إدارة رابط خاص فيه معرّف طويل عشوائي (hasad.html#d=<token>) يُرسل لإيميلها الرسمي،
+    // دون رمز دخول يكتبه أحد. إنجازات كل إدارة في مجموعة فرعية تحت معرّفها،
+    // فلا يقرأ رابط إدارة إلا إنجازاتها ولا يكتب إلا باسمها. صفحة المسؤولة للمالكة فقط.
+    function hasadDepts() {
+      return ['hr','finance','assets','ib','bd','safekeeping','ops','it','compliance','ceo'];
+    }
+    function hasadValid(d, dept) {
+      return d.keys().hasOnly(['dept','deptName','title','date','desc','impact','category','highlight','numbers','partners','docLink','uid','src','createdAt','updatedAt'])
+        && d.dept == dept && d.dept in hasadDepts()
+        && d.deptName is string && d.deptName.size() <= 80
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 160
+        && d.date is string && d.date.matches('^2026-(10-(0[1-9]|[12][0-9]|3[01])|11-(0[1-9]|[12][0-9]|30)|12-(0[1-9]|[12][0-9]|3[01]))$')
+        && d.desc is string && d.desc.size() >= 1 && d.desc.size() <= 2000
+        && d.impact is string && d.impact.size() <= 1200
+        && d.category in ['', 'استراتيجي', 'مالي', 'تحسين الإجراءات', 'التحول الرقمي والأتمتة', 'إطلاق منتج أو خدمة', 'شراكات واتفاقيات', 'الامتثال والحوكمة', 'تطوير رأس المال البشري', 'أخرى']
+        && d.highlight is bool
+        && d.numbers is string && d.numbers.size() <= 200
+        && d.partners is list && d.partners.size() <= 9
+        && d.docLink is string && d.docLink.size() <= 500
+        && (d.docLink == '' || d.docLink.matches('^https?://\\S+$'))
+        && d.uid is string && d.uid.size() <= 128
+        && d.src == 'dept-link'
+        && d.updatedAt is int;
+    }
+    match /hasadQ4_links/{token} {
+      // يُقرأ بالرابط فقط (المعرّف طويل وعشوائي)، والسرد وإنشاء الروابط للمالكة فقط
+      allow get: if signedIn() && token.matches('^[a-f0-9]{48}$');
+      allow list: if isOwner();
+      allow create: if isOwner() && token.matches('^[a-f0-9]{48}$')
+        && request.resource.data.keys().hasOnly(['dept','deptName','createdAt'])
+        && request.resource.data.dept in hasadDepts()
+        && request.resource.data.deptName is string && request.resource.data.deptName.size() <= 80
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if isOwner();
+
+      match /hasadItems/{id} {
+        function linkDept() {
+          return get(/databases/$(database)/documents/hasadQ4_links/$(token)).data.dept;
+        }
+        // حامل رابط الإدارة يقرأ إنجازات إدارته فقط من مجموعتها الفرعية، ويكتب باسمها فقط
+        allow get, list: if signedIn() && token.matches('^[a-f0-9]{48}$')
+          && resource.data.dept == linkDept();
+        allow create: if signedIn() && token.matches('^[a-f0-9]{48}$')
+          && hasadValid(request.resource.data, linkDept())
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        // التعديل والحذف لحامل الرابط (الإدارة نفسها) مع بقاء الإدارة وتاريخ الإنشاء والمنشئ كما هي،
+        // أو للمالكة للتصحيح
+        allow update: if isOwner()
+          || (signedIn() && token.matches('^[a-f0-9]{48}$')
+              && hasadValid(request.resource.data, linkDept())
+              && request.resource.data.dept == resource.data.dept
+              && request.resource.data.createdAt == resource.data.createdAt
+              && request.resource.data.uid == resource.data.uid);
+        allow delete: if isOwner()
+          || (signedIn() && token.matches('^[a-f0-9]{48}$') && resource.data.dept == linkDept());
+      }
+    }
+    // صفحة المسؤولة تقرأ إنجازات كل الإدارات مجمّعة، وتحذف عند الحاجة للتصحيح. للمالكة فقط
+    match /{path=**}/hasadItems/{id} {
+      allow read, delete: if isOwner();
+    }
   }
 }
