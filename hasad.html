@@ -65,6 +65,7 @@ button{font-family:inherit;cursor:pointer}
 .card{scroll-margin-top:124px;background:var(--paper2);border:1px solid var(--line);border-top:4px solid var(--ink);padding:24px;margin:22px 0}
 .card h2{margin:0 0 8px;font-family:'Amiri',serif;font-size:28px;line-height:1.4}
 .btn{border:1.5px solid var(--ink);background:transparent;color:var(--ink);padding:10px 20px;font-size:14.5px;font-weight:600;transition:background .2s,color .2s}
+a.btn{text-decoration:none;display:inline-block}
 .btn:hover{background:var(--ink);color:var(--paper)}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .btn.pri:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
@@ -198,7 +199,7 @@ button.ach-card:hover{border-top-color:var(--accent)}
 .login h2{margin:8px 0 4px;font-family:'Amiri',serif;font-size:40px}
 .login form{text-align:start;margin-top:16px}
 .login .btn{width:100%;margin-top:8px;padding:13px}
-.toast{position:fixed;bottom:24px;inset-inline-start:50%;transform:translateX(50%);background:var(--accent);color:var(--accent-ink);padding:12px 26px;border-radius:999px;font-weight:700;z-index:80;box-shadow:0 16px 36px rgba(28,28,28,.3);animation:reveal .3s ease both;max-width:92vw;text-align:center}
+.toast{position:fixed;bottom:96px;inset-inline:0;margin-inline:auto;width:fit-content;background:var(--accent);color:var(--accent-ink);padding:12px 26px;border-radius:999px;font-weight:700;z-index:80;box-shadow:0 16px 36px rgba(28,28,28,.3);animation:reveal .3s ease both;max-width:92vw;text-align:center}
 /* تذييل بنفسجي بكلمة عملاقة */
 .foot{background:var(--accent);color:var(--accent-ink);margin-top:30px;padding:44px 20px 0;overflow:hidden;text-align:center}
 .foot .fw{font-family:'Amiri',serif;font-weight:700;font-size:clamp(64px,14vw,190px);line-height:.95;white-space:nowrap;transform:translateY(18%)}
@@ -274,16 +275,21 @@ function fmtDate(iso) {
   const m = MONTHS.find(x => x.m === p[1]);
   return p[2] + ' ' + (m ? m.n : p[1]) + ' ' + p[0];
 }
+/* الشهر الحالي يُختار تلقائيًا داخل الربع، فيبقى اختيار اليوم فقط */
+function defaultMonth() {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1;
+  return y > 2026 ? 12 : y === 2026 && m >= 10 ? m : 10;
+}
 function blankCard() {
-  return { title: '', month: 0, day: 0, desc: '', impact: '', category: '', highlight: false, numbers: '', partners: [], docLink: '', open: false };
+  return { title: '', month: defaultMonth(), day: 0, desc: '', impact: '', category: '', highlight: false, numbers: '', partners: [], docLink: '', open: false };
 }
 function cardDate(c) {
   if (!c.month || !c.day) return '';
   return '2026-' + String(c.month).padStart(2, '0') + '-' + String(c.day).padStart(2, '0');
 }
-/* بطاقة لم يُكتب فيها شيء: تُتجاهل ولا تمنع التسجيل */
+/* بطاقة لم يُكتب فيها شيء (الشهر وحده مختار تلقائيًا فلا يُحسب): تُتجاهل ولا تمنع التسجيل */
 function isBlankCard(c) {
-  return !c.month && !c.category && !c.highlight && !(c.partners || []).length &&
+  return !c.day && !c.category && !c.highlight && !(c.partners || []).length &&
     ['title', 'desc', 'impact', 'numbers', 'docLink'].every(f => !String(c[f] || '').trim());
 }
 function validateAll(cards) {
@@ -455,6 +461,7 @@ function loadDraft() {
     const d = JSON.parse(localStorage.getItem(draftKey()) || 'null');
     if (!Array.isArray(d) || !d.length) return;
     const cards = d.map(c => Object.assign(blankCard(), c));
+    cards.forEach(c => { if (!c.month) c.month = defaultMonth(); });
     if (cards.every(isBlankCard)) return;
     S.cards = cards; S.draftAt = +localStorage.getItem(draftKey() + '-at') || 0; S.restored = true;
   } catch (e) {}
@@ -586,17 +593,36 @@ function mineCard(x) {
     ((x.partners || []).length ? row('الإدارات المشاركة', esc(x.partners.map(deptName).join('، '))) : '') +
     (x.docLink ? row('المستند الداعم', '<a href="' + esc(x.docLink) + '" target="_blank" rel="noopener">فتح المستند</a>') : '') + '</dl>' +
     '<div class="row" style="margin-top:14px">' + (x._pending ? '<span class="chip wait">بانتظار الاتصال</span>' :
-      '<span class="chip ok">مسجّل</span><span class="sp"></span><button type="button" class="btn sm" data-edit="' + esc(x.id) + '" aria-label="تعديل: ' + esc(x.title) + '">تعديل</button>' +
+      '<span class="chip ok">مسجّل</span><span class="sp"></span>' +
+      (x.highlight ? '' : '<button type="button" class="btn sm" data-star="' + esc(x.id) + '" aria-label="تحديد كأبرز إنجاز: ' + esc(x.title) + '">★ الأبرز</button>') +
+      '<button type="button" class="btn sm" data-edit="' + esc(x.id) + '" aria-label="تعديل: ' + esc(x.title) + '">تعديل</button>' +
       '<button type="button" class="btn sm danger" data-del-item="' + esc(x.id) + '" aria-label="حذف: ' + esc(x.title) + '">حذف</button>') + '</div></div></article>';
+}
+function doneHtml(btn) {
+  return S.done ? '<div class="msg ok done" id="done" tabindex="-1"><b>' + esc(S.done.t) + '</b><br>' + esc(S.done.s) +
+    '<div class="row" style="margin-top:10px">' + btn + '</div></div>' : '';
+}
+/* على الأجهزة ذات لوحة المفاتيح يبدأ المؤشر في العنوان مباشرة؛ على الجوال لا تُفتح لوحة المفاتيح تلقائيًا */
+function focusTitle() {
+  if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) { const t = document.getElementById('f-0-title'); if (t) t.focus({ preventScroll: true }); }
+}
+async function setStar(id) {
+  const x = S.items.find(v => v.id === id); if (!x) return;
+  try {
+    const col = S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems'), batch = S.db.batch();
+    S.items.filter(v => v.highlight && v.id !== id).forEach(v => batch.update(col.doc(v.id), { highlight: false, updatedAt: Date.now() }));
+    batch.update(col.doc(id), { highlight: true, updatedAt: Date.now() });
+    await batch.commit(); toast('★ أبرز إنجاز: ' + x.title);
+  } catch (e) { S.err = deptErr(e, 'تحديد أبرز إنجاز'); render(); }
 }
 function renderMine() {
   const mine = S.items.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   app().innerHTML = '<div class="view">' + hero('إنجازات ' + S.dept.n, 'ما سجّلته الإدارة في الربع الرابع 2026.') + errBox() +
-    (S.done ? '<div class="msg ok done" id="done" tabindex="-1"><b>' + esc(S.done.t) + '</b><br>' + esc(S.done.s) +
-      '<div class="row" style="margin-top:10px"><button type="button" class="btn sm" id="more">إضافة إنجاز آخر</button></div></div>' : '') +
+    doneHtml('<button type="button" class="btn sm" id="more">إضافة إنجاز آخر</button>') +
     (mine.length ? '<div class="grid">' + mine.map(mineCard).join('') + '</div>'
       : '<div class="empty">' + (S.itemErr ? '' : S.loaded ? 'لا توجد إنجازات مسجّلة بعد.<br>من «إضافة إنجاز» يُضاف أول إنجاز.' : 'جاري التحميل…') + '</div>') + '</div>';
   const more = document.getElementById('more'); if (more) more.onclick = () => goView('form');
+  app().querySelectorAll('[data-star]').forEach(b => b.onclick = () => setStar(b.dataset.star));
   app().querySelectorAll('[data-edit]').forEach(b => b.onclick = () => startEdit(b.dataset.edit));
   app().querySelectorAll('[data-del-item]').forEach(b => b.onclick = async () => {
     if (!confirm('حذف هذا الإنجاز نهائيًا؟ لتصحيح خطأ يكفي «تعديل».')) return;
@@ -611,6 +637,7 @@ function renderDept() {
       ? hero('تعديل إنجاز', 'يُحفظ التعديل على الإنجاز نفسه دون تسجيل نسخة ثانية.', true)
       : hero('إنجازات ' + S.dept.n, 'ثلاث خانات لكل إنجاز، والباقي اختياري. هذا الرابط خاص بإدارتكم.', true)) +
     '<div id="errs">' + errBox() + '</div>' +
+    (S.edit ? '' : doneHtml('<button type="button" class="btn sm" id="seeMine">عرض المسجّل</button>')) +
     (S.restored && !S.edit ? '<div class="msg info restored" id="restored"><span>استُرجعت مسودة سابقة' + (S.draftAt ? ' من ' + esc(fmtStamp(S.draftAt)) : '') + '، ولم تُسجَّل بعد.</span><button type="button" class="btn sm" id="fresh">بدء جديد</button></div>' : '') +
     '<div class="progress" aria-hidden="true"><i></i></div>' +
     '<form id="frm" novalidate><fieldset id="fs" class="plain"><legend class="sr">بيانات الإنجازات</legend><div id="cards"></div>' +
@@ -618,6 +645,7 @@ function renderDept() {
     '<div class="submit-bar"><p id="formMsg" class="bar-msg" role="alert"></p><button type="submit" class="btn pri" id="send"></button>' +
     (S.edit ? '<button type="button" class="btn" id="cancel">إلغاء</button>' : '') + '<span class="note" id="draftNote"></span></div></form></div>';
   drawCards(); bindForm();
+  const see = document.getElementById('seeMine'); if (see) see.onclick = () => goView('mine');
 }
 function bindForm() {
   const frm = document.getElementById('frm');
@@ -656,7 +684,7 @@ function bindForm() {
   frm.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing || e.target.tagName !== 'INPUT') return;
     e.preventDefault();
-    const all = Array.from(frm.querySelectorAll('input,textarea,select:not([disabled]),.pill,#send'));
+    const all = Array.from(frm.querySelectorAll('input,textarea,select:not([disabled]),.pill:not([data-month]),#send'));
     const next = all[all.indexOf(e.target) + 1]; if (next) next.focus();
   });
   const fresh = document.getElementById('fresh');
@@ -701,7 +729,7 @@ async function submitForm() {
   const keep = edit ? 'التعديل باقٍ في الصفحة.' : S.draftBad ? 'ما كُتب باقٍ في الصفحة.' : 'المسودة محفوظة.';
   if (navigator.onLine === false) { S.formMsg = { k: 'err', t: 'لا يوجد اتصال بالإنترنت، ولم يُسجَّل شيء. ' + keep }; drawBar(); return; }
   if (edit && !S.items.some(x => x.id === edit.id)) { S.formMsg = { k: 'err', t: 'هذا الإنجاز حُذف من جهاز آخر، فلا يمكن حفظ التعديل عليه.' }; drawBar(); return; }
-  S.busy = true; S.formMsg = null; S.err = ''; drawBar();
+  S.busy = true; S.formMsg = null; S.err = ''; S.done = null; drawBar();
   /* عند الانقطاع لا يرجع Firestore خطأ بل يبقى منتظرًا، ويكمل وحده عند عودة الاتصال */
   const slow = setTimeout(() => {
     S.formMsg = { k: 'warn', t: 'الاتصال بطيء أو منقطع. تُترك الصفحة مفتوحة، ويكتمل الحفظ وحده عند عودة الاتصال دون ضغط الزر مرة ثانية.' }; drawBar();
@@ -716,11 +744,13 @@ async function submitForm() {
     })));
     await batch.commit();
     const at = fmtStamp(Date.now());
-    S.done = edit ? { t: 'حُفظ التعديل.', s: '«' + used[0].title.trim() + '» · ' + at } : { t: doneText(used.length), s: S.dept.n + ' · ' + at };
+    S.done = edit ? { t: 'حُفظ التعديل.', s: '«' + used[0].title.trim() + '» · ' + at } : { t: doneText(used.length), s: S.dept.n + ' · ' + at + '. الخانات جاهزة لإنجاز آخر، أو تُغلق الصفحة.' };
     S.busy = false; S.formMsg = null;
     if (edit) S.edit = null; else { S.cards = [blankCard()]; S.restored = false; saveDraft(); }
-    S.view = 'mine'; render(); window.scrollTo({ top: 0 });
-    const box = document.getElementById('done'); if (box) box.focus({ preventScroll: true });
+    /* التسجيل متتابع: تبقى الصفحة على خانات فارغة والرسالة فوقها */
+    if (edit) S.view = 'mine'; else if (S.view !== 'mine') S.view = 'form';
+    render(); window.scrollTo({ top: 0 });
+    if (S.view === 'form') focusTitle(); else { const box = document.getElementById('done'); if (box) box.focus({ preventScroll: true }); }
     say(S.done.t);
   } catch (x) {
     S.busy = false; S.view = edit ? 'edit' : 'form';
@@ -778,6 +808,7 @@ function renderAdmin() {
 function sortedItems() { return S.items.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
 function renderDash() {
   if (!S.loaded) { app().innerHTML = '<div class="view">' + hero('لوحة المتابعة') + waitHtml() + '</div>'; return; }
+  const linkOf = {}; S.links.forEach(l => linkOf[l.dept] = l);
   const noImpact = S.items.filter(x => !String(x.impact || '').trim()).length;
   const s = statsOf(S.items);
   app().innerHTML = '<div class="view">' + hero('لوحة المتابعة', 'إنجازات الإدارات في الربع الرابع 2026، تصل هنا فور تسجيلها من روابط الإدارات.') + errBox() +
@@ -797,7 +828,8 @@ function renderDash() {
     DEPTS.map(d => {
       const mine = S.items.filter(x => x.dept === d.k);
       const h = mine.find(x => x.highlight);
-      return '<tr><td><b>' + esc(d.n) + '</b></td><td>' + (mine.length ? '<span class="chip ok">سلّمت</span>' : '<span class="chip wait">بانتظار التسجيل</span>') +
+      return '<tr><td><b>' + esc(d.n) + '</b></td><td>' + (mine.length ? '<span class="chip ok">سلّمت</span>' : '<span class="chip wait">بانتظار التسجيل</span>' +
+          (linkOf[d.k] ? ' <a class="btn sm" href="' + esc(mailHref(d, linkOf[d.k], true)) + '" aria-label="تذكير بالإيميل: ' + esc(d.n) + '">تذكير</a>' : '')) +
         '</td><td>' + mine.length + '</td><td>' + esc(h ? h.title : '—') + '</td></tr>';
     }).join('') + '</tbody></table></section>' +
     '<section class="card"><h2>التسلسل الزمني للإنجازات</h2>' +
@@ -858,6 +890,13 @@ function randomToken() {
   const a = new Uint8Array(24); crypto.getRandomValues(a);
   return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
 }
+/* رسالة قصيرة عمدًا: برامج البريد تقطع روابط mailto الطويلة */
+function mailText(d, l, remind) {
+  return { s: (remind ? 'تذكير: ' : '') + 'إنجازات إدارتكم في الربع الرابع 2026',
+    b: 'السلام عليكم،\n\n' + (remind ? 'نذكّركم بتسجيل' : 'نأمل تسجيل') + ' إنجازات إدارتكم في الربع الرابع 2026 من الرابط الخاص بكم، دون رمز دخول:\n' + deptLink(l.id) +
+      '\n\nلكل إنجاز عنوان وتاريخ ووصف مختصر، ويُفضّل ذكر الأثر.\n\nشاكرين لكم،\nالموارد البشرية' };
+}
+function mailHref(d, l, remind) { const m = mailText(d, l, remind); return 'mailto:?subject=' + encodeURIComponent(m.s) + '&body=' + encodeURIComponent(m.b.replace(/\n/g, '\r\n')); }
 function renderLinks() {
   /* لا يظهر زر الإنشاء قبل وصول الروابط الحالية، حتى لا تُنشأ روابط مكررة */
   if (!S.linksLoaded || !S.loaded) { app().innerHTML = '<div class="view">' + hero('روابط الإدارات') + waitHtml() + '</div>'; return; }
@@ -870,8 +909,10 @@ function renderLinks() {
       const l = byDept[d.k]; const n = S.items.filter(x => x.dept === d.k).length;
       return '<div class="link-row"><span class="idx">' + String(di + 1).padStart(2, '0') + '</span><span class="dn">' + esc(d.n) + '</span>' +
         (n ? '<span class="chip ok">سلّمت · ' + n + '</span>' : '<span class="chip wait">بانتظار التسجيل</span>') + '<span class="sp"></span>' +
-        (l ? '<button type="button" class="btn sm" data-copy="' + esc(l.id) + '">نسخ رابط الإدارة</button>' +
-          '<a class="btn sm" style="text-decoration:none" href="' + esc(deptLink(l.id)) + '" target="_blank" rel="noopener">معاينة صفحة الإدارة</a>'
+        (l ? '<a class="btn sm pri" href="' + esc(mailHref(d, l, false)) + '" aria-label="إرسال بالإيميل: ' + esc(d.n) + '">إرسال بالإيميل</a>' +
+          '<button type="button" class="btn sm" data-copy-msg="' + esc(d.k) + '">نسخ الرسالة</button>' +
+          '<button type="button" class="btn sm" data-copy="' + esc(l.id) + '">نسخ رابط الإدارة</button>' +
+          '<a class="btn sm" href="' + esc(deptLink(l.id)) + '" target="_blank" rel="noopener">معاينة صفحة الإدارة</a>'
           : '<span class="note">الرابط لم يُنشأ بعد</span>') + '</div>';
     }).join('') + '</section></div>';
   const mk = document.getElementById('mk');
@@ -885,6 +926,11 @@ function renderLinks() {
     } catch (e) { S.err = errText(e, 'إنشاء الروابط'); }
     S.busy = false; render();
   };
+  app().querySelectorAll('[data-copy-msg]').forEach(b => b.onclick = async () => {
+    const d = DEPTS.find(x => x.k === b.dataset.copyMsg), m = mailText(d, byDept[d.k], false);
+    try { await navigator.clipboard.writeText(m.b); toast('نُسخت رسالة ' + d.n + ' مع رابطها'); }
+    catch (e) { prompt('نسخ الرسالة:', m.b); }
+  });
   app().querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
     const url = deptLink(b.dataset.copy);
     try { await navigator.clipboard.writeText(url); toast('نُسخ رابط الإدارة'); }
@@ -952,7 +998,7 @@ async function startDept() {
     const d = snap.data();
     S.dept = DEPTS.find(x => x.k === d.dept) || { k: d.dept, n: d.deptName || d.dept };
     document.title = 'حصاد قيمة — ' + S.dept.n;
-    loadDraft(); render();
+    loadDraft(); render(); focusTitle();
     S.unsub.push(S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').onSnapshot({ includeMetadataChanges: true }, s2 => {
       S.items = s2.docs.map(x => Object.assign({ id: x.id, _pending: !!(x.metadata && x.metadata.hasPendingWrites) }, x.data())); S.itemErr = ''; S.loaded = true; refreshDept();
     }, e => { S.itemErr = deptErr(e, 'عرض إنجازات الإدارة المسجّلة'); refreshDept(); }));
