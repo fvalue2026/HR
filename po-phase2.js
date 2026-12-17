@@ -372,6 +372,7 @@ function p2Flags(kind) {
     + (kind === 'po' ? '<span class="p2hint2">عرض السعر والتوقيع والفوترة والسداد تُحسب للأوامر من 8 ديسمبر 2026، تاريخ بدء تسجيلها في النظام</span>' : '');
 }
 function p2View(kind) {
+  const ratings = S.admin && !S.ro ? '<button type="button" class="sbtn sbtn-outline" id="x-evals">تقرير التقييمات · كل الفترات (Excel)</button>' : '';
   const f = S.f2[kind] || (S.f2[kind] = {});
   const data = kind === 'pr' ? S.prs : S.pos;
   const depts = [...new Set([...DEPTS_PO, ...data.map(x => (window.PROC && PROC.deptName) ? PROC.deptName(x.dept) : x.dept).filter(Boolean)])];
@@ -385,11 +386,11 @@ function p2View(kind) {
       ${f.per === 'c' ? `<span class="p2rng"><input type="date" data-f="from" value="${esc(f.from || '')}" aria-label="من"><span>إلى</span><input type="date" data-f="to" value="${esc(f.to || '')}" aria-label="إلى"></span>` : ''}
       ${kind === 'po' ? `<span class="p2rng"><input data-f="min" inputmode="decimal" value="${esc(f.min || '')}" placeholder="المبلغ من" aria-label="المبلغ من"><span>–</span><input data-f="max" inputmode="decimal" value="${esc(f.max || '')}" placeholder="إلى" aria-label="المبلغ إلى"></span>` : ''}</div>
     <div class="p2frow" id="f2-flags">${p2Flags(kind)}</div></div>`;
-  const head = kind === 'pr' ? (window.POUI ? POUI.head('طلبات الشراء', '<a class="sbtn sbtn-purple" href="#new">＋ طلب شراء جديد</a>', ['<button type="button" id="x-pr">تصدير Excel</button>'])
-      : `<div class="row"><h2 style="margin:0">جميع طلبات الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-pr">⬇ تصدير Excel</button></div>`)
+  const head = kind === 'pr' ? (window.POUI ? POUI.head('طلبات الشراء', '<a class="sbtn sbtn-purple" href="#new">＋ طلب شراء جديد</a>', ['<button type="button" id="x-pr">تصدير Excel</button>', ratings])
+      : `<div class="row"><h2 style="margin:0">جميع طلبات الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-pr">⬇ تصدير Excel</button>${ratings}</div>`)
     : window.POUI ? POUI.head('أوامر الشراء', '<button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button>',
-        ['<button type="button" id="x-po">تصدير Excel</button>', ...(S.ro ? [] : ['<button type="button" data-p2="group">تجميع في أمر واحد</button>'])])   // رأس موحد: إجراء رئيسي واحد والباقي في «المزيد» (po-ui.js)
-    : `<div class="row"><h2 style="margin:0">أوامر الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-po">⬇ تصدير Excel</button>${S.ro ? '' : '<button class="sbtn sbtn-outline" data-p2="group">تجميع في أمر واحد</button>'}<button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button></div>`;
+        ['<button type="button" id="x-po">تصدير Excel</button>', ratings, ...(S.ro ? [] : ['<button type="button" data-p2="group">تجميع في أمر واحد</button>'])])   // رأس موحد: إجراء رئيسي واحد والباقي في «المزيد» (po-ui.js)
+    : `<div class="row"><h2 style="margin:0">أوامر الشراء</h2><span class="sp"></span><button class="sbtn sbtn-outline" id="x-po">⬇ تصدير Excel</button>${ratings}${S.ro ? '' : '<button class="sbtn sbtn-outline" data-p2="group">تجميع في أمر واحد</button>'}<button class="sbtn sbtn-purple" id="po-blank">＋ أمر شراء جديد</button></div>`;
   const fresh = kind === 'pr' ? PROC.newToday(S.prs) : [];
   const freshCard = fresh.length ? `<div class="panel vc-new-card"><div class="row"><span class="vc-orbit-alert" aria-hidden="true"><span class="vc-orbit"><span class="vc-dot"></span><span class="vc-sat"></span></span><span class="vc-orbit-label">طلبات جديدة اليوم</span><span class="vc-count">${fresh.length}</span></span><span class="sp"></span><span class="p2hint2">وصلت اليوم ولم تُفتح بعد؛ فتح الطلب ينقص العداد</span></div><div class="vc-new-list">${fresh.map(p => `<button type="button" class="vc-new-row" data-pr="${esc(p.id)}"><b>${esc(PROC.displayNo(p))}</b><span>${esc(p.dept || '—')}</span><span class="vc-new-meta">وصل ${esc(fmtDT(p.createdAt))}</span><span class="vc-new-open">فتح الطلب</span></button>`).join('')}</div></div>` : '';
   return freshCard + `<div class="panel">${head}${bar}<div id="f2-res">${p2Results(kind)}</div></div>`;
