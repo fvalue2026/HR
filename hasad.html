@@ -1078,7 +1078,7 @@ function sharedForm(){
   function add(){
     const c=document.createElement('fieldset');c.className='card';
     c.innerHTML='<div class="row"><b></b><span class="sp"></span><button type="button" class="btn sm danger">حذف</button></div>'+
-      '<label class="f">ماذا أنجزت الإدارة؟<textarea required rows="3" maxlength="2000" placeholder="اكتبوا الإنجاز باختصار"></textarea></label>'+
+      '<label class="f">ماذا أنجزت الإدارة؟<textarea required rows="3" maxlength="2000" placeholder="وش الإنجاز اللي تفخرون فيه هذا الربع؟"></textarea></label>'+
       '<label class="f">تاريخ الإنجاز<input type="date" required min="2026-10-01" max="2026-12-31"></label>';
     c.querySelector('button').onclick=()=>{if((c.querySelector('textarea').value||c.querySelector('input').value)&&!confirm('حذف هذا الإنجاز؟'))return;c.remove();numberRows()};
     rows.append(c);numberRows()
