@@ -637,7 +637,7 @@
   const DEPT_KW = [['Custody', /حفظ|custody/], ['Assets', /اصول|assets?\b|asset management/], ['Investment Banking', /استثمار|مصرفي|investment/],
     ['Executive Management', /تنفيذي|executive|ceo/], ['Compliance & AML', /التزام|امتثال|مخاطر|غسل|compliance|aml/],
     ['Business Development & CRM', /تطوير|تسويق|عملاء|business dev|crm|marketing/], ['Operations & IT', /تقنيه|عمليات|\bit\b|operations|تكنولوج/],
-    ['HR & Administration', /موارد|مشتريات|اداريه|شؤون اداريه|\bhr\b|human|admin|procurement/], ['Finance', /مالي|محاسب|finance|account/]];
+    ['HR & Administration', /موارد|مشتريات|راس\s*المال\s*البشري|اداريه|شؤون اداريه|\bhr\b|human|admin|procurement|\bpurchasing\b/], ['Finance', /مالي|محاسب|finance|account/]];
   function deptKey(name) {
     const n = dnorm(name); if (!n) return '';
     const hit = DEPT_LIST.find(d => dnorm(d[0]) === n || dnorm(d[1]) === n); if (hit) return hit[0];
@@ -646,6 +646,12 @@
     /* «تطوير الأعمال وعلاقات العملاء» و«BD» و«BDM» إدارة واحدة بأي طريقة كتابة */
     if (/(^|[\s&/\-])(bdm|b[\s.\-]?d[\s.\-]?m\.?|bd|b\.?\s?d\.?)($|[\s&/\-])/.test(n) || /business\s*(development|dev\b)/.test(n)) return 'Business Development & CRM';
     const kw = DEPT_KW.find(([, re]) => re.test(n)); return kw ? kw[0] : '';
+  }
+  // Keep unrelated legacy labels intact in request forms and department reports.
+  function recordDeptName(value) {
+    const name = String(value ?? '').trim();
+    const key = deptKey(name);
+    return key === 'HR & Administration' || key === 'Business Development & CRM' ? deptAr(key) : name;
   }
   const deptAr = key => (DEPT_LIST.find(d => d[0] === key) || [, key])[1];
   /* الاسم الموحد للعرض والتجميع: أي صيغة معروفة ترجع لاسم الإدارة العربي، وغير المعروف يبقى كما كُتب */
@@ -852,6 +858,7 @@
     deptKey,
     deptAr,
     deptName,
+    recordDeptName,
     isRecurring,
     RECUR_FREQ,
     recurringOrders,
