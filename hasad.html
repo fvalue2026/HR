@@ -258,6 +258,7 @@ button.ach-card:hover{border-color:var(--accent)}
   .hero h1{font-size:44px}
 }
 .file-wrap{padding:14px;margin:14px 0;border:1px dashed #aa8bd5;border-radius:14px;overflow-wrap:anywhere}.file-wrap input{display:block;width:100%;margin:8px 0}.file-wrap input::file-selector-button{font:inherit;border:0;padding:8px 15px;border-radius:10px;color:#532084;background:#efe7ff;cursor:pointer}#emptyReply{margin:12px 0}#emptyReply[hidden]{display:none}
+#simple{max-width:740px;margin:0 auto}#simple .zero{display:flex;align-items:center;gap:8px;margin:18px 0}#simple .zero input{width:18px;height:18px;accent-color:var(--accent)}#simple .f{display:block;margin-top:16px}#simple .card{min-width:0}#simple [hidden]{display:none!important}#simple input[type=date]{max-width:100%;width:100%;min-width:0}#submitSimple{display:block;margin:20px 0;width:100%}
 </style>
 </head>
 <body>
@@ -422,7 +423,7 @@ function renderHeader() {
       '<button type="button" class="nav-btn' + (S.view === v || (v === 'mine' && S.view === 'edit') ? ' on" aria-current="page' : '') + '" data-view="' + v + '">' + t + '</button>').join('');
     hd.innerHTML = '<span class="hd-logo"><img src="logo.png" alt="قيمة المالية">حصاد قيمة</span><span class="who">' + esc(S.dept.n) + '</span><nav>' + nav + '</nav>';
   } else if (S.mode === 'admin' && S.user && !S.user.isAnonymous) {
-    nav = [['dash', 'لوحة المتابعة'], ['harvest', 'الحصاد'], ['links', 'روابط الإدارات'], ['report', 'التقرير']].map(([v, t]) =>
+    nav = [['dash', 'لوحة المتابعة'], ['harvest', 'الحصاد'], ['report', 'التقرير'], ['links','الروابط السابقة']].map(([v, t]) =>
       '<button type="button" class="nav-btn' + (S.view === v || (v === 'harvest' && S.view === 'detail') ? ' on" aria-current="page' : '') + '" data-view="' + v + '">' + t + '</button>').join('');
     hd.innerHTML = '<span class="hd-logo"><img src="logo.png" alt="قيمة المالية">حصاد قيمة</span><nav class="tabs">' + nav +
       '</nav><button type="button" class="nav-btn out" id="signout">خروج</button>';
@@ -452,6 +453,7 @@ function render() {
 /* النموذج لا يُعاد رسمه أثناء التعبئة: كل اختيار يحدّث جزأه فقط، حتى لا تضيع الكتابة أو التركيز. */
 const EMPTY_ID = 'quarter-empty';
 function acceptRecords(records) {
+  records=records.map(x=>x.noAchievements?{...x,id:EMPTY_ID}:x._path?.startsWith('hasadQ4_inbox/')?{...x,title:x.desc.length>75?x.desc.slice(0,72)+'…':x.desc,impact:'',partners:[],category:''}:x);
   S.items = records.filter(x => x.id !== EMPTY_ID);
   S.empty = new Set(records.filter(x => x.id === EMPTY_ID && !S.items.some(y => y.dept === x.dept)).map(x => x.dept));
 }
@@ -888,6 +890,7 @@ function renderAdmin() {
   }
   if (S.view === 'harvest') return renderHarvest();
   if (S.view === 'detail') return renderDetail();
+
   if (S.view === 'links') return renderLinks();
   if (S.view === 'report') return renderReport();
   return renderDash();
@@ -895,19 +898,20 @@ function renderAdmin() {
 function sortedItems() { return S.items.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
 function renderDash() {
   if (!S.loaded) { app().innerHTML = '<div class="view">' + hero('لوحة المتابعة') + waitHtml() + '</div>'; return; }
-  const linkOf = {}; S.links.forEach(l => linkOf[l.dept] = l);
-  const noImpact = S.items.filter(x => !String(x.impact || '').trim()).length;
+
+
   const s = statsOf(S.items);
-  app().innerHTML = '<div class="view">' + hero('لوحة المتابعة', 'إنجازات الإدارات في الربع الرابع 2026، تصل هنا فور تسجيلها من روابط الإدارات.') + errBox() +
+  app().innerHTML = '<div class="view">' + hero('لوحة المتابعة', 'إنجازات الإدارات في الربع الرابع 2026، تصل هنا فور تسجيلها من رابط الموظفين الموحّد.') + errBox() +
+    '<p><a class="btn sm" target="_blank" rel="noopener" href="'+esc(sharedLink())+'">فتح رابط الموظفين الموحّد</a></p>' +
     '<div class="sumline"><span><span class="n" data-count="' + s.total + '">0</span> <span class="t">إنجازًا مسجلًا</span></span>' +
     '<span><span class="n" data-count="' + s.doneCount + '">0</span> <span class="t">من ' + DEPTS.length + ' إدارات سجّلت</span></span>' +
     '<span><span class="n" data-count="' + s.pct + '">0</span><span class="n">%</span> <span class="t">نسبة التسجيل</span></span>' +
-    (noImpact ? '<span><span class="n" data-count="' + noImpact + '">0</span> <span class="t">بلا أثر مكتوب</span></span>' : '') + '</div>' +
+    '</div>' +
     '<div class="progress"><i style="width:' + s.pct + '%"></i></div>' +
     '<div class="dept-grid">' + DEPTS.map((d, i) => {
       const mine = S.items.filter(x => x.dept === d.k);
       const h = mine.find(x => x.highlight);
-      const l = linkOf[d.k];
+      const l = {};
       return '<div class="dept-cell"><button type="button" class="dept-card" data-idx="' + d.k + '"><span class="dno">' + String(i + 1).padStart(2, '0') + '</span>' +
         '<span class="dn">' + esc(d.n) + '</span><span class="big">' + mine.length + '</span>' +
         '<span class="st">' + (mine.length ? (h ? '★ ' + esc(h.title) : 'سجّلت') : S.empty.has(d.k)?'لا توجد إنجازات لهذا الربع':'بانتظار التسجيل') + '</span></button>' +
@@ -917,7 +921,7 @@ function renderDash() {
     (S.items.length ? '<div class="tl">' + sortedItems().map(x =>
       '<div class="tl-item"><div class="meta"><span>' + esc(fmtDate(x.date)) + '</span><span>' + esc(deptName(x.dept)) + '</span>' +
       (x.highlight ? '<span>★ أبرز إنجاز</span>' : '') + '</div><b>' + esc(x.title) + '</b></div>').join('') + '</div>'
-      : '<div class="empty">لا توجد إنجازات مسجّلة بعد. تُرسل روابط الإدارات من قسم «روابط الإدارات» إلى إيميل كل إدارة.</div>') +
+      : '<div class="empty">لا توجد إنجازات مسجّلة بعد. شاركوا رابط الموظفين الموحّد مع الإدارات.</div>') +
     '</section></div>';
   bindIndex(); countUps();
 }
@@ -970,58 +974,17 @@ function renderDetail() {
     catch (e) { S.err = errText(e, 'حذف الإنجاز'); render(); }
   };
 }
-function deptLink(token) { return location.origin + location.pathname + '#d=' + token; }
-function randomToken() {
-  const a = new Uint8Array(24); crypto.getRandomValues(a);
-  return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
-}
-/* رسالة قصيرة عمدًا: برامج البريد تقطع روابط mailto الطويلة */
+function sharedLink(){return location.origin+location.pathname+'#submit'}
+function deptLink(token){return location.origin+location.pathname+'#d='+token}
 function mailText(d, l, remind) {
   return { s: (remind ? 'تذكير: ' : '') + 'إنجازات إدارتكم في الربع الرابع 2026',
-    b: 'السلام عليكم،\n\n' + (remind ? 'نذكّركم بتسجيل' : 'نأمل تسجيل') + ' إنجازات إدارتكم في الربع الرابع 2026 من الرابط الخاص بكم، دون رمز دخول:\n' + deptLink(l.id) +
-      '\n\nلكل إنجاز عنوان وتاريخ ووصف مختصر، ويُفضّل ذكر الأثر.\n\nشاكرين لكم،\nالموارد البشرية' };
+    b: 'السلام عليكم،\n\n' + (remind ? 'نذكّركم بتسجيل' : 'نأمل تسجيل') + ' إنجازات إدارتكم في الربع الرابع 2026 من الرابط الموحّد:\n' + sharedLink() +
+      '\n\nيرجى اختيار الإدارة وتسجيل الإنجاز وتاريخه، أو اختيار عدم وجود إنجازات.\n\nشاكرين لكم،\nالموارد البشرية' };
 }
 function mailHref(d, l, remind) { const m = mailText(d, l, remind); return 'mailto:?subject=' + encodeURIComponent(m.s) + '&body=' + encodeURIComponent(m.b.replace(/\n/g, '\r\n')); }
-function renderLinks() {
-  /* لا يظهر زر الإنشاء قبل وصول الروابط الحالية، حتى لا تُنشأ روابط مكررة */
-  if (!S.linksLoaded || !S.loaded) { app().innerHTML = '<div class="view">' + hero('روابط الإدارات') + waitHtml() + '</div>'; return; }
-  const byDept = {}; S.links.forEach(l => byDept[l.dept] = l);
-  const missing = DEPTS.filter(d => !byDept[d.k]);
-  app().innerHTML = '<div class="view">' + hero('روابط الإدارات', 'رابط خاص لكل إدارة يُرسل إلى إيميلها الرسمي، وما يُسجَّل منه يُنسب إليها. لا ترى أي إدارة إنجازات غيرها.') + errBox() +
-    (missing.length ? '<div class="msg warn">روابط ' + missing.length + ' إدارة لم تُنشأ بعد. تُنشأ مرة واحدة وتبقى ثابتة.</div>' +
-      '<button type="button" class="btn pri" id="mk"' + (S.busy ? ' disabled' : '') + '>إنشاء روابط الإدارات</button>' : '') +
-    '<section class="card">' + DEPTS.map((d, di) => {
-      const l = byDept[d.k]; const n = S.items.filter(x => x.dept === d.k).length;
-      return '<div class="link-row"><span class="idx">' + String(di + 1).padStart(2, '0') + '</span><span class="dn">' + esc(d.n) + '</span>' +
-        (n ? '<span class="chip ok">سجّلت · ' + n + '</span>' : S.empty.has(d.k)?'<span class="chip ok">لا توجد إنجازات</span>':'<span class="chip wait">بانتظار التسجيل</span>') + '<span class="sp"></span>' +
-        (l ? '<a class="btn sm' + (n ? '' : ' pri') + '" href="' + esc(mailHref(d, l, false)) + '" aria-label="إرسال بالإيميل: ' + esc(d.n) + '">إرسال بالإيميل</a>' +
-          '<details class="more"><summary class="btn sm" aria-label="المزيد: ' + esc(d.n) + '">المزيد</summary><div class="menu">' +
-          '<button type="button" data-copy-msg="' + esc(d.k) + '">نسخ الرسالة</button>' +
-          '<button type="button" data-copy="' + esc(l.id) + '">نسخ رابط الإدارة</button>' +
-          '<a href="' + esc(deptLink(l.id)) + '" target="_blank" rel="noopener">معاينة صفحة الإدارة</a></div></details>'
-          : '<span class="note">الرابط لم يُنشأ بعد</span>') + '</div>';
-    }).join('') + '</section></div>';
-  const mk = document.getElementById('mk');
-  if (mk) mk.onclick = async () => {
-    S.busy = true; S.err = ''; render();
-    try {
-      const batch = S.db.batch();
-      missing.forEach(d => batch.set(S.db.collection('hasadQ4_links').doc(randomToken()),
-        { dept: d.k, deptName: d.n, createdAt: firebase.firestore.FieldValue.serverTimestamp() }));
-      await batch.commit(); toast('أُنشئت روابط الإدارات');
-    } catch (e) { S.err = errText(e, 'إنشاء الروابط'); }
-    S.busy = false; render();
-  };
-  app().querySelectorAll('[data-copy-msg]').forEach(b => b.onclick = async () => {
-    const d = DEPTS.find(x => x.k === b.dataset.copyMsg), m = mailText(d, byDept[d.k], false);
-    try { await navigator.clipboard.writeText(m.b); toast('نُسخت رسالة ' + d.n + ' مع رابطها'); }
-    catch (e) { prompt('نسخ الرسالة:', m.b); }
-  });
-  app().querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
-    const url = deptLink(b.dataset.copy);
-    try { await navigator.clipboard.writeText(url); toast('نُسخ رابط الإدارة'); }
-    catch (e) { prompt('نسخ الرابط:', url); }
-  });
+function renderLinks(){
+  app().innerHTML='<div class="view">'+hero('الروابط السابقة','لاستكمال المسودات السابقة فقط. للمشاركات الجديدة استخدموا الرابط الموحّد من لوحة المتابعة.')+errBox()+
+    '<section class="card">'+S.links.map(l=>'<div class="link-row"><span class="dn">'+esc(deptName(l.dept))+'</span><a class="btn sm" target="_blank" rel="noopener" href="'+esc(deptLink(l.id))+'">فتح الرابط السابق</a></div>').join('')+'</section></div>';
 }
 function downloadCsv() {
   const sel = document.getElementById('exp-dept');
@@ -1098,7 +1061,69 @@ function refreshDept() {
   const sel = focusSel(); renderHeader(); box.innerHTML = errBox();
   if (sel && document.activeElement === document.body) { const el = $(sel); if (el) el.focus({ preventScroll: true }); }
 }
+function sharedForm(){
+  const by=id=>document.getElementById(id);
+  by('hd').innerHTML='<span class="hd-logo"><img src="logo.png" alt="قيمة المالية">حصاد قيمة</span>';
+  app().innerHTML='<div class="view narrow">'+hero('إنجازات الإدارات','اختاروا الإدارة وسجّلوا كل إنجاز وتاريخه.',true)+
+    '<form id="simple"><fieldset class="plain" id="entry"><label class="f">الإدارة<select required id="team"><option value="">اختيار الإدارة</option>'+
+    DEPTS.filter(d=>d.k!=='ceo').map(d=>'<option value="'+d.k+'">'+esc(d.n)+'</option>').join('')+'</select></label>'+
+    '<label class="zero"><input type="checkbox" id="zero"> لا توجد إنجازات لهذا الربع</label>'+
+    '<div id="rows"></div><button class="add-ach" type="button" id="another">＋ إضافة إنجاز آخر</button>'+
+    '<button class="btn pri" id="submitSimple">إرسال الإنجازات</button></fieldset><p role="status" id="feedback"></p></form></div>';
+  const form=by('simple'),rows=by('rows'),team=by('team'),zero=by('zero'),entry=by('entry'),feedback=by('feedback');
+  const dirty=()=>S.busy||team.value||zero.checked||Array.from(rows.querySelectorAll('textarea,input')).some(x=>x.value);
+  const guard=e=>{if(dirty()){e.preventDefault();e.returnValue=''}};
+  window.addEventListener('beforeunload',guard);
+  function numberRows(){Array.from(rows.children).forEach((c,i)=>{c.querySelector('b').textContent='الإنجاز '+(i+1);c.querySelector('button').hidden=rows.children.length===1})}
+  function add(){
+    const c=document.createElement('fieldset');c.className='card';
+    c.innerHTML='<div class="row"><b></b><span class="sp"></span><button type="button" class="btn sm danger">حذف</button></div>'+
+      '<label class="f">ماذا أنجزت الإدارة؟<textarea required rows="3" maxlength="2000" placeholder="اكتبوا الإنجاز باختصار"></textarea></label>'+
+      '<label class="f">تاريخ الإنجاز<input type="date" required min="2026-10-01" max="2026-12-31"></label>';
+    c.querySelector('button').onclick=()=>{if((c.querySelector('textarea').value||c.querySelector('input').value)&&!confirm('حذف هذا الإنجاز؟'))return;c.remove();numberRows()};
+    rows.append(c);numberRows()
+  }
+  add();by('another').onclick=()=>{add();rows.lastChild.querySelector('textarea').focus()};
+  zero.onchange=()=>{
+    rows.hidden=by('another').hidden=zero.checked;
+    for(const c of rows.children)c.disabled=zero.checked;
+    by('submitSimple').textContent=zero.checked?'إرسال الإفادة':'إرسال الإنجازات';
+    feedback.textContent=zero.checked?'سيتم إرسال الإفادة فقط دون أي إنجازات.':''
+  };
+  let ready=false;
+  form.onsubmit=async e=>{
+    e.preventDefault();if(S.busy)return;
+    if(!ready||!S.auth.currentUser){feedback.textContent='لم يكتمل الاتصال. تحققوا من الإنترنت ثم أعيدوا المحاولة.';return}
+    const list=[];
+    if(zero.checked){if(!confirm('تأكيد عدم وجود إنجازات لهذا الربع لدى '+deptName(team.value)+'؟'))return;list.push({noAchievements:true})}
+    else for(const c of rows.children){
+      const t=c.querySelector('textarea'),desc=t.value.trim();
+      if(!desc){feedback.textContent='يرجى كتابة الإنجاز.';t.focus();return}
+      list.push({desc,date:c.querySelector('input').value})
+    }
+    S.busy=true;entry.disabled=true;feedback.textContent='جارٍ الإرسال…';
+    try{
+      const group=S.db.collection('hasadQ4_inbox').doc(),col=group.collection('hasadItems'),batch=S.db.batch();
+      list.forEach(x=>batch.set(col.doc(),{...x,dept:team.value,uid:S.auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()}));
+      await batch.commit();
+      window.removeEventListener('beforeunload',guard);
+      app().innerHTML='<div class="view narrow">'+hero('شكرًا لمشاركتكم',zero.checked?'تم استلام إفادة الإدارة.':'تم استلام إنجازات الإدارة.',true)+'<p>رقم الاستلام <b dir="ltr">'+esc(group.id)+'</b></p><button class="btn" id="again">تسجيل جديد</button></div>';
+      by('again').onclick=()=>location.reload();window.scrollTo(0,0)
+    }catch(e){feedback.textContent='لم يتم تأكيد الإرسال. احتفظوا بالصفحة مفتوحة وأعيدوا المحاولة أو تواصلوا مع الموارد البشرية.'}
+    finally{S.busy=false;entry.disabled=false}
+  };
+  S.auth.onAuthStateChanged(async u=>{
+    if(u){ready=true;return}
+    try{await S.auth.signInAnonymously()}catch{feedback.textContent='تعذر الاتصال بالخدمة. يرجى تحديث الصفحة.'}
+  })
+}
+
 function init() {
+  if(location.hash==='#submit'){
+    try{firebase.initializeApp(FIREBASE_CONFIG);S.db=firebase.firestore();S.auth=firebase.auth();sharedForm()}
+    catch{app().textContent='تعذر الاتصال بالخدمة. يرجى تحديث الصفحة.'}
+    return
+  }
   const m = location.hash.match(/^#d=([a-f0-9]{48})/), deptHash = /^#d\b(?!-)/.test(location.hash);
   S.mode = deptHash ? 'dept' : 'admin'; S.token = m ? m[1] : '';
   S.view = S.mode === 'dept' ? 'form' : 'dash';

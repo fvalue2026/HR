@@ -435,6 +435,21 @@ service cloud.firestore {
         }
       }
     }
+    // Shared form: authenticated create only. The admin collection group reads the entries.
+    match /hasadQ4_inbox/{receipt}/hasadItems/{entry} {
+      allow create: if signedIn() && receipt.matches('^[A-Za-z0-9]{20}$')
+        && entry.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.dept in hasadDepts()
+        && ((request.resource.data.keys().hasOnly(['dept','uid','createdAt','noAchievements'])
+             && request.resource.data.noAchievements == true)
+          || (request.resource.data.keys().hasOnly(['dept','uid','createdAt','desc','date'])
+             && request.resource.data.desc is string && request.resource.data.desc.size() > 0
+             && request.resource.data.desc.size() <= 2000
+             && request.resource.data.date is string
+             && request.resource.data.date.matches('^2026-(10-(0[1-9]|[12][0-9]|3[01])|11-(0[1-9]|[12][0-9]|30)|12-(0[1-9]|[12][0-9]|3[01]))$')));
+    }
     // صفحة المسؤولة تقرأ إنجازات كل الإدارات مجمّعة، وتحذف عند الحاجة للتصحيح. لمسؤولة الحصاد فقط
     match /{path=**}/hasadItems/{id} {
       allow read, delete: if isHasadAdmin();
