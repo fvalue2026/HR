@@ -29,7 +29,7 @@
 <script src="proc-common.js?v=18"></script>
 <script src="exec-report.js?v=6"></script>
 <script src="vc-helio.js?v=2"></script>
-<script src="hr-app.js?v=93"></script>
+<script src="hr-app.js?v=94"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
 <script src="onboarding.js?v=4"></script>
@@ -206,7 +206,7 @@ table.vd td{vertical-align:middle}
 </style>
 <link rel="stylesheet" href="vc-theme.css?v=24">
 <link rel="stylesheet" href="vc-bento.css?v=3">
-<link rel="stylesheet" href="vc-nav.css?v=7">
+<link rel="stylesheet" href="vc-nav.css?v=8">
 <link rel="stylesheet" href="ic-pro.css?v=20">
 <link rel="stylesheet" href="vc-circles.css?v=2">
 <link rel="stylesheet" href="vc-circles-calm.css?v=10">
@@ -329,7 +329,7 @@ function bindSpend(){
 const purchaseDepartment = d=>{ const k=window.PROC&&PROC.deptKey?PROC.deptKey(d):''; return k?PROC.deptAr(k):(d||'—'); }; // الإدارة بأسمائها التسع (القديم ينضم لمقابله)
 (function init(){
   const tabs=window.BUDGET_2027_APPROVED?['home','proc','cust','bud','kpi','vend']:['home','proc','cust','kpi','vend'];
-  window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(tabs.includes(h)){ D.tab=h; render(); } });
+  window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(tabs.includes(h)) D.tab=h; }); // hr-app.js renders the route once
   const h=location.hash.slice(1); if(tabs.includes(h)) D.tab=h;
   try { firebase.initializeApp(FIREBASE_CONFIG); D.db=firebase.firestore(); D.auth=firebase.auth(); }
   catch(e){ $('#app').innerHTML='<div class="login"><b>تعذّر الاتصال بقاعدة البيانات</b></div>'; return; }
@@ -1998,6 +1998,6 @@ async function exportForm(c){
 }
 </script>
 <script src="vendor/gsap.min.js?v=3.15.1" defer></script>
-<script src="vc-motion.js?v=6" defer></script>
+<script src="vc-motion.js?v=7" defer></script>
 </body>
 </html>
