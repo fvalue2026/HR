@@ -117,6 +117,11 @@
     if (m.querySelector('.home-sum')) {
       if (window.gsap || reduced.matches) { homeMotion(m); return; }
     }
+    // The short page fade is enough on procurement pages; show final values immediately.
+    if (['#proc','#kpi','#vend','#prices'].includes(location.hash)) {
+      document.documentElement.classList.remove('vm-play');
+      return;
+    }
     const now = Date.now(); if (!t0) t0 = now; const el0 = now - t0;
     reveal(m, el0); if (el0 < 1100) countUp(m, el0); charts(m);
     if (el0 < 60) { document.documentElement.classList.remove('vm-play'); void m.offsetWidth; }

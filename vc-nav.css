@@ -92,9 +92,9 @@
 .app{transition:grid-template-columns .38s cubic-bezier(.22,.9,.28,1)}
 .side{transition:transform .38s cubic-bezier(.22,.9,.28,1),opacity .3s ease,margin .38s ease}
 .nav{position:relative}
-.nav a{transition:background .2s ease,color .2s ease}
-.nav .sub:not([hidden]){animation:navSubIn .28s ease both}
-@keyframes navSubIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.nav a{transition:background-color .1s ease,color .1s ease}
+.nav a[aria-current=page]{transition:none}
+.nav .sub:not([hidden]){animation:none}
 /* أثناء الانتقال يتولى اللسان المتحرك رسم الخلفية والانحناءتين. */
 .nav-ind{
   position:absolute;top:0;left:0;right:14px;
@@ -110,8 +110,8 @@
 .nav.flowing a.over-tab,.nav.flowing button.grp.over-tab{color:var(--vc-brand)!important}
 .nav.flowing a svg,.nav.flowing a[aria-current=page] svg,.nav.flowing button.grp .pm{color:inherit!important}
 /* انتقال المحتوى عند تبديل القسم */
-.main.page-enter{animation:pageEnter .34s ease both}
-@keyframes pageEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.main.page-enter{animation:pageEnter .13s ease-out both}
+@keyframes pageEnter{from{opacity:.88}to{opacity:1}}
 /* زر إخفاء/إظهار القائمة ظاهر دائمًا بنفس شكل أزرار الشريط الحالي */
 .btn.menu-btn{display:inline-flex!important}
 /* خلفية معتمة لدرج الجوال */
