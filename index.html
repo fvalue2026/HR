@@ -806,7 +806,7 @@ function evaluationSheets(evaluations,prs,pos){
     if(!groups.has(month)) groups.set(month,[]);
     groups.get(month).push(e);
     return {'الشهر':month,'تاريخ التقييم':PROC.dateKey(e.at),'رقم الطلب':e.prNo||PROC.displayNo(p)||e.prId||'',
-      'أمر الشراء':e.poNo||PROC.displayNo(o)||e.poId||'','الإدارة':e.dept||p.dept||o.dept||'',
+      'أمر الشراء':e.poNo||PROC.displayNo(o)||e.poId||'','الإدارة':deptN(e.dept||p.dept||o.dept),
       'المورد':e.vendor||o.vendorName||'','الغرض':p.purpose||o.purpose||'',
       'الرضا العام من 5':score(e.overall),'سرعة التنفيذ من 5':score(e.speed),'جودة المستلم من 5':score(e.quality),
       'ملاحظة الموظف':String(e.note||'').slice(0,32767),'المصدر':e.source==='historical'?'إدخال سابق':'تقييم إلكتروني',
@@ -861,7 +861,7 @@ function exportPO(){
 const blankPRItem = () => ({name:'',qty:1,unit:'',note:'',price:''});
 function newDraft(){
   let p = {}; try { p = JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}'); } catch(e){}
-  return { name:p.name||'', dept:p.dept||'', date:today(), purpose:EVQ?('فعالية: '+EVQ.eventName):'', remember:!!p.name, items:[blankPRItem()], recOn:false, recService:'', recVendor:'', recFreq:'ondemand', recEst:'', recCap:'', recEnd:'', recNext:'', recLimit:'', ...(EVQ||{}) };
+  return { name:p.name||'', dept:deptN(p.dept), date:today(), purpose:EVQ?('فعالية: '+EVQ.eventName):'', remember:!!p.name, items:[blankPRItem()], recOn:false, recService:'', recVendor:'', recFreq:'ondemand', recEst:'', recCap:'', recEnd:'', recNext:'', recLimit:'', ...(EVQ||{}) };
 }
 function prItemRows(items){
   return items.map((it,i)=>`<tr data-i="${i}">
@@ -886,7 +886,7 @@ function vNew(){
     <div class="section"><div class="section-head"><div class="step-num">1</div><h2>بياناتك الأساسية</h2></div>
      <div class="section-body"><div class="g3">
       <div class="field" id="f-name"><label>الاسم الكامل <span class="rq">*</span></label><input data-k="name" type="text" placeholder="اسمك" value="${esc(d.name)}"></div>
-      <div class="field" id="f-dept"><label>القسم / الإدارة <span class="rq">*</span></label><select data-k="dept">${opts(DEPTS_PO.includes(d.dept)||!d.dept?DEPTS_PO:[...DEPTS_PO,d.dept],d.dept)}</select></div>
+      <div class="field" id="f-dept"><label>القسم / الإدارة <span class="rq">*</span></label><select data-k="dept">${departmentOptions(d.dept)}</select></div>
       <div class="field"><label>تاريخ الطلب</label><input data-k="date" type="date" value="${esc(d.date)}"><span class="date-hint">التاريخ المختار: <b data-date-hint>${fmtDateDMY(d.date)}</b> (يوم/شهر/سنة)</span></div></div>
       <div class="remember-row"><input type="checkbox" id="rememberMe" data-k="remember" ${d.remember?'checked':''}><label for="rememberMe">تذكّر بياناتي على هذا الجهاز لتعبئتها تلقائيًا في المرة القادمة</label></div></div></div>
     <div class="section"><div class="section-head"><div class="step-num">2</div><h2>ما الذي تحتاجه؟</h2></div>
@@ -1699,12 +1699,17 @@ const blankPOItem = () => ({desc:'',qty:1,unit:'',price:''});
 function startPO(p){
   if (!S.admin) return;
   const rec = p && PROC.isRecurring(p) ? p.recurring : null;
-  S.poDraft = { prId:p?p.id:'', prNo:p?PROC.displayNo(p):'', no:'', date:today(), buyer:'', delivery:'', dept:p?p.dept:'', cat:p&&p.eventId?'التواصل الداخلي':(p&&p.cat)||'', eventId:(p&&p.eventId)||'', eventName:(p&&p.eventName)||'', icBudgetId:(p&&p.icBudgetId)||'', icLineId:(p&&p.icLineId)||'', terms:'', method:'',
+  S.poDraft = { prId:p?p.id:'', prNo:p?PROC.displayNo(p):'', no:'', date:today(), buyer:'', delivery:'', dept:deptN(p?.dept), cat:p&&p.eventId?'التواصل الداخلي':(p&&p.cat)||'', eventId:(p&&p.eventId)||'', eventName:(p&&p.eventName)||'', icBudgetId:(p&&p.icBudgetId)||'', icLineId:(p&&p.icLineId)||'', terms:'', method:'',
     vendorName:rec?rec.vendorName||'':'', vendorVAT:'', vendorContact:'', vendorPhone:'', vendorEmail:'', quote:'', address:'', notes:'', discountPct:0,
     recurring:!!rec, exceptionBy:'', exceptionOk:false,
     items:rec ? [blankPOItem()] : p&&p.items&&p.items.length ? p.items.map(i=>({desc:i.name+(i.note?' — '+i.note:''),qty:i.qty||1,unit:i.unit||'',price:''})) : [blankPOItem()],
     sigs:[{name:'',date:'',img:''},{name:'',date:'',img:''}] };
   updateOverlay();
+}
+// Resolve remembered aliases before adding any unlisted legacy department.
+function departmentOptions(raw){
+  const selected=deptN(raw);
+  return opts(selected && !DEPTS_PO.includes(selected) ? [...DEPTS_PO,selected] : DEPTS_PO,selected);
 }
 const opts = (list,sel,withBlank=true) => (withBlank?'<option value="">اختيار...</option>':'')+list.map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('');
 /* سجل الأسعار داخل أمر الشراء: آخر سعر وأقل سعر للصنف من الأوامر السابقة، وتنبيه لو السعر أعلى بأكثر من 10% */
@@ -1748,7 +1753,6 @@ const poFooter = `<div class="sheet-footer"><span class="footer-text">هذا ا�
 function poForm(){
   const d = S.poDraft, t = calcPO(d.items,d.discountPct);
   const inp = (k,l,ph='',type='text') => `<div class="field"><label>${l}</label><input data-k="${k}" type="${type}" placeholder="${ph}" value="${esc(d[k])}"></div>`;
-  const deptOpts = DEPTS_PO.includes(d.dept)||!d.dept ? DEPTS_PO : [...DEPTS_PO,d.dept];
   return `<div class="ov"><div id="po-sheet">
   <div class="stool"><div class="toolbar-brand">أمر شراء رسمي — قيمة المالية${d.prNo?' · مرجع '+esc(d.prNo):''}</div>
    <div class="toolbar-actions"><button class="sbtn sbtn-outline" id="po-add">＋ إضافة صنف</button><button class="sbtn sbtn-outline" id="po-x">✕ إلغاء</button><button class="sbtn sbtn-purple" id="po-send">✓ إصدار الأمر</button></div></div>
@@ -1760,7 +1764,7 @@ function poForm(){
       <div class="field"><label>اسم الشركة</label><input class="readonly" readonly value="شركة قيمة المالية"></div>
       ${inp('buyer','اسم مسؤول المشتريات','الاسم الكامل')}
       ${inp('delivery','تاريخ الاستلام المطلوب <span class="rq">*</span>','','date')}
-      <div class="field"><label>القسم / الإدارة الطالبة</label><select data-k="dept">${opts(deptOpts,d.dept)}</select></div>
+      <div class="field"><label>القسم / الإدارة الطالبة</label><select data-k="dept">${departmentOptions(d.dept)}</select></div>
       <div class="field"><label>تصنيف المصروف (للميزانية)</label><select data-k="cat">${opts(PO_CATS,d.cat||'')}</select></div>
       <div class="field" id="po-icline-f"${(d.eventId||d.cat===IC_CAT_PO)?'':' style="display:none"'}><label>بند التواصل الداخلي</label><select data-k="icLineId">${icLineOpts(d.icLineId)}</select><small class="hint" style="display:block;margin-top:4px;color:var(--muted);font-size:11px">الأمر يطلع في مصروفات التواصل على هذا البند تلقائيًا</small></div></div>
      <div class="g2 mt8"><div class="field"><label>شروط الدفع</label><select data-k="terms">${opts(PAY_TERMS,d.terms)}</select></div>
@@ -1875,7 +1879,7 @@ async function submitPO(){
   const sigs = [{ name: String(procSig.name).trim(), date: procSig.date || today(), img: procSig.img, at: issuedAt }, (d.sigs || [])[1] || { name: '', date: '', img: '' }];
   setMsg('⏳ جاري إصدار أمر الشراء...','loading');
   const t = calcPO(items,d.discountPct);
-  const doc = { prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer||sigs[0].name, delivery:d.delivery, dept:d.dept, cat:d.eventId?'التواصل الداخلي':(d.cat||''), ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||''}:{}), ...((d.eventId||d.cat===IC_CAT_PO)?{...(d.icBudgetId?{icBudgetId:d.icBudgetId}:{}), ...(d.icLineId?{icLineId:d.icLineId}:{})}:{}), terms:d.terms, method:d.method,
+  const doc = { prId:d.prId, prNo:d.prNo, date:d.date||today(), company:'شركة قيمة المالية', buyer:d.buyer||sigs[0].name, delivery:d.delivery, dept:deptN(d.dept), cat:d.eventId?'التواصل الداخلي':(d.cat||''), ...(d.eventId?{eventId:d.eventId, eventName:d.eventName||''}:{}), ...((d.eventId||d.cat===IC_CAT_PO)?{...(d.icBudgetId?{icBudgetId:d.icBudgetId}:{}), ...(d.icLineId?{icLineId:d.icLineId}:{})}:{}), terms:d.terms, method:d.method,
     vendorName:d.vendorName.trim(), vendorVAT:d.vendorVAT, vendorContact:d.vendorContact, vendorPhone:d.vendorPhone, vendorEmail:d.vendorEmail, quote:d.quote, address:d.address,
     items, discountPct:Number(d.discountPct)||0, sub:t.sub, discAmt:t.discAmt, afterDisc:t.afterDisc, vat:t.vat, total:t.total, notes:d.notes, sigs,
     procSignedAt:issuedAt, procSignedBy:sigs[0].name, procSignedAcct:S.email || '',
