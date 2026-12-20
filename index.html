@@ -517,6 +517,35 @@ body.capturing{padding:0!important}
 <link rel="stylesheet" href="vc-bento.css?v=3">
 <link rel="stylesheet" href="vc-glass.css?v=9">
 <link rel="stylesheet" href="po-ui.css?v=4">
+<style>
+/* Employee request header only. Keep the admin sidebar and printed forms unchanged. */
+@media screen {
+  body:not(.adm)>header {
+    display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;
+    background:#fff!important;color:#24183d!important;color-scheme:light;
+    padding-inline:max(0px,calc((100% - 1240px)/2))!important;
+    border-bottom:1px solid #e6def2;
+  }
+  body:not(.adm)>header [hidden]{display:none!important}
+  body:not(.adm)>header .brand-logo img{width:136px!important;height:auto;max-width:100%}
+  body:not(.adm)>header #nav{padding:0!important;gap:6px!important}
+  body:not(.adm)>header #nav button{color:#442182!important;background:#fff!important}
+  body:not(.adm)>header #nav button:hover{background:#f3eefb!important}
+  body:not(.adm)>header #nav button.on{background:#442182!important;color:#fff!important}
+  body:not(.adm)>header #nav .ni{color:inherit!important}
+}
+@media screen and (max-width:900px){
+  body:not(.adm)>header{grid-template-columns:minmax(0,1fr) auto}
+  body:not(.adm)>header .hwho{grid-column:2;grid-row:1;padding:6px 10px}
+  body:not(.adm)>header #nav{grid-column:1/-1;grid-row:2;display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr));padding:0 12px 10px!important}
+  body:not(.adm)>header #nav button{justify-content:center}
+}
+@media screen and (max-width:560px){
+  body:not(.adm)>header .brand>div{display:none}
+  body:not(.adm)>header .brand-logo img{width:min(38vw,132px)!important}
+}
+</style>
 <script defer src="vc-splash.js?v=2" data-mode="auto"></script>
 </head>
 <body>
