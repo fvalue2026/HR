@@ -257,6 +257,7 @@ button.ach-card:hover{border-color:var(--accent)}
   .view{animation:none}
   .hero h1{font-size:44px}
 }
+.file-wrap{padding:14px;margin:14px 0;border:1px dashed #aa8bd5;border-radius:14px;overflow-wrap:anywhere}.file-wrap input{display:block;width:100%;margin:8px 0}.file-wrap input::file-selector-button{font:inherit;border:0;padding:8px 15px;border-radius:10px;color:#532084;background:#efe7ff;cursor:pointer}#emptyReply{margin:12px 0}#emptyReply[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -272,7 +273,7 @@ button.ach-card:hover{border-color:var(--accent)}
 /*HASAD-JS-START*/
 'use strict';
 const DEPTS = [
-  { k: 'hr', n: 'الموارد البشرية' },
+  { k: 'hr', n: 'الموارد البشرية والمشتريات' },
   { k: 'finance', n: 'المالية' },
   { k: 'assets', n: 'إدارة الأصول' },
   { k: 'ib', n: 'المصرفية الاستثمارية' },
@@ -308,7 +309,7 @@ function cardDate(c) {
 }
 /* بطاقة لم يُكتب فيها شيء (الشهر وحده مختار تلقائيًا فلا يُحسب): تُتجاهل ولا تمنع التسجيل */
 function isBlankCard(c) {
-  return !c.day && !c.category && !c.highlight && !(c.partners || []).length &&
+  return !c.upload && !c.pendingName && !c.day && !c.category && !c.highlight && !(c.partners || []).length &&
     ['title', 'desc', 'impact', 'numbers', 'docLink'].every(f => !String(c[f] || '').trim());
 }
 function validateAll(cards) {
@@ -338,7 +339,7 @@ function todayIso() { const d = new Date(); return d.getFullYear() + '-' + pad2(
 function fmtTime(ms) { const d = new Date(ms), h = d.getHours(); return (h % 12 || 12) + ':' + pad2(d.getMinutes()) + (h < 12 ? ' ص' : ' م'); }
 function fmtStamp(ms) { const d = new Date(ms); return fmtDate(d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())) + '، ' + fmtTime(ms); }
 function statsOf(items) {
-  const done = new Set(items.map(x => x.dept));
+  const done = new Set([...items.map(x => x.dept), ...S.empty]);
   return { total: items.length, doneCount: done.size, pct: Math.round(done.size / DEPTS.length * 100), done };
 }
 function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
@@ -373,7 +374,7 @@ if (typeof module !== 'undefined' && module.exports) {
 }
 
 /* ===== التطبيق ===== */
-const S = { mode: 'admin', token: '', dept: null, user: null, db: null, auth: null, items: [], links: [], view: 'dash', filter: 'all', detail: null, cards: [blankCard()], err: '', itemErr: '', linkErr: '', busy: false, loaded: false, linksLoaded: false, edit: null, done: null, formMsg: null, draftAt: 0, draftBad: false, restored: false, exp: 'all', unsub: [] };
+const S = { mode: 'admin', token: '', dept: null, user: null, db: null, auth: null, items: [], empty:new Set(), links: [], view: 'dash', filter: 'all', detail: null, cards: [blankCard()], err: '', itemErr: '', linkErr: '', busy: false, loaded: false, linksLoaded: false, edit: null, done: null, formMsg: null, draftAt: 0, draftBad: false, restored: false, exp: 'all', unsub: [] };
 const SLOW_MS = 12000;
 const $ = s => document.querySelector(s);
 const app = () => document.getElementById('app');
@@ -444,18 +445,86 @@ function render() {
   app().classList.toggle('still', key === S.key); S.key = key;
   app().classList.toggle('dept', S.mode === 'dept');
   renderHeader();
-  if (S.mode === 'dept') renderDept(); else renderAdmin();
+  if (S.mode === 'dept') renderDept(); else renderAdmin(); bindDownload();
   if (sel && document.activeElement === document.body) { const el = $(sel); if (el) el.focus({ preventScroll: true }); }
 }
 /* ===== صفحة الإدارة ===== */
 /* النموذج لا يُعاد رسمه أثناء التعبئة: كل اختيار يحدّث جزأه فقط، حتى لا تضيع الكتابة أو التركيز. */
+const EMPTY_ID = 'quarter-empty';
+function acceptRecords(records) {
+  S.items = records.filter(x => x.id !== EMPTY_ID);
+  S.empty = new Set(records.filter(x => x.id === EMPTY_ID && !S.items.some(y => y.dept === x.dept)).map(x => x.dept));
+}
+function unsaved() {
+  return S.busy || (S.edit && cardSig(S.edit.cards[0]) !== S.edit.was) || S.cards.some(c => !isBlankCard(c));
+}
+function emptyUi(){
+  const el = document.getElementById('emptyReply');
+  if (!el) return;
+  const sent = S.empty.has(S.dept.k);
+  el.hidden = !S.loaded || !!S.items.length || !!S.itemErr;
+  el.textContent = sent ? 'تم تسجيل عدم وجود إنجازات لهذا الربع · تراجع' : 'لا توجد إنجازات لهذا الربع';
+  el.disabled = S.busy;
+  el.onclick = async () => {
+    if (S.busy || S.items.length || !S.loaded) return;
+    if (!sent && unsaved()) return toast('توجد مسودة. أكملوها أو امسحوها قبل إرسال الإفادة.');
+    if (!confirm(sent ? 'سحب إفادة عدم وجود إنجازات؟' : 'تأكيد عدم وجود إنجازات لهذه الإدارة في الربع الرابع؟')) return;
+    const ref = S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').doc(EMPTY_ID);
+    S.busy=true; drawBar();
+    try {
+      if (sent) await ref.delete();
+      else await ref.set({dept:S.dept.k, uid:S.user.uid, noAchievements:true, createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+      S.done=null; S.formMsg={k:'ok',t:sent?'سُحبت الإفادة.':'تم تسجيل الإفادة دون إضافة إنجاز.'};
+    } catch(e){S.formMsg={k:'err',t:deptErr(e,'تسجيل الإفادة')}}
+    finally { S.busy=false; render() }
+  };
+}
+const partSize = 640*1024;
+function fileField(c,i){
+  const name=c.upload?.name || c.pendingName || c.savedFile?.name;
+  return '<div class="file-wrap"><label>مرفق الإنجاز (اختياري)<input type="file" data-upload="'+i+'" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx,.pptx"></label><div class="note">ملف واحد لكل إنجاز · PDF أو صورة JPG / PNG أو مستند Office حديث · حتى 5 ميجابايت للإرسال كاملًا.</div>'+
+    (name ? '<div>'+esc(name)+' <button type="button" class="btn sm" data-remove-file="'+i+'">إزالة المرفق</button></div>' : '')+'</div>';
+}
+function fileButtons(x) {
+  if(!x.file || !Number.isInteger(x.file.parts) || x.file.parts<1 || x.file.parts>8)return '';
+  return '<button type="button" class="btn sm" data-download="'+esc(x._path||x.id)+'">تنزيل المرفق · '+esc(x.file.name)+'</button>';
+}
+function itemRef(x){return x._path?S.db.doc(x._path):S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').doc(x.id)}
+function bindDownload(){
+  app().querySelectorAll('[data-download]').forEach(b=>b.onclick=async()=>{
+    const x=S.items.find(x=>(x._path||x.id)===b.dataset.download);
+    if(!x)return;
+    b.disabled=true;
+    try{
+      const parts=await Promise.all(Array.from({length:x.file.parts},async(_,i)=>(await itemRef(x).collection('files').doc(String(i)).get()).data().bytes.toUint8Array()));
+      const blob=new Blob(parts,{type:'application/octet-stream'});
+      if(blob.size!==x.file.size)throw Error();
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=x.file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    }catch{toast('تعذّر تنزيل المرفق. تحققوا من الاتصال والصلاحيات.')}finally{b.disabled=false}
+  });
+}
+function dropParts(batch,ref,x,from=0){
+  for(let i=from;i<Math.min(8,x?.file?.parts||0);i++)batch.delete(ref.collection('files').doc(String(i)));
+}
+async function removeItem(x){const ref=itemRef(x),batch=S.db.batch();dropParts(batch,ref,x);batch.delete(ref);await batch.commit()}
+async function writeCard(batch,ref,c,old){
+  const data=cardPayload(c);
+  if(c.upload){
+    const buf=new Uint8Array(await c.upload.arrayBuffer());
+    data.file={name:c.upload.name,size:buf.length,parts:Math.ceil(buf.length/partSize)};
+    for(let i=0;i<data.file.parts;i++)batch.set(ref.collection('files').doc(String(i)),{bytes:firebase.firestore.Blob.fromUint8Array(buf.slice(i*partSize,(i+1)*partSize))});
+    dropParts(batch,ref,old,data.file.parts);
+  }else if(old?.file && !c.savedFile){dropParts(batch,ref,old);data.file=firebase.firestore.FieldValue.delete()}
+  if(old)batch.update(ref,data);
+  else batch.set(ref,Object.assign(data,{dept:S.dept.k,deptName:S.dept.n,uid:S.user.uid,src:'dept-link',createdAt:firebase.firestore.FieldValue.serverTimestamp()}));
+}
 function formCards() { return S.edit ? S.edit.cards : S.cards; }
 function draftKey() { return 'hasad-draft-' + S.token; }
 function saveDraft() {
   if (S.edit) return;
   try {
     if (S.cards.every(isBlankCard)) { localStorage.removeItem(draftKey()); localStorage.removeItem(draftKey() + '-at'); S.draftAt = 0; }
-    else { S.draftAt = Date.now(); localStorage.setItem(draftKey(), JSON.stringify(S.cards)); localStorage.setItem(draftKey() + '-at', String(S.draftAt)); }
+    else { S.draftAt = Date.now(); localStorage.setItem(draftKey(), JSON.stringify(S.cards.map(({upload,...r})=>({...r,pendingName:upload?.name||r.pendingName||''})))); localStorage.setItem(draftKey() + '-at', String(S.draftAt)); }
     S.draftBad = false;
   } catch (e) { S.draftBad = true; }
   drawBar();
@@ -471,6 +540,7 @@ function loadDraft() {
   } catch (e) {}
 }
 function draftText() {
+  if(formCards().some(c=>c.upload))return 'المرفق يُرفع عند التسجيل فقط. عند إغلاق الصفحة يلزم اختياره مجددًا.';
   if (S.edit) return 'لا يتغيّر الإنجاز المسجّل إلا بعد «حفظ التعديل».';
   if (S.draftBad) return 'تعذّر حفظ المسودة في هذا المتصفح، فتُترك الصفحة مفتوحة حتى التسجيل.';
   if (S.draftAt) return 'حُفظت المسودة ' + fmtTime(S.draftAt) + ' على هذا الجهاز فقط، ولم تُسجَّل بعد.';
@@ -481,6 +551,7 @@ function sendLabel() {
   return S.busy ? 'جاري التسجيل…' : sendText(S.cards.filter(c => !isBlankCard(c)).length);
 }
 function drawBar() {
+  emptyUi();
   const b = document.getElementById('send'); if (!b) return;
   b.textContent = sendLabel(); b.disabled = S.busy;
   const c = document.getElementById('cancel'); if (c) c.disabled = S.busy;
@@ -536,6 +607,7 @@ function cardHtml(c, i) {
     '<p class="dnote ' + n.k + '" data-dnote="' + i + '" aria-live="polite">' + esc(n.t) + '</p><p class="ferr" id="e-' + i + '-date"></p></fieldset>' +
     fieldHtml(i, 'desc', 'ماذا أنجزت الإدارة؟', true, '', '<textarea ' + ctl(i, 'desc', true) + ' maxlength="2000" placeholder="وصف مختصر لما تم تنفيذه خلال الربع">' + esc(c.desc) + '</textarea>') +
     fieldHtml(i, 'impact', 'الأثر الناتج عن الإنجاز', false, 'اختياري، ويظهر في تقرير الإدارة.', '<textarea ' + ctl(i, 'impact', false, true) + ' maxlength="1200" placeholder="مثال: انخفض وقت معالجة الطلب من ثلاثة أيام إلى يوم واحد">' + esc(c.impact) + '</textarea>') +
+    fileField(c,i) +
     '<button type="button" class="opt-toggle" data-opt="' + i + '" aria-expanded="' + (c.open ? 'true' : 'false') + '" aria-controls="opt-' + i + '">' + optLabel(c) + '</button>' +
     '<div class="opt" id="opt-' + i + '"' + (c.open ? '' : ' hidden') + '>' + (c.open ? optHtml(c, i) : '') + '</div></section>';
 }
@@ -574,12 +646,12 @@ function drawDate(i) {
 function startEdit(id) {
   const x = S.items.find(v => v.id === id); if (!x) return;
   const p = String(x.date || '').split('-').map(Number);
-  const c = Object.assign(blankCard(), { title: x.title || '', month: p[1] || 0, day: p[2] || 0, desc: x.desc || '', impact: x.impact || '', category: x.category || '', highlight: !!x.highlight, numbers: x.numbers || '', partners: (x.partners || []).slice(), docLink: x.docLink || '' });
+  const c = Object.assign(blankCard(), { savedFile:x.file||null, title: x.title || '', month: p[1] || 0, day: p[2] || 0, desc: x.desc || '', impact: x.impact || '', category: x.category || '', highlight: !!x.highlight, numbers: x.numbers || '', partners: (x.partners || []).slice(), docLink: x.docLink || '' });
   c.open = !!(c.category || c.numbers || c.partners.length || c.docLink || c.highlight);
   S.edit = { id, cards: [c], was: cardSig(c) }; S.view = 'edit'; S.formMsg = null; S.done = null; S.err = '';
   render(); window.scrollTo({ top: 0 });
 }
-function cardSig(c) { return JSON.stringify(Object.assign({}, c, { open: 0, dayDropped: 0 })); }
+function cardSig(c) { return JSON.stringify(Object.assign({}, c, { replacement:c.upload?.name||null, open: 0, dayDropped: 0 })); }
 /* قبل مغادرة التعديل: تأكيد إن وُجدت تغييرات غير محفوظة */
 function leaveEdit() {
   if (!S.edit) return true;
@@ -595,6 +667,7 @@ function mineCard(x) {
     row('الأثر', x.impact ? esc(x.impact) : '<span class="note">لم يُضف، ويمكن إضافته من «تعديل».</span>') +
     (x.numbers ? row('بالأرقام', esc(x.numbers)) : '') +
     ((x.partners || []).length ? row('الإدارات المشاركة', esc(x.partners.map(deptName).join('، '))) : '') +
+    fileButtons(x) +
     (x.docLink ? row('المستند الداعم', '<a href="' + esc(x.docLink) + '" target="_blank" rel="noopener">فتح المستند</a>') : '') + '</dl>' +
     '<div class="row" style="margin-top:14px">' + (x._pending ? '<span class="chip wait">بانتظار الاتصال</span>' :
       '<span class="chip ok">مسجّل</span><span class="sp"></span>' +
@@ -624,13 +697,13 @@ function renderMine() {
   app().innerHTML = '<div class="view">' + hero('إنجازات ' + S.dept.n, 'ما سجّلته الإدارة في الربع الرابع 2026.') + errBox() +
     doneHtml('<button type="button" class="btn sm" id="more">إضافة إنجاز آخر</button>') +
     (mine.length ? '<div class="grid">' + mine.map(mineCard).join('') + '</div>'
-      : '<div class="empty">' + (S.itemErr ? '' : S.loaded ? 'لا توجد إنجازات مسجّلة بعد.<br>من «إضافة إنجاز» يُضاف أول إنجاز.' : 'جاري التحميل…') + '</div>') + '</div>';
+      : '<div class="empty">' + (S.itemErr ? '' : S.empty.has(S.dept.k)?'تم تسجيل إفادة بعدم وجود إنجازات لهذا الربع.':S.loaded ? 'لا توجد إنجازات مسجّلة بعد.<br>من «إضافة إنجاز» يُضاف أول إنجاز.' : 'جاري التحميل…') + '</div>') + '</div>';
   const more = document.getElementById('more'); if (more) more.onclick = () => goView('form');
   app().querySelectorAll('[data-star]').forEach(b => b.onclick = () => setStar(b.dataset.star));
   app().querySelectorAll('[data-edit]').forEach(b => b.onclick = () => startEdit(b.dataset.edit));
   app().querySelectorAll('[data-del-item]').forEach(b => b.onclick = async () => {
     if (!confirm('حذف هذا الإنجاز نهائيًا؟ لتصحيح خطأ يكفي «تعديل».')) return;
-    try { await S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').doc(b.dataset.delItem).delete(); S.done = null; render(); toast('حُذف الإنجاز'); }
+    try { await removeItem(S.items.find(x=>x.id===b.dataset.delItem)); S.done = null; render(); toast('حُذف الإنجاز'); }
     catch (e) { S.err = deptErr(e, 'حذف الإنجاز'); render(); }
   });
 }
@@ -643,6 +716,7 @@ function renderDept() {
     '<div id="errs">' + errBox() + '</div>' +
     (S.edit ? '' : doneHtml('<button type="button" class="btn sm" id="seeMine">عرض المسجّل</button>')) +
     (S.restored && !S.edit ? '<div class="msg info restored" id="restored"><span>استُرجعت مسودة سابقة' + (S.draftAt ? ' من ' + esc(fmtStamp(S.draftAt)) : '') + '، ولم تُسجَّل بعد.</span><button type="button" class="btn sm" id="fresh">بدء جديد</button></div>' : '') +
+    (S.edit?'':'<button class="btn sm" id="emptyReply" type="button" hidden></button>') +
     '<div class="progress" aria-hidden="true"><i></i></div>' +
     '<form id="frm" novalidate><fieldset id="fs" class="plain"><legend class="sr">بيانات الإنجازات</legend><div id="cards"></div>' +
     (S.edit ? '' : '<button type="button" class="add-ach" id="add">＋ إضافة إنجاز آخر</button>') + '</fieldset>' +
@@ -653,6 +727,12 @@ function renderDept() {
 }
 function bindForm() {
   const frm = document.getElementById('frm');
+  frm.onchange=e=>{
+    if(!e.target.matches('[data-upload]'))return;
+    const c=formCards()[+e.target.dataset.upload],file=e.target.files[0];if(!file)return;
+    if(!/\.(pdf|png|jpe?g|docx|xlsx|pptx)$/i.test(file.name)||!file.size||file.name.length>200||file.size+formCards().reduce((s,v)=>s+(v===c?0:v.upload?.size||0),0)>5242880){e.target.value='';toast('تحققوا من نوع الملف وحجمه. الحد الإجمالي 5 ميجابايت.');return}
+    c.upload=file;delete c.pendingName;drawCards();saveDraft();drawBar();
+  };
   frm.addEventListener('input', e => {
     const el = e.target, i = +el.dataset.i, f = el.dataset.f, cards = formCards();
     if (isNaN(i) || !f) return;
@@ -666,7 +746,8 @@ function bindForm() {
   frm.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset, cards = formCards();
-    if (d.month) {
+    if(d.removeFile!==undefined){const c=cards[+d.removeFile];delete c.upload;delete c.pendingName;delete c.savedFile;drawCards()}
+    else if (d.month) {
       const [i, m] = d.month.split(':').map(Number), c = cards[i], mo = MONTHS.find(x => x.m === m);
       c.month = m; c.dayDropped = c.day > mo.d; if (c.dayDropped) c.day = 0;
       drawDate(i); clearErr(i, 'date');
@@ -678,7 +759,7 @@ function bindForm() {
       c.partners = c.partners.includes(k) ? c.partners.filter(x => x !== k) : c.partners.concat(k);
       setPressed('[data-partner="' + d.partner + '"]', () => c.partners.includes(k));
     } else if (d.opt) setOpt(+d.opt, !cards[+d.opt].open);
-    else if (d.del) { cards.splice(+d.del, 1); S.formMsg = null; drawCards(); document.getElementById('add').focus({ preventScroll: true }); }
+    else if (d.del) { if(!isBlankCard(cards[+d.del])&&!confirm("حذف الإنجاز ومرفقاته من المسودة؟"))return;cards.splice(+d.del, 1); S.formMsg = null; drawCards(); document.getElementById('add').focus({ preventScroll: true }); }
     else if (b.id === 'add') { cards.push(blankCard()); drawCards(); gotoField(cards.length - 1, 'title', 'start'); }
     else if (b.id === 'cancel') { if (leaveEdit()) goView('mine'); return; }
     else return;
@@ -686,7 +767,7 @@ function bindForm() {
   });
   /* Enter ينتقل للخانة التالية ولا يرسل النموذج */
   frm.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || e.isComposing || e.target.tagName !== 'INPUT') return;
+    if (e.key !== 'Enter' || e.isComposing || e.target.type==='file' || e.target.tagName !== 'INPUT') return;
     e.preventDefault();
     const all = Array.from(frm.querySelectorAll('input,textarea,select:not([disabled]),.pill:not([data-month]),#send'));
     const next = all[all.indexOf(e.target) + 1]; if (next) next.focus();
@@ -724,6 +805,7 @@ function deptErr(e, what) {
 async function submitForm() {
   const cards = formCards(), edit = S.edit;
   const bad = validateAll(cards);
+  cards.forEach((c,i)=>{if(c.pendingName)bad.push({i,f:'title',msg:'أعيدوا اختيار المرفق '+c.pendingName+' أو أزيلوه قبل التسجيل.'})});
   for (let i = 0; i < cards.length; i++) ['title', 'date', 'desc', 'docLink'].forEach(f => setFieldErr(i, f, ''));
   if (bad.length) {
     bad.forEach(b => { if (b.f === 'docLink' && !cards[b.i].open) setOpt(b.i, true); setFieldErr(b.i, b.f, b.msg); });
@@ -742,10 +824,9 @@ async function submitForm() {
     const col = S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems'), batch = S.db.batch();
     const used = cards.filter(c => !isBlankCard(c));
     if (used.some(c => c.highlight)) S.items.filter(x => x.highlight && !(edit && x.id === edit.id)).forEach(x => batch.update(col.doc(x.id), { highlight: false, updatedAt: Date.now() }));
-    if (edit) batch.update(col.doc(edit.id), cardPayload(used[0]));
-    else used.forEach(c => batch.set(col.doc(), Object.assign(cardPayload(c), {
-      dept: S.dept.k, deptName: S.dept.n, uid: S.user.uid, src: 'dept-link', createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    })));
+    if(edit)await writeCard(batch,col.doc(edit.id),used[0],S.items.find(x=>x.id===edit.id));
+    else for(const c of used)await writeCard(batch,col.doc(),c,null);
+    if(S.empty.has(S.dept.k))batch.delete(col.doc(EMPTY_ID));
     await batch.commit();
     const at = fmtStamp(Date.now());
     S.done = edit ? { t: 'حُفظ التعديل.', s: '«' + used[0].title.trim() + '» · ' + at } : { t: doneText(used.length), s: S.dept.n + ' · ' + at + '. الخانات جاهزة لإنجاز آخر، أو تُغلق الصفحة.' };
@@ -764,6 +845,8 @@ async function submitForm() {
 }
 /* التنقل بين الأقسام: يمسح الأخطاء القديمة ويحمي التعديل غير المحفوظ */
 function goView(v) {
+  if(S.busy)return;
+  if(S.view==='form' && v!=='form' && unsaved() && !confirm('مغادرة النموذج قبل التسجيل؟ ستبقى البيانات في هذه الصفحة، والمرفقات غير محفوظة عند إغلاقها.'))return;
   if (S.view === 'edit' && v !== 'edit' && !leaveEdit()) return;
   if (v === 'form') S.done = null;
   S.view = v; S.detail = null; S.err = ''; render(); window.scrollTo({ top: 0 });
@@ -827,8 +910,8 @@ function renderDash() {
       const l = linkOf[d.k];
       return '<div class="dept-cell"><button type="button" class="dept-card" data-idx="' + d.k + '"><span class="dno">' + String(i + 1).padStart(2, '0') + '</span>' +
         '<span class="dn">' + esc(d.n) + '</span><span class="big">' + mine.length + '</span>' +
-        '<span class="st">' + (mine.length ? (h ? '★ ' + esc(h.title) : 'سجّلت') : 'بانتظار التسجيل') + '</span></button>' +
-        (!mine.length && l ? '<a class="btn sm remind" href="' + esc(mailHref(d, l, true)) + '" aria-label="تذكير بالإيميل: ' + esc(d.n) + '">تذكير</a>' : '') + '</div>';
+        '<span class="st">' + (mine.length ? (h ? '★ ' + esc(h.title) : 'سجّلت') : S.empty.has(d.k)?'لا توجد إنجازات لهذا الربع':'بانتظار التسجيل') + '</span></button>' +
+        (!mine.length && !S.empty.has(d.k) && l ? '<a class="btn sm remind" href="' + esc(mailHref(d, l, true)) + '" aria-label="تذكير بالإيميل: ' + esc(d.n) + '">تذكير</a>' : '') + '</div>';
     }).join('') + '</div>' +
     '<section class="card"><h2>التسلسل الزمني للإنجازات</h2>' +
     (S.items.length ? '<div class="tl">' + sortedItems().map(x =>
@@ -871,6 +954,7 @@ function renderDetail() {
     (x.impact ? '<h2 id="d-impact">الأثر</h2><div class="pull">' + esc(x.impact) + '</div>' : '') +
     (x.numbers ? '<h2 id="d-numbers">بالأرقام</h2><div class="big-num">' + esc(x.numbers) + '</div>' : '') +
     ((x.partners || []).length ? '<h2 id="d-partners">الإدارات المشاركة</h2><p>' + esc(x.partners.map(deptName).join('، ')) + '</p>' : '') +
+    fileButtons(x) +
     (x.docLink ? '<h2>المستند الداعم</h2><p><a href="' + esc(x.docLink) + '" target="_blank" rel="noopener">فتح المستند</a></p>' : '') +
     '<div class="row no-print" style="margin-top:34px"><button type="button" class="btn sm danger" id="del">حذف الإنجاز</button></div>' +
     '</div></div></div>';
@@ -882,7 +966,7 @@ function renderDetail() {
   document.getElementById('back').onclick = () => { S.view = 'harvest'; S.detail = null; render(); };
   document.getElementById('del').onclick = async () => {
     if (!confirm('حذف إنجاز «' + x.title + '» نهائيًا؟')) return;
-    try { await S.db.doc(x._path).delete(); S.view = 'harvest'; S.detail = null; render(); toast('حُذف الإنجاز'); }
+    try { await removeItem(x); S.view = 'harvest'; S.detail = null; render(); toast('حُذف الإنجاز'); }
     catch (e) { S.err = errText(e, 'حذف الإنجاز'); render(); }
   };
 }
@@ -909,7 +993,7 @@ function renderLinks() {
     '<section class="card">' + DEPTS.map((d, di) => {
       const l = byDept[d.k]; const n = S.items.filter(x => x.dept === d.k).length;
       return '<div class="link-row"><span class="idx">' + String(di + 1).padStart(2, '0') + '</span><span class="dn">' + esc(d.n) + '</span>' +
-        (n ? '<span class="chip ok">سجّلت · ' + n + '</span>' : '<span class="chip wait">بانتظار التسجيل</span>') + '<span class="sp"></span>' +
+        (n ? '<span class="chip ok">سجّلت · ' + n + '</span>' : S.empty.has(d.k)?'<span class="chip ok">لا توجد إنجازات</span>':'<span class="chip wait">بانتظار التسجيل</span>') + '<span class="sp"></span>' +
         (l ? '<a class="btn sm' + (n ? '' : ' pri') + '" href="' + esc(mailHref(d, l, false)) + '" aria-label="إرسال بالإيميل: ' + esc(d.n) + '">إرسال بالإيميل</a>' +
           '<details class="more"><summary class="btn sm" aria-label="المزيد: ' + esc(d.n) + '">المزيد</summary><div class="menu">' +
           '<button type="button" data-copy-msg="' + esc(d.k) + '">نسخ الرسالة</button>' +
@@ -963,7 +1047,7 @@ function renderReport() {
     (wait.length ? '<p>لم تسجّل بعد: ' + esc(wait.map(d => d.n).join('، ')) + '</p>' : '<p>سجّلت كل الإدارات.</p>') + '</section>' +
     DEPTS.map(d => {
       const mine = S.items.filter(x => x.dept === d.k).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-      if (!mine.length) return '';
+      if (!mine.length) return S.empty.has(d.k)?'<p>'+esc(d.n)+' — لا توجد إنجازات لهذا الربع.</p>':'';
       return '<section class="card"><h2>' + esc(d.n) + '</h2>' + mine.map(x =>
         '<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>' + (x.highlight ? '★ ' : '') + esc(x.title) + '</b>' +
         '<div class="meta"><span>' + esc(fmtDate(x.date)) + '</span>' + (x.category ? '<span>' + esc(x.category) + '</span>' : '') +
@@ -985,7 +1069,7 @@ function renderReport() {
 /* ===== البدء ===== */
 function subscribeAdmin() {
   S.unsub.push(S.db.collectionGroup('hasadItems').onSnapshot(snap => {
-    S.items = snap.docs.map(d => Object.assign({ id: d.id, _path: d.ref.path }, d.data()));
+    acceptRecords(snap.docs.map(d => Object.assign({ id: d.id, _path: d.ref.path }, d.data())));
     S.itemErr = ''; S.loaded = true; render();
   }, e => { S.itemErr = errText(e, 'قراءة الإنجازات', 'تعذّرت قراءة الإنجازات: صلاحية مرفوضة (permission-denied) رغم الدخول بإيميل الموارد البشرية. غالبًا قواعد Firebase الخاصة بالحصاد لم تُنشر بعد بنسختها الأخيرة.'); render(); }));
   S.unsub.push(S.db.collection('hasadQ4_links').onSnapshot(snap => {
@@ -1002,12 +1086,13 @@ async function startDept() {
     document.title = 'حصاد قيمة — ' + S.dept.n;
     loadDraft(); render(); focusTitle();
     S.unsub.push(S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').onSnapshot({ includeMetadataChanges: true }, s2 => {
-      S.items = s2.docs.map(x => Object.assign({ id: x.id, _pending: !!(x.metadata && x.metadata.hasPendingWrites) }, x.data())); S.itemErr = ''; S.loaded = true; refreshDept();
+      acceptRecords(s2.docs.map(x => Object.assign({ id: x.id, _pending: !!(x.metadata && x.metadata.hasPendingWrites) }, x.data()))); S.itemErr = ''; S.loaded = true; refreshDept();
     }, e => { S.itemErr = deptErr(e, 'عرض إنجازات الإدارة المسجّلة'); refreshDept(); }));
   } catch (e) { S.err = deptErr(e, 'فتح صفحة الإدارة'); render(); }
 }
 /* وصول بيانات أثناء التعبئة يحدّث العدد والتنبيهات فقط، ولا يمس النموذج */
 function refreshDept() {
+  emptyUi();
   const box = document.getElementById('errs');
   if (!document.getElementById('frm') || !box) return render();
   const sel = focusSel(); renderHeader(); box.innerHTML = errBox();
@@ -1029,11 +1114,11 @@ function init() {
       if (!started) { started = true; startDept(); }
       return;
     }
-    S.unsub.forEach(f => f()); S.unsub = []; S.items = []; S.links = []; S.loaded = S.linksLoaded = false; S.itemErr = S.linkErr = '';
+    S.unsub.forEach(f => f()); S.unsub = []; S.items = []; S.empty.clear(); S.links = []; S.loaded = S.linksLoaded = false; S.itemErr = S.linkErr = '';
     if (isHasadAdminUser(u)) subscribeAdmin();
     render();
   });
-  window.addEventListener('beforeunload', e => { if (S.mode === 'dept' && S.busy) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (S.mode === 'dept' && unsaved()) { e.preventDefault(); e.returnValue = ''; } });
   /* قائمة «المزيد»: تُغلق بالضغط خارجها أو بمفتاح Esc */
   document.addEventListener('click', e => document.querySelectorAll('.more[open]').forEach(m => { if (!m.contains(e.target) || e.target.closest('.menu')) m.open = false; }));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.more[open]').forEach(m => { m.open = false; m.querySelector('summary').focus(); }); });

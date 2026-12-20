@@ -355,7 +355,13 @@ service cloud.firestore {
       return ['hr','finance','assets','ib','bd','safekeeping','ops','it','compliance','ceo'];
     }
     function hasadValid(d, dept) {
-      return d.keys().hasOnly(['dept','deptName','title','date','desc','impact','category','highlight','numbers','partners','docLink','uid','src','createdAt','updatedAt'])
+      return d.keys().hasOnly(['dept','deptName','title','date','desc','impact','category','highlight','numbers','partners','docLink','uid','src','createdAt','updatedAt','file'])
+        && (!('file' in d) || (d.file is map && d.file.keys().hasOnly(['name','size','parts'])
+          && d.file.name is string && d.file.name.size() <= 200
+          && d.file.name.lower().matches('^.+[.](pdf|png|jpg|jpeg|docx|xlsx|pptx)$')
+          && d.file.size is int && d.file.size > 0 && d.file.size <= 5242880
+          && d.file.parts is int && d.file.parts >= 1 && d.file.parts <= 8
+          && d.file.size <= d.file.parts * 655360 && d.file.size > (d.file.parts - 1) * 655360))
         && d.dept == dept && d.dept in hasadDepts()
         && d.deptName is string && d.deptName.size() <= 80
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 160
@@ -395,19 +401,38 @@ service cloud.firestore {
         allow list: if signedIn() && token.matches('^[a-f0-9]{48}$')
           && exists(/databases/$(database)/documents/hasadQ4_links/$(token));
         allow create: if signedIn() && token.matches('^[a-f0-9]{48}$')
-          && hasadValid(request.resource.data, linkDept())
+          && ((id == 'quarter-empty' && request.resource.data.keys().hasOnly(['dept','uid','createdAt','noAchievements'])
+                && request.resource.data.dept == linkDept() && request.resource.data.noAchievements == true)
+              || (id != 'quarter-empty' && hasadValid(request.resource.data, linkDept())))
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.createdAt == request.time;
         // التعديل والحذف لحامل الرابط (الإدارة نفسها) مع بقاء الإدارة وتاريخ الإنشاء والمنشئ كما هي،
         // أو لمسؤولة الحصاد للتصحيح
         allow update: if isHasadAdmin()
           || (signedIn() && token.matches('^[a-f0-9]{48}$')
-              && hasadValid(request.resource.data, linkDept())
+              && id != 'quarter-empty' && hasadValid(request.resource.data, linkDept())
               && request.resource.data.dept == resource.data.dept
               && request.resource.data.createdAt == resource.data.createdAt
               && request.resource.data.uid == resource.data.uid);
         allow delete: if isHasadAdmin()
           || (signedIn() && token.matches('^[a-f0-9]{48}$') && resource.data.dept == linkDept());
+        match /files/{part} {
+          function hasLink() {
+            return signedIn() && token.matches('^[a-f0-9]{48}$')
+              && exists(/databases/$(database)/documents/hasadQ4_links/$(token));
+          }
+          function parentAfter() {
+            return getAfter(/databases/$(database)/documents/hasadQ4_links/$(token)/hasadItems/$(id)).data;
+          }
+          allow get: if isHasadAdmin() || hasLink();
+          allow create, update: if hasLink() && id != 'quarter-empty'
+            && part.matches('^[0-7]$') && int(part) < parentAfter().file.parts
+            && request.resource.data.keys().hasOnly(['bytes'])
+            && request.resource.data.bytes is bytes
+            && request.resource.data.bytes.size() == (int(part) == parentAfter().file.parts - 1
+                ? parentAfter().file.size - int(part) * 655360 : 655360);
+          allow delete: if isHasadAdmin() || hasLink();
+        }
       }
     }
     // صفحة المسؤولة تقرأ إنجازات كل الإدارات مجمّعة، وتحذف عند الحاجة للتصحيح. لمسؤولة الحصاد فقط
