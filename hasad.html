@@ -1066,7 +1066,7 @@ function sharedForm(){
   by('hd').innerHTML='<span class="hd-logo"><img src="logo.png" alt="قيمة المالية">حصاد قيمة</span>';
   app().innerHTML='<div class="view narrow">'+hero('إنجازات الإدارات','اختاروا الإدارة وسجّلوا كل إنجاز وتاريخه.',true)+
     '<form id="simple"><fieldset class="plain" id="entry"><label class="f">الإدارة<select required id="team"><option value="">اختيار الإدارة</option>'+
-    DEPTS.map(d=>'<option value="'+d.k+'">'+esc(d.n)+'</option>').join('')+'</select></label>'+
+    DEPTS.filter(d=>d.k!=='ceo').map(d=>'<option value="'+d.k+'">'+esc(d.n)+'</option>').join('')+'</select></label>'+
     '<label class="zero"><input type="checkbox" id="zero"> لا توجد إنجازات لهذا الربع</label>'+
     '<div id="rows"></div><button class="add-ach" type="button" id="another">＋ إضافة إنجاز آخر</button>'+
     '<button class="btn pri" id="submitSimple">إرسال الإنجازات</button></fieldset><p role="status" id="feedback"></p></form></div>';
