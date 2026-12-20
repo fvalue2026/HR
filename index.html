@@ -27,7 +27,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=18"></script>
+<script src="proc-common.js?v=19"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -565,7 +565,7 @@ body.capturing{padding:0!important}
 /* ===== الثوابت (من النماذج الأصلية) ===== */
 const VAT_RATE = 0.15;
 const UNITS_PR = ['حبة','جهاز','علبة','وحدة','خدمة','أخرى'];
-const deptN = d => { const s=String(d||'').trim(); if (/رأس\s*المال\s*البشري|الموارد\s*البشري[ةه]|^hr$|human\s*(capital|resources)/i.test(s)) return 'الموارد البشرية والإدارية'; return (window.PROC && PROC.deptKey && PROC.deptKey(s)==='Business Development & CRM') ? 'تطوير الأعمال وعلاقات العملاء' : s; };  /* كل صيغ الموارد البشرية وBD ← اسمها الموحد في قائمة الإدارات التسع */
+const deptN = d => PROC.recordDeptName(d);
 const normDept = x => { if (x && x.dept) x.dept = deptN(x.dept); return x; };
 /* إدارات الشركة التسع من proc-common.js (نفس تقرير «تكاليف الإدارات»)، والأمر ينحسب على الإدارة الطالبة */
 const DEPTS_PO = (window.PROC && PROC.DEPTS) || ['الإدارة التنفيذية','المصرفية الاستثمارية','إدارة الأصول','العمليات وتقنية المعلومات','الموارد البشرية والإدارية','تطوير الأعمال وعلاقات العملاء','الالتزام ومكافحة غسل الأموال','المالية','الحفظ'];

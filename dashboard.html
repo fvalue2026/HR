@@ -26,10 +26,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=18"></script>
+<script src="proc-common.js?v=19"></script>
 <script src="exec-report.js?v=6"></script>
 <script src="vc-helio.js?v=2"></script>
-<script src="hr-app.js?v=94"></script>
+<script src="hr-app.js?v=95"></script>
 <script src="ben-common.js?v=3"></script>
 <script src="benefits.js?v=5"></script>
 <script src="onboarding.js?v=4"></script>
@@ -251,7 +251,7 @@ const spark = vals => { const v=vals.map(x=>Number(x)||0); if(v.length<2||!v.som
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p=>p.join(',')).join(' ')}"/><circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3"/></svg>`; };
 const int = n => Math.round(Number(n||0)).toLocaleString('en-US');
 const N = v => `<span class="num">${v}</span>`;
-const deptN = d => { const s=String(d||'').trim(); if (/رأس\s*المال\s*البشري|الموارد\s*البشري[ةه]|^hr$|human\s*(capital|resources)/i.test(s)) return 'الموارد البشرية'; return (window.PROC && PROC.deptKey && PROC.deptKey(s)==='Business Development & CRM') ? 'تطوير الأعمال وعلاقات العملاء' : s; };   // رأس المال البشري = الموارد البشرية، وBD = تطوير الأعمال وعلاقات العملاء
+const deptN = d => PROC.recordDeptName(d);
 const normDept = x => { if (x && x.dept) x.dept = deptN(x.dept); return x; };
 const today = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value])); return `${p.year}-${p.month}-${p.day}`; };
 const xd = v => { const d = XLSX.SSF.parse_date_code(v); return d ? `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}` : ''; };

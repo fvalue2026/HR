@@ -166,8 +166,7 @@ function dbErr(e) {
   return 'تعذّر الحفظ. الالتحقق من الاتصال وإعادة المحاولة.';
 }
 /* توحيد اسم إدارة الموارد البشرية (رأس المال البشري، الموارد البشريه، HR...) */
-const HR_DEPT = 'إدارة الموارد البشرية';
-const normDeptHR = d => { const s = String(d ?? '').trim(); if (/رأس\s*المال\s*البشري|الموارد\s*البشري[ةه]|^hr$|human\s*(capital|resources)/i.test(s)) return HR_DEPT; return (window.PROC && PROC.deptKey && PROC.deptKey(s) === 'Business Development & CRM') ? 'تطوير الأعمال وعلاقات العملاء' : s; }; // BD = تطوير الأعمال وعلاقات العملاء
+const normDeptHR = d => PROC.recordDeptName(d);
 const fixDept = r => { if (r && typeof r.dept === 'string' && r.dept) r.dept = normDeptHR(r.dept); return r; };
 async function save(col, rec, label) {
   const meta = COLS[col];
