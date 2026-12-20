@@ -700,8 +700,7 @@ function moveNavTab(nav, previous) {
   tab.setAttribute('aria-hidden', 'true');
   nav.appendChild(tab);
   nav.classList.add('flowing');
-  const duration = Math.min(460, 320 + Math.abs(distance) * 0.25);
-  const stretch = Math.min(40, Math.abs(distance) * 0.34);
+  const duration = 155;
   const navTop = nav.getBoundingClientRect().top;
   const items = Array.from(nav.querySelectorAll('a,button.grp'))
     .filter(item => item.offsetHeight)
@@ -716,10 +715,9 @@ function moveNavTab(nav, previous) {
       items.forEach(({item}) => item.classList.remove('over-tab'));
       return;
     }
-    const progress = 1 - Math.pow(1 - t, 3) * Math.cos(t * 2.1);
-    const extra = stretch * Math.pow(Math.sin(Math.PI * t), 2);
-    const top = previous.top + distance * progress - (distance < 0 ? extra : 0);
-    const height = previous.height + (current.offsetHeight - previous.height) * progress + extra;
+    const progress = 1 - (1 - t) ** 3;
+    const top = previous.top + distance * progress;
+    const height = previous.height + (current.offsetHeight - previous.height) * progress;
     tab.style.transform = 'translateY(' + top + 'px)';
     tab.style.height = height + 'px';
     items.forEach(({item, center}) => item.classList.toggle('over-tab', center >= top && center <= top + height));
@@ -736,19 +734,9 @@ function renderNav() {
     if (activeGroup) S.navGroup = activeGroup;
   }
   const nav = $('#nav');
-  const previousLink = nav.querySelector('a[aria-current="page"]');
-  const movingTab = nav.querySelector('.nav-ind');
-  const source = movingTab || previousLink;
-  const previous = previousLink && source.offsetHeight ? {
-    href: previousLink.getAttribute('href'),
-    moving: !!movingTab,
-    top: source.getBoundingClientRect().top - nav.getBoundingClientRect().top,
-    height: source.offsetHeight
-  } : null;
-  nav.classList.remove('flowing');
-  const a = i => i.sep ? `<div class="nav-sep" role="presentation">${esc(i.sep)}</div>` : i.href ? `<a href="${esc(i.href)}"${i.external ? ` target="_blank" rel="noopener noreferrer" title="${esc((i.d ? i.d + ' — ' : '') + 'يفتح في تبويب جديد')}"` : ''}>${ico(i.i)}<span>${esc(i.l)}</span><span class="ext" aria-hidden="true"${i.external ? ' style="margin-inline-start:2px"' : ''}>↗</span>${i.external ? '<span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">(يفتح في تبويب جديد)</span>' : ''}</a>`
-    : `<a href="#${i.k}" ${r === i.k ? 'aria-current="page"' : ''} title="${esc(i.d || '')}">${ico(i.i)}<span>${esc(i.l)}</span></a>`;
-  $('#nav').innerHTML = NAV.map(n => {
+  const a = i => i.sep ? `<div class="nav-sep" role="presentation">${esc(i.sep)}</div>` : i.href ? `<a href="${esc(i.href)}"${i.external ? ` target="_blank" rel="noopener noreferrer" aria-description="${esc(i.d || '')}"` : ''}>${ico(i.i)}<span>${esc(i.l)}</span><span class="ext" aria-hidden="true"${i.external ? ' style="margin-inline-start:2px"' : ''}>↗</span>${i.external ? '<span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">(يفتح في تبويب جديد)</span>' : ''}</a>`
+    : `<a href="#${i.k}" ${r === i.k ? 'aria-current="page"' : ''} aria-description="${esc(i.d || '')}">${ico(i.i)}<span>${esc(i.l)}</span></a>`;
+  const markup = NAV.map(n => {
     if (!n.items) return a(n);
     if (n.g === 'sys' && !S.isOwner) return '';
     if (ACC.isHidden(AREA_OF_GROUP[n.g])) return '';
@@ -756,17 +744,32 @@ function renderNav() {
     return `<button class="grp${activeGroup === n.g ? ' current-section' : ''}" data-grp="${n.g}" aria-expanded="${open}">${esc(n.l)}<span class="pm">${open ? '−' : '+'}</span></button>
       <div class="sub" ${open ? '' : 'hidden'}>${n.items.filter(i => !(i.k && ACC.isPageHidden && ACC.isPageHidden(i.k)) && !(i.k && ACC.canSeePage && !ACC.canSeePage(S.uid, i.k))).map(a).join('')}</div>`;
   }).join('');
-  $$('#nav .grp').forEach(b => b.onclick = () => {
-    const key = b.dataset.grp;
-    S.navGroup = S.navGroup === key ? '' : key;
-    lsSet('vc-hr-group', S.navGroup);
-    renderNav();
-    $('#nav [data-grp="' + key + '"]')?.focus({preventScroll:true});
-  });
-  $$('#nav a').forEach(x => x.addEventListener('click', () => { $('#side').classList.toggle('open', false);
-    const sc = document.getElementById('sideScrim'); if (sc) sc.classList.remove('on');
-    $('#menuB').setAttribute('aria-expanded', String(!matchMedia('(max-width:900px)').matches && !document.body.classList.contains('nav-hidden'))); }));
-  moveNavTab(nav, previous);
+  // Keep the sidebar intact on background updates, including during a slide.
+  if (nav._markup !== markup) {
+    const previousLink = nav.querySelector('a[aria-current="page"]');
+    const movingTab = nav.querySelector('.nav-ind');
+    const source = movingTab || previousLink;
+    const previous = previousLink && source.offsetHeight ? {
+      href: previousLink.getAttribute('href'),
+      moving: !!movingTab,
+      top: source.getBoundingClientRect().top - nav.getBoundingClientRect().top,
+      height: source.offsetHeight
+    } : null;
+    nav.classList.remove('flowing');
+    nav.innerHTML = markup;
+    nav._markup = markup;
+    $$('#nav .grp').forEach(b => b.onclick = () => {
+      const key = b.dataset.grp;
+      S.navGroup = S.navGroup === key ? '' : key;
+      lsSet('vc-hr-group', S.navGroup);
+      renderNav();
+      $('#nav [data-grp="' + key + '"]')?.focus({preventScroll:true});
+    });
+    $$('#nav a').forEach(x => x.addEventListener('click', () => { $('#side').classList.toggle('open', false);
+      const sc = document.getElementById('sideScrim'); if (sc) sc.classList.remove('on');
+      $('#menuB').setAttribute('aria-expanded', String(!matchMedia('(max-width:900px)').matches && !document.body.classList.contains('nav-hidden'))); }));
+    moveNavTab(nav, previous);
+  }
   /* بطاقة المستخدم أعلى القائمة: أول حرف من الاسم، والاسم، والإيميل */
   const me = $('#nvMe');
   if (me && S.uid) { const nm = (ACC.nameOf && ACC.nameOf(S.uid)) || S.uid.split('@')[0]; me.innerHTML = `<div class="nv-av" aria-hidden="true">${esc([...nm][0] || '')}</div><b>${esc(nm)}</b><small>${esc(S.uid)}</small>`; }
