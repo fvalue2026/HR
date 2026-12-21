@@ -218,6 +218,50 @@ table.vd td{vertical-align:middle}
 <link rel="stylesheet" href="vc-polish.css?v=1">
 <link rel="stylesheet" href="vc-toasts.css?v=2">
 <script defer src="vc-splash.js?v=2" data-mode="full"></script>
+<style>
+@media screen {
+  .split > * { min-width:0 }
+  .split > .clist + div { container:cust-detail / inline-size }
+  #txf .df, #txf :is(input,select) { min-width:0 }
+  #txf .ic-link[hidden] { display:none }
+  #txf .ic-link select { min-width:min(200px,100%)!important }
+  .cust-ledger td:first-child { white-space:nowrap }
+}
+@media screen and (max-width:1350px) {
+  .split { grid-template-columns:minmax(0,1fr) }
+  .split .clist { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:stretch }
+  .split .clist .note { grid-column:1/-1;margin:0 }
+  .split .citem { min-width:0;overflow-wrap:anywhere }
+}
+@media screen and (min-width:901px) and (max-width:1150px) {
+  .app header.top:not(header .top) { flex-wrap:wrap;gap:8px;padding:10px 16px!important }
+  .app header.top #topT { flex:1 0 auto }
+  .app header.top #gq { flex:1 1 100%;order:9;max-width:none;min-width:0 }
+}
+@container cust-detail (width < 1120px) {
+  #txf { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  #txf .span3 { grid-column:1/-1 }
+  #txf .span2 { grid-column:span 1;flex-wrap:wrap }
+}
+@container cust-detail (width < 590px) {
+  #txf { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #txf .df:first-child, #txf .span2 { grid-column:1/-1 }
+  #cust-search,#cust-filter { flex:1 1 160px;min-width:0 }
+}
+@container cust-detail (width < 390px) {
+  #txf { grid-template-columns:minmax(0,1fr) }
+}
+@container cust-detail (width < 790px) {
+  #main .cust-ledger, #main .cust-ledger tbody { display:block;width:100%;min-width:0 }
+  .cust-ledger tr:first-child { position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden }
+  .cust-ledger [data-cust-type] { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 0;border-bottom:1px solid var(--line) }
+  #main .cust-ledger [data-cust-type] td { display:block;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:right;direction:rtl;padding:0;border:0 }
+  .cust-ledger td[data-label]::before { content:attr(data-label);display:block;color:var(--muted);font-size:12px }
+  .cust-ledger td:nth-child(2) { grid-column:1/-1;grid-row:2 }
+  .cust-ledger td:last-child { grid-column:1/-1 }
+  .cust-ledger td:last-child:empty { display:none!important }
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -1309,9 +1353,9 @@ function vCust(){
     ${Object.entries(TYPES).map(([id,title])=>`<option value="${id}" ${D.custType===id?'selected':''}>${title}</option>`).join('')}</select></div>
     <p class="sub" id="cust-count" aria-live="polite"></p>
 
-    ${k.tx.length?`<div class="tw"><table><tr><th>التاريخ</th><th>الوصف</th><th>النوع</th><th>التصنيف</th><th>الفاتورة</th><th class="n">المبلغ</th><th></th></tr>
-    ${k.tx.slice().reverse().map(t=>`<tr data-cust-type="${esc(t.type)}" data-cust-search="${esc(invoiceKey([t.desc,t.invoice,t.empName,t.cat].join(' ')))}"><td>${N(ymd(t.date))}</td><td>${esc(t.desc)}${t.empName?`<small style="display:block;color:var(--mut)">${esc(t.empName)}</small>`:''}</td><td>${TYPES[t.type]||esc(t.type)}</td><td>${t.type==='exp'||t.type==='fin'?esc(t.cat||''):'—'}${t.icLink&&t.cat===IC_CAT?(t.icDupOf?' <span class="chip mut" title="مربوطة كنسخة من حركة صرف أو أمر شراء، فلا تُحتسب مرتين في ميزانية التواصل">مربوطة · بلا ازدواج</span>':' <span class="chip occ" title="تطلع في مصروفات التواصل الداخلي وتنحسب في ميزانيتهم">مربوطة</span>'):''}</td><td>${custodyInvoiceCell(invoices,t)}</td>
-      <td class="n">${N(money(t.amount))}</td><td class="n">${canEdit?`<button class="btn sm" data-edit="${esc(t.id)}">تعديل</button>`:''} ${D.owner?`<button class="btn sm bad" data-del="${esc(t.id)}">حذف</button>`:''}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه حركات بعد</div>'}
+    ${k.tx.length?`<div class="tw"><table class="cust-ledger"><tr><th>التاريخ</th><th>الوصف</th><th>النوع</th><th>التصنيف</th><th>الفاتورة</th><th class="n">المبلغ</th><th></th></tr>
+    ${k.tx.slice().reverse().map(t=>`<tr data-cust-type="${esc(t.type)}" data-cust-search="${esc(invoiceKey([t.desc,t.invoice,t.empName,t.cat].join(' ')))}"><td data-label="التاريخ">${N(ymd(t.date))}</td><td data-label="الوصف">${esc(t.desc)}${t.empName?`<small style="display:block;color:var(--mut)">${esc(t.empName)}</small>`:''}</td><td data-label="النوع">${TYPES[t.type]||esc(t.type)}</td><td data-label="التصنيف">${t.type==='exp'||t.type==='fin'?esc(t.cat||''):'—'}${t.icLink&&t.cat===IC_CAT?(t.icDupOf?' <span class="chip mut" title="مربوطة كنسخة من حركة صرف أو أمر شراء، فلا تُحتسب مرتين في ميزانية التواصل">مربوطة · بلا ازدواج</span>':' <span class="chip occ" title="تطلع في مصروفات التواصل الداخلي وتنحسب في ميزانيتهم">مربوطة</span>'):''}</td><td data-label="الفاتورة">${custodyInvoiceCell(invoices,t)}</td>
+      <td data-label="المبلغ" class="n">${N(money(t.amount))}</td><td class="n">${canEdit?`<button class="btn sm" data-edit="${esc(t.id)}">تعديل</button>`:''} ${D.owner?`<button class="btn sm bad" data-del="${esc(t.id)}">حذف</button>`:''}</td></tr>`).join('')}</table></div>`:'<div class="empty">ما فيه حركات بعد</div>'}
    </div></div></div>`;
 }
 
