@@ -625,37 +625,44 @@
      deptKey يرجّع المفتاح الإنجليزي للإدارة من أي اسم: الجديد، أو القديم في قائمة أوامر الشراء، أو المكتوب يدويًا. */
   const DEPT_LIST = [
     ['Executive Management', 'الإدارة التنفيذية'], ['Investment Banking', 'المصرفية الاستثمارية'], ['Assets', 'إدارة الأصول'],
-    ['Operations & IT', 'العمليات وتقنية المعلومات'], ['HR & Administration', 'الموارد البشرية والإدارية'],
+    ['Operations & IT', 'العمليات وتقنية المعلومات'], ['HR & Administration', 'الموارد البشرية'],
     ['Business Development & CRM', 'تطوير الأعمال وعلاقات العملاء'], ['Compliance & AML', 'الالتزام ومكافحة غسل الأموال'],
     ['Finance', 'المالية'], ['Custody', 'الحفظ']];
   const DEPTS = DEPT_LIST.map(d => d[1]);
-  /* الأسماء القديمة في قائمة أوامر الشراء ← إدارة التقرير. «الشؤون القانونية» ما لها مقابل بعد، فتطلع «غير مربوطة» */
-  const DEPT_OLD = { 'الموارد البشرية': 'HR & Administration', 'المشتريات': 'HR & Administration', 'تقنية المعلومات': 'Operations & IT', 'العمليات': 'Operations & IT',
-    'الالتزام والمخاطر': 'Compliance & AML', 'التسويق': 'Business Development & CRM', 'خدمة العملاء': 'Business Development & CRM',
-    'BD': 'Business Development & CRM', 'BDM': 'Business Development & CRM', 'Business Development': 'Business Development & CRM', 'Business Development Manager': 'Business Development & CRM', 'علاقات العملاء': 'Business Development & CRM' };
-  const dnorm = v => String(v == null ? '' : v).trim().toLowerCase().replace(/[ً-ٰٟ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ');
-  const DEPT_KW = [['Custody', /حفظ|custody/], ['Assets', /اصول|assets?\b|asset management/], ['Investment Banking', /استثمار|مصرفي|investment/],
-    ['Executive Management', /تنفيذي|executive|ceo/], ['Compliance & AML', /التزام|امتثال|مخاطر|غسل|compliance|aml/],
-    ['Business Development & CRM', /تطوير|تسويق|عملاء|business dev|crm|marketing/], ['Operations & IT', /تقنيه|عمليات|\bit\b|operations|تكنولوج/],
-    ['HR & Administration', /موارد|مشتريات|راس\s*المال\s*البشري|اداريه|شؤون اداريه|\bhr\b|human|admin|procurement|\bpurchasing\b/], ['Finance', /مالي|محاسب|finance|account/]];
-  function deptKey(name) {
-    const n = dnorm(name); if (!n) return '';
-    const hit = DEPT_LIST.find(d => dnorm(d[0]) === n || dnorm(d[1]) === n); if (hit) return hit[0];
-    const old = Object.keys(DEPT_OLD).find(k => dnorm(k) === n); if (old) return DEPT_OLD[old];
-    if (/قانوني|legal/.test(n)) return '';
-    /* «تطوير الأعمال وعلاقات العملاء» و«BD» و«BDM» إدارة واحدة بأي طريقة كتابة */
-    if (/(^|[\s&/\-])(bdm|b[\s.\-]?d[\s.\-]?m\.?|bd|b\.?\s?d\.?)($|[\s&/\-])/.test(n) || /business\s*(development|dev\b)/.test(n)) return 'Business Development & CRM';
-    const kw = DEPT_KW.find(([, re]) => re.test(n)); return kw ? kw[0] : '';
+  // One directory for forms, filters, imports and reports. Only match complete department names.
+  const aliases = {
+    'Executive Management': ['الرئيس التنفيذي','نائب الرئيس التنفيذي','مكتب الرئيس التنفيذي','مكتب نائب الرئيس التنفيذي','التنفيذية','الإدارة العليا','إدارة تنفيذية','CEO','Deputy CEO','CEO Office','Executive Office','Executive'],
+    'Investment Banking': ['الاستثمارات المصرفية','الاستثمار البنكي','الاستثمار المصرفي','المصرفية الاستثمارية','مصرفية الاستثمار','الخدمات المصرفية الاستثمارية','المصرفية','IB','IBD','Investment Banking Services','Investment Banking Division'],
+    'Assets': ['Asset','الأصول','إدارة الاصول','الأصول والصناديق','Asset Management','Assets Management','AM','AMD'],
+    'Operations & IT': ['تقنية المعلومات','تقنية المعلومات والعمليات','العمليات','عمليات','العمليات والتقنية','التقنية','نظم المعلومات','IT','Information Technology','Operations','Ops','Ops & IT','العمليات و تقنية المعلومات','العمليات وتكنولوجيا المعلومات','IT & Operations','Operations & Information Technology'],
+    'HR & Administration': ['المشتريات','الموارد البشرية والإدارية','الموارد البشرية والشؤون الادارية والمشتريات','الموارد البشرية والخدمات الإدارية','المشتريات والموارد البشرية','الموارد البشرية والشؤون الإدارية','الموارد البشرية والمشتريات','الشؤون الإدارية','الخدمات الإدارية','رأس المال البشري','شؤون الموظفين','الموارد البشرية والشئون الإدارية','HR','HR & Admin','HR & Procurement','Human Resources','Human Capital','Human Resources & Administration','Human Resources & Admin','Procurement','Purchasing','Administration','Admin'],
+    'Business Development & CRM': ['تطوير الأعمال','تطوير الاعمال وادارة علاقات العملاء','تطوير الأعمال وخدمة العملاء','التسويق','خدمة العملاء','علاقات العملاء','BD','BDM','BD & CRM','Business Development','Business Development Manager','Business Dev','Business Development & Client Relations','Business Development & Customer Relations','CRM','Marketing'],
+    'Compliance & AML': ['الالتزام','المطابقة والالتزام','المطابقة والالتزام ومكافحة غسل الاموال وتمويل الارهاب','الالتزام والمطابقة','الالتزام والمخاطر','المطابقة والالتزام ومكافحة غسل الأموال','الالتزام ومكافحة غسيل الأموال','المطابقة والالتزام ومكافحة غسيل الأموال','الامتثال','مكافحة غسل الأموال','Compliance','AML','Compliance & Anti Money Laundering'],
+    'Finance': ['الإدارة المالية','الماليه','المحاسبة','الحسابات','الشؤون المالية','المالية والمحاسبة','Accounting','Accounts','Financial','Finance & Accounting'],
+    'Custody': ['خدمات الحفظ','حفظ','Custodian','Custody Services']
+  };
+  const dnorm = value => String(value ?? '').normalize('NFKC').toLowerCase()
+    .replace(/[\u0640\u064b-\u065f\u0670\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'')
+    .replace(/[إأآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
+    .replace(/\b(?:department|dept|and)\b/g,' ').replace(/[.\s&/,_،()\-]+/g,'')
+    .replace(/^(اداره|قسم)/,'');
+  const departmentIndex = new Map();
+  for (const [key, label] of DEPT_LIST) {
+    for (const alias of [key, label, ...aliases[key]]) departmentIndex.set(dnorm(alias),key);
   }
-  // Keep unrelated legacy labels intact in request forms and department reports.
-  function recordDeptName(value) {
+  function deptKey(value) {
     const name = String(value ?? '').trim();
-    const key = deptKey(name);
-    return key === 'HR & Administration' || key === 'Business Development & CRM' ? deptAr(key) : name;
+    const exact = departmentIndex.get(dnorm(name));
+    if (exact) return exact;
+    // Accept bilingual labels only when both parts refer to the same department.
+    const parts = name.split(/[()\/|–—-]/).map(s=>s.trim()).filter(Boolean);
+    const keys = parts.map(part=>departmentIndex.get(dnorm(part)));
+    return keys.length > 1 && keys[0] && keys.every(k=>k===keys[0]) ? keys[0] : '';
   }
   const deptAr = key => (DEPT_LIST.find(d => d[0] === key) || [, key])[1];
   /* الاسم الموحد للعرض والتجميع: أي صيغة معروفة ترجع لاسم الإدارة العربي، وغير المعروف يبقى كما كُتب */
-  const deptName = name => { const k = deptKey(name); return k ? deptAr(k) : String(name == null ? '' : name).trim(); };
+  const deptName = name => { const k = deptKey(name); return k ? deptAr(k) : String(name ?? '').trim(); };
+  const deptOptions = (extra = []) => [...new Set([...DEPTS, ...extra.map(deptName).filter(Boolean)])];
 
   function hasQuoteExemption(order) {
     const exemption = order?.quoteExemption;
@@ -858,7 +865,8 @@
     deptKey,
     deptAr,
     deptName,
-    recordDeptName,
+    recordDeptName: deptName,
+    deptOptions,
     isRecurring,
     RECUR_FREQ,
     recurringOrders,

@@ -27,7 +27,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js"></script>
 <script src="access.js?v=5"></script>
-<script src="proc-common.js?v=19"></script>
+<script src="proc-common.js?v=20"></script>
 <style>
 :root{
   --purple:#442182; --purple-mid:#5a3399; --purple-light:#7a55bb; --purple-pale:#ede8f8;
@@ -568,7 +568,7 @@ const UNITS_PR = ['حبة','جهاز','علبة','وحدة','خدمة','أخرى
 const deptN = d => PROC.recordDeptName(d);
 const normDept = x => { if (x && x.dept) x.dept = deptN(x.dept); return x; };
 /* إدارات الشركة التسع من proc-common.js (نفس تقرير «تكاليف الإدارات»)، والأمر ينحسب على الإدارة الطالبة */
-const DEPTS_PO = (window.PROC && PROC.DEPTS) || ['الإدارة التنفيذية','المصرفية الاستثمارية','إدارة الأصول','العمليات وتقنية المعلومات','الموارد البشرية والإدارية','تطوير الأعمال وعلاقات العملاء','الالتزام ومكافحة غسل الأموال','المالية','الحفظ'];
+const DEPTS_PO = PROC.DEPTS;
 const PAY_TERMS = ['فوري عند الاستلام','30 يوم','45 يوم','60 يوم','دفعة مقدمة 50%'];
 const DELIV_METHODS = ['توصيل للمقر','استلام من المورد','شحن دولي'];
 const PO_CATS = ['التشغيل اليومي','المرافق والاتصالات','التقنية والاشتراكات','بدلات وخدمات الموظفين','الرسوم الحكومية والمهنية','الضيافة الرسمية','الهوية والمطبوعات','الأصول والأجهزة (غير متكرر)','أخرى / خارج الميزانية','التواصل الداخلي'];
@@ -1102,7 +1102,7 @@ async function savePastEval(p,o,date,val,note){
     }
     tx.update(prRef,{evalReady:ready});
     tx.set(evRef,{prId:p.id,prNo:ready.prNo,poId:o.id,poNo:ready.poNo,vendor:ready.vendor,
-      dept:pr.dept||po.dept||'',requesterId:pr.requesterId||'',receiptDate:ready.receiptDate,
+      dept:PROC.deptName(pr.dept||po.dept||''),requesterId:pr.requesterId||'',receiptDate:ready.receiptDate,
       overall:val.overall,speed:val.speed,quality:val.quality,note:note.trim().slice(0,500),
       at,updatedAt:now,source:'historical',enteredBy:S.uid,enteredAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
@@ -1232,7 +1232,7 @@ async function markEvalReady(o, receiptDate){
         receiptDate:receiptDate || previous.receiptDate || today(), token, at:previous.at || Date.now()
       };
       const {token:unused, ...fields} = ready;
-      tx.set(link,{...fields,prId,dept:pr.dept || o.dept || '',requesterId:pr.requesterId || '',updatedAt:Date.now()});
+      tx.set(link,{...fields,prId,dept:PROC.deptName(pr.dept || o.dept || ''),requesterId:pr.requesterId || '',updatedAt:Date.now()});
       tx.update(ref,{evalReady:ready});
       return {...ready,url:evalLinkUrl(token)};
     });
@@ -1312,7 +1312,7 @@ function bindEvalLink(){
           tx.update(linkRef,{submittedAt:now});
           return;
         }
-        tx.set(S.db.doc('proc_eval/'+l.prId),{prId:l.prId,prNo:l.prNo||'',poId:l.poId||'',poNo:l.poNo||'',token:l.token,vendor:l.vendor||'',dept:l.dept||'',
+        tx.set(S.db.doc('proc_eval/'+l.prId),{prId:l.prId,prNo:l.prNo||'',poId:l.poId||'',poNo:l.poNo||'',token:l.token,vendor:l.vendor||'',dept:PROC.deptName(l.dept||''),
           requesterId:l.requesterId||'',receiptDate:l.receiptDate||'',overall:val.overall,speed:val.speed,quality:val.quality,
           note:document.getElementById('ev-note').value.trim().slice(0,500),at:now,updatedAt:now});
         tx.update(linkRef,{submittedAt:now,updatedAt:now});
@@ -2009,7 +2009,7 @@ async function savePDF(btn,mode){
 }
 </script>
 <script src="po-docs.js?v=9"></script>
-<script src="po-phase2.js?v=17"></script>
+<script src="po-phase2.js?v=18"></script>
 <script src="po-ui.js?v=4"></script>
 </body>
 </html>
