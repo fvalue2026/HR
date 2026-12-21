@@ -145,7 +145,7 @@
   <div class="exec-head">
    <div>
     <h1>تقرير المشتريات التنفيذي</h1>
-    <div class="exec-mut">قيمة المالية · إدارة الموارد البشرية والمشتريات</div>
+    <div class="exec-mut">قيمة المالية · الموارد البشرية</div>
     <span class="exec-per">${esc(d.label)}</span>
    </div>
    <div class="exec-brand"><img src="${esc(d.logo)}" alt="قيمة المالية"><div class="ar">قيمة المالية</div><div class="en">Value Capital</div></div>
@@ -218,7 +218,7 @@
  <div class="exec-content">
   <div class="exec-head">
    <div><h1>تقرير تكاليف الإدارات التنفيذي</h1>
-    <div class="exec-mut">قيمة المالية · إدارة الموارد البشرية والمشتريات</div>
+    <div class="exec-mut">قيمة المالية · الموارد البشرية</div>
     <span class="exec-per">${esc(d.label)}</span></div>
    <div class="exec-brand"><img src="${esc(d.logo)}" alt="قيمة المالية"><div class="ar">قيمة المالية</div><div class="en">Value Capital</div></div>
   </div>
