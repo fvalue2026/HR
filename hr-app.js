@@ -661,7 +661,7 @@ function shell() {
   const side = $('#side'), mb = $('#menuB');
   const scrim = document.createElement('div'); scrim.id = 'sideScrim'; scrim.setAttribute('aria-hidden', 'true');
   document.body.appendChild(scrim);
-  const mqMobile = matchMedia('(max-width:900px)');
+  const mqMobile = matchMedia('(max-width:1200px)');
   const navHidden = () => document.body.classList.contains('nav-hidden');
   const syncMenuBtn = () => {
     const open = mqMobile.matches ? side.classList.contains('open') : !navHidden();
@@ -688,7 +688,7 @@ function moveNavTab(nav, previous) {
   if (!previous || !current || !current.offsetHeight ||
       (previous.href === current.getAttribute('href') && !previous.moving) ||
       matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      matchMedia('(max-width:900px)').matches || document.body.classList.contains('nav-hidden')) return;
+      matchMedia('(max-width:1200px)').matches || document.body.classList.contains('nav-hidden')) return;
 
   nav.querySelectorAll('.sub').forEach(group => { group.style.animation = 'none'; });
   const target = current.getBoundingClientRect().top - nav.getBoundingClientRect().top;
@@ -766,7 +766,7 @@ function renderNav() {
     });
     $$('#nav a').forEach(x => x.addEventListener('click', () => { $('#side').classList.toggle('open', false);
       const sc = document.getElementById('sideScrim'); if (sc) sc.classList.remove('on');
-      $('#menuB').setAttribute('aria-expanded', String(!matchMedia('(max-width:900px)').matches && !document.body.classList.contains('nav-hidden'))); }));
+      $('#menuB').setAttribute('aria-expanded', String(!matchMedia('(max-width:1200px)').matches && !document.body.classList.contains('nav-hidden'))); }));
     moveNavTab(nav, previous);
   }
   /* بطاقة المستخدم أعلى القائمة: أول حرف من الاسم، والاسم، والإيميل */
