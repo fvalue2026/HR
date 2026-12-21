@@ -280,15 +280,17 @@ const DEPTS = [
   { k: 'ib', n: 'المصرفية الاستثمارية' },
   { k: 'bd', n: 'تطوير الأعمال' },
   { k: 'safekeeping', n: 'الحفظ' },
-  { k: 'ops', n: 'العمليات' },
-  { k: 'it', n: 'تقنية المعلومات' },
+  { k: 'ops', n: 'العمليات وتقنية المعلومات' },
   { k: 'compliance', n: 'الالتزام ومكافحة غسل الأموال' },
   { k: 'ceo', n: 'مكتب الرئيس التنفيذي' }
 ];
+const activeDepts = DEPTS.filter(d => d.k !== 'ceo');
+const deptKey = k => k === 'it' ? 'ops' : k;
+const partnerKeys = (keys, own) => [...new Set((keys || []).map(deptKey))].filter(k => k !== deptKey(own));
 const CATS = ['استراتيجي', 'مالي', 'تحسين الإجراءات', 'التحول الرقمي والأتمتة', 'إطلاق منتج أو خدمة', 'شراكات واتفاقيات', 'الامتثال والحوكمة', 'تطوير رأس المال البشري', 'أخرى'];
 const MONTHS = [{ m: 10, n: 'أكتوبر', d: 31 }, { m: 11, n: 'نوفمبر', d: 30 }, { m: 12, n: 'ديسمبر', d: 31 }];
-const deptName = k => (DEPTS.find(d => d.k === k) || {}).n || k || '';
-const deptIdx = k => Math.max(0, DEPTS.findIndex(d => d.k === k));
+const deptName = k => (DEPTS.find(d => d.k === deptKey(k)) || {}).n || k || '';
+const deptIdx = k => Math.max(0, DEPTS.findIndex(d => d.k === deptKey(k)));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function fmtDate(iso) {
   const p = String(iso || '').split('-').map(Number);
@@ -340,8 +342,8 @@ function todayIso() { const d = new Date(); return d.getFullYear() + '-' + pad2(
 function fmtTime(ms) { const d = new Date(ms), h = d.getHours(); return (h % 12 || 12) + ':' + pad2(d.getMinutes()) + (h < 12 ? ' ص' : ' م'); }
 function fmtStamp(ms) { const d = new Date(ms); return fmtDate(d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())) + '، ' + fmtTime(ms); }
 function statsOf(items) {
-  const done = new Set([...items.map(x => x.dept), ...S.empty]);
-  return { total: items.length, doneCount: done.size, pct: Math.round(done.size / DEPTS.length * 100), done };
+  const done = new Set([...items.map(x => x.dept), ...S.empty].map(deptKey).filter(k => activeDepts.some(d => d.k === k)));
+  return { total: items.length, doneCount: done.size, pct: Math.round(done.size / activeDepts.length * 100), done };
 }
 function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
 function csvText(items) {
@@ -355,12 +357,12 @@ function csvText(items) {
 function summaryText(items) {
   const s = statsOf(items);
   const lines = ['حصاد قيمة — إنجازات الربع الرابع 2026',
-    'إجمالي الإنجازات: ' + s.total + ' · الإدارات التي سجّلت: ' + s.doneCount + ' من ' + DEPTS.length + ' (' + s.pct + '%)', '', 'أبرز الإنجازات:'];
+    'إجمالي الإنجازات: ' + s.total + ' · الإدارات التي سجّلت: ' + s.doneCount + ' من ' + activeDepts.length + ' (' + s.pct + '%)', '', 'أبرز الإنجازات:'];
   DEPTS.forEach(d => {
     const h = items.find(x => x.dept === d.k && x.highlight) || items.filter(x => x.dept === d.k).sort((a, b) => (a.date || '').localeCompare(b.date || ''))[0];
     if (h) lines.push('- ' + d.n + ': ' + h.title + ' (' + fmtDate(h.date) + ')');
   });
-  const wait = DEPTS.filter(d => !s.done.has(d.k));
+  const wait = activeDepts.filter(d => !s.done.has(d.k));
   lines.push('', wait.length ? 'لم تسجّل بعد: ' + wait.map(d => d.n).join('، ') : 'سجّلت كل الإدارات.');
   return lines.join('\n');
 }
@@ -453,6 +455,8 @@ function render() {
 /* النموذج لا يُعاد رسمه أثناء التعبئة: كل اختيار يحدّث جزأه فقط، حتى لا تضيع الكتابة أو التركيز. */
 const EMPTY_ID = 'quarter-empty';
 function acceptRecords(records) {
+  // Keep legacy link keys for writes. Group the two departments only in the admin view.
+  records = records.map(x => ({...x, dept:S.mode === 'admin' ? deptKey(x.dept) : x.dept, partners:partnerKeys(x.partners,x.dept)}));
   records=records.map(x=>x.noAchievements?{...x,id:EMPTY_ID}:x._path?.startsWith('hasadQ4_inbox/')?{...x,title:x.desc.length>75?x.desc.slice(0,72)+'…':x.desc,impact:'',partners:[],category:''}:x);
   S.items = records.filter(x => x.id !== EMPTY_ID);
   S.empty = new Set(records.filter(x => x.id === EMPTY_ID && !S.items.some(y => y.dept === x.dept)).map(x => x.dept));
@@ -536,7 +540,7 @@ function loadDraft() {
     const d = JSON.parse(localStorage.getItem(draftKey()) || 'null');
     if (!Array.isArray(d) || !d.length) return;
     const cards = d.map(c => Object.assign(blankCard(), c));
-    cards.forEach(c => { if (!c.month) c.month = defaultMonth(); });
+    cards.forEach(c => { c.partners=partnerKeys(c.partners,S.dept.k); if (!c.month) c.month = defaultMonth(); });
     if (cards.every(isBlankCard)) return;
     S.cards = cards; S.draftAt = +localStorage.getItem(draftKey() + '-at') || 0; S.restored = true;
   } catch (e) {}
@@ -592,7 +596,7 @@ function optHtml(c, i) {
     CATS.map(cat => pillBtn(c.category === cat, 'cat', i + ':' + cat, cat)).join('') + '</div></div>' +
     fieldHtml(i, 'numbers', 'الإنجاز بالأرقام', false, '', '<input type="text" ' + ctl(i, 'numbers') + ' maxlength="200" placeholder="مثال: توفير 15% أو خدمة 40 موظفًا" value="' + esc(c.numbers) + '">') +
     '<div class="f" role="group" aria-labelledby="g-' + i + '-par"><span id="g-' + i + '-par">الإدارات المشاركة</span><div class="pills">' +
-    DEPTS.filter(d => d.k !== S.dept.k).map(d => pillBtn(c.partners.includes(d.k), 'partner', i + ':' + d.k, d.n)).join('') + '</div></div>' +
+    activeDepts.filter(d => d.k !== deptKey(S.dept.k)).map(d => pillBtn(c.partners.includes(d.k), 'partner', i + ':' + d.k, d.n)).join('') + '</div></div>' +
     fieldHtml(i, 'docLink', 'رابط مستند داعم', false, '', '<input type="url" dir="ltr" style="text-align:left" ' + ctl(i, 'docLink') + ' maxlength="500" placeholder="https://…" value="' + esc(c.docLink) + '">') +
     '<label class="switch"><input type="checkbox" data-i="' + i + '" data-f="highlight"' + (c.highlight ? ' checked' : '') + '> ★ أبرز إنجاز للإدارة (واحد فقط)</label>';
 }
@@ -904,11 +908,11 @@ function renderDash() {
   app().innerHTML = '<div class="view">' + hero('لوحة المتابعة', 'إنجازات الإدارات في الربع الرابع 2026، تصل هنا فور تسجيلها من رابط الموظفين الموحّد.') + errBox() +
     '<p><a class="btn sm" target="_blank" rel="noopener" href="'+esc(sharedLink())+'">فتح رابط الموظفين الموحّد</a></p>' +
     '<div class="sumline"><span><span class="n" data-count="' + s.total + '">0</span> <span class="t">إنجازًا مسجلًا</span></span>' +
-    '<span><span class="n" data-count="' + s.doneCount + '">0</span> <span class="t">من ' + DEPTS.length + ' إدارات سجّلت</span></span>' +
+    '<span><span class="n" data-count="' + s.doneCount + '">0</span> <span class="t">من ' + activeDepts.length + ' إدارات سجّلت</span></span>' +
     '<span><span class="n" data-count="' + s.pct + '">0</span><span class="n">%</span> <span class="t">نسبة التسجيل</span></span>' +
     '</div>' +
     '<div class="progress"><i style="width:' + s.pct + '%"></i></div>' +
-    '<div class="dept-grid">' + DEPTS.map((d, i) => {
+    '<div class="dept-grid">' + activeDepts.map((d, i) => {
       const mine = S.items.filter(x => x.dept === d.k);
       const h = mine.find(x => x.highlight);
       const l = {};
@@ -998,7 +1002,7 @@ function downloadCsv() {
 function renderReport() {
   if (!S.loaded) { app().innerHTML = '<div class="view">' + hero('تقرير الحصاد') + waitHtml() + '</div>'; return; }
   const s = statsOf(S.items);
-  const wait = DEPTS.filter(d => !s.done.has(d.k));
+  const wait = activeDepts.filter(d => !s.done.has(d.k));
   app().innerHTML = '<div class="view">' + hero('تقرير الحصاد', 'إنجازات إدارات قيمة المالية خلال الربع الرابع 2026.') + errBox() +
     '<div class="row no-print" style="margin:14px 0"><button type="button" class="btn pri" id="print">طباعة / حفظ PDF</button>' +
     '<select id="exp-dept" style="width:220px" aria-label="نطاق التصدير"><option value="all">كل الإدارات</option>' +
@@ -1006,7 +1010,7 @@ function renderReport() {
     '<button type="button" class="btn" id="csv">تصدير Excel</button>' +
     '<button type="button" class="btn" id="copy-sum">نسخ ملخص للإيميل</button></div>' +
     '<section class="card"><h2>حصاد قيمة — إنجازات الربع الرابع 2026</h2>' +
-    '<p>إجمالي الإنجازات: <b>' + s.total + '</b> · الإدارات التي سجّلت: <b>' + s.doneCount + ' من ' + DEPTS.length + '</b> · نسبة التسجيل: <b>' + s.pct + '%</b></p>' +
+    '<p>إجمالي الإنجازات: <b>' + s.total + '</b> · الإدارات التي سجّلت: <b>' + s.doneCount + ' من ' + activeDepts.length + '</b> · نسبة التسجيل: <b>' + s.pct + '%</b></p>' +
     (wait.length ? '<p>لم تسجّل بعد: ' + esc(wait.map(d => d.n).join('، ')) + '</p>' : '<p>سجّلت كل الإدارات.</p>') + '</section>' +
     DEPTS.map(d => {
       const mine = S.items.filter(x => x.dept === d.k).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
@@ -1045,7 +1049,7 @@ async function startDept() {
     const snap = await S.db.collection('hasadQ4_links').doc(S.token).get();
     if (!snap.exists) { S.err = BAD_LINK; render(); return; }
     const d = snap.data();
-    S.dept = DEPTS.find(x => x.k === d.dept) || { k: d.dept, n: d.deptName || d.dept };
+    S.dept = { k: d.dept, n: deptName(d.dept) };
     document.title = 'حصاد قيمة — ' + S.dept.n;
     loadDraft(); render(); focusTitle();
     S.unsub.push(S.db.collection('hasadQ4_links').doc(S.token).collection('hasadItems').onSnapshot({ includeMetadataChanges: true }, s2 => {
@@ -1066,7 +1070,7 @@ function sharedForm(){
   by('hd').innerHTML='<span class="hd-logo"><img src="logo.png" alt="قيمة المالية">حصاد قيمة</span>';
   app().innerHTML='<div class="view narrow">'+hero('إنجازات الإدارات','اختاروا الإدارة وسجّلوا كل إنجاز وتاريخه.',true)+
     '<form id="simple"><fieldset class="plain" id="entry"><label class="f">الإدارة<select required id="team"><option value="">اختيار الإدارة</option>'+
-    DEPTS.filter(d=>d.k!=='ceo').map(d=>'<option value="'+d.k+'">'+esc(d.n)+'</option>').join('')+'</select></label>'+
+    activeDepts.map(d=>'<option value="'+d.k+'">'+esc(d.n)+'</option>').join('')+'</select></label>'+
     '<label class="zero"><input type="checkbox" id="zero"> لا توجد إنجازات لهذا الربع</label>'+
     '<div id="rows"></div><button class="add-ach" type="button" id="another">＋ إضافة إنجاز آخر</button>'+
     '<button class="btn pri" id="submitSimple">إرسال الإنجازات</button></fieldset><p role="status" id="feedback"></p></form></div>';
