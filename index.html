@@ -424,7 +424,7 @@ nav button .badge{background:#3E2C82;color:#fff}nav button.on .badge{background:
 .xg{padding:12px 14px 4px;color:#6E6787;font-size:12.5px;font-weight:700}
 main{max-width:1240px}
 /* قائمة جانبية للمسؤول */
-@media (min-width:901px){
+@media screen and (width > 1200px){
   body.adm{padding-inline-start:268px}
   body.adm header{position:fixed;top:0;bottom:0;right:0;width:268px;flex-direction:column;align-items:stretch;flex-wrap:nowrap;border-bottom:0;border-left:1px solid #ECE9F3;overflow-y:auto;z-index:15}
   body.adm header .top{flex:none;padding:18px 18px 14px;border-bottom:1px solid #ECE9F3}
@@ -478,7 +478,7 @@ main{max-width:1240px}
 .step-num{background:#3E2C82!important;box-shadow:none!important}
 .toast{background:#1D1733!important;border-radius:12px!important}
 .ov{background:rgba(18,10,40,.45)!important}
-@media (max-width:900px){header .top{padding:10px 14px}.hwho{padding:8px 14px}nav{padding:0 10px 8px;overflow-x:auto;flex-wrap:nowrap}nav button{white-space:nowrap}.xnav{display:none!important}}
+@media screen and (max-width:1200px){header .top{padding:10px 14px}.hwho{padding:8px 14px}nav{padding:0 10px 8px;overflow-x:auto;flex-wrap:nowrap}nav button{white-space:nowrap}.xnav{display:none!important}}
 @media print{header{display:none!important}body.adm{padding:0!important}}
 body.capturing{padding:0!important}
 
@@ -534,7 +534,7 @@ body.capturing{padding:0!important}
   body:not(.adm)>header #nav button.on{background:#442182!important;color:#fff!important}
   body:not(.adm)>header #nav .ni{color:inherit!important}
 }
-@media screen and (max-width:900px){
+@media screen and (max-width:1200px){
   body:not(.adm)>header{grid-template-columns:minmax(0,1fr) auto}
   body:not(.adm)>header .hwho{grid-column:2;grid-row:1;padding:6px 10px}
   body:not(.adm)>header #nav{grid-column:1/-1;grid-row:2;display:grid!important;
@@ -547,6 +547,36 @@ body.capturing{padding:0!important}
 }
 </style>
 <script defer src="vc-splash.js?v=2" data-mode="auto"></script>
+<style>
+@media screen {
+  body:not(.capturing) :is(.desk,.flow,.invf,.apg,.po2-grp,.sheet-body,.parties,.g2,.g3) > * {min-width:0}
+  body:not(.capturing) .field :is(input,select,textarea) {min-width:0;max-width:100%}
+  body:not(.capturing) :is(.tbl-wrap,.po2-list) {min-width:0;max-width:100%;overflow-x:auto}
+  body.adm > header {overflow-y:auto!important;max-height:100dvh}
+}
+@media screen and (max-width:1200px) {
+  body.adm > header {position:static;display:grid;grid-template-columns:minmax(0,1fr) auto}
+  body.adm > header .hwho {grid-column:2;grid-row:1;flex-wrap:wrap;min-width:0}
+  body.adm > header nav:not([hidden]) {grid-column:1/-1;display:flex;flex-wrap:wrap;min-width:0}
+  body.adm > header #nav:not([hidden]) {display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr));gap:4px!important}
+  body.adm > header #nav button {min-width:0;white-space:normal;justify-content:center}
+}
+@media screen and (max-width:1350px) {
+  body:not(.capturing) .desk {grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+  body:not(.capturing) .invf {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media screen and (max-width:760px) {
+  body.adm > header {grid-template-columns:minmax(0,1fr)}
+  body.adm > header .hwho {grid-column:1;grid-row:auto}
+  body.adm > header .brand {flex-wrap:wrap}
+  body.adm > header #nav:not([hidden]) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  body:not(.capturing) .invf {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:480px) {
+  body:not(.capturing) :is(.invf,.g2,.g3,.parties) {grid-template-columns:minmax(0,1fr)}
+  body:not(.capturing) :is(.invf,.g2,.g3,.parties) > * {grid-column:1/-1!important}
+}
+</style>
 </head>
 <body>
 <header>
