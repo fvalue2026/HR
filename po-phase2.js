@@ -375,7 +375,8 @@ function p2View(kind) {
   const ratings = S.admin && !S.ro ? '<button type="button" class="sbtn sbtn-outline" id="x-evals">تقرير التقييمات · كل الفترات (Excel)</button>' : '';
   const f = S.f2[kind] || (S.f2[kind] = {});
   const data = kind === 'pr' ? S.prs : S.pos;
-  const depts = [...new Set([...DEPTS_PO, ...data.map(x => (window.PROC && PROC.deptName) ? PROC.deptName(x.dept) : x.dept).filter(Boolean)])];
+  if (f.dept) f.dept = PROC.deptName(f.dept);
+  const depts = PROC.deptOptions([...data.map(x=>x.dept), f.dept]);
   const sel = (k, first, opts) => `<select data-f="${k}" aria-label="${esc(first)}"><option value="">${esc(first)}</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(f[k] || '') === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const vendors = kind === 'po' ? [...new Set(S.pos.map(o => String(o.vendorName || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar')) : [];
   const bar = `<div class="p2f" id="f2-bar" data-kind="${kind}">
