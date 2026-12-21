@@ -282,14 +282,14 @@ const DEPTS = [
   { k: 'safekeeping', n: 'الحفظ' },
   { k: 'ops', n: 'العمليات وتقنية المعلومات' },
   { k: 'compliance', n: 'الالتزام ومكافحة غسل الأموال' },
-  { k: 'ceo', n: 'مكتب الرئيس التنفيذي' }
 ];
-const activeDepts = DEPTS.filter(d => d.k !== 'ceo');
-const deptKey = k => k === 'it' ? 'ops' : k;
-const partnerKeys = (keys, own) => [...new Set((keys || []).map(deptKey))].filter(k => k !== deptKey(own));
+const activeDepts = DEPTS;
+const deptKey = k => ['ops','it','العمليات','تقنية المعلومات','العمليات وتقنية المعلومات'].includes(String(k||'').trim().toLowerCase()) ? 'ops' : k;
+const isCurrentDept = k => DEPTS.some(d => d.k === deptKey(k));
+const partnerKeys = (keys, own) => [...new Set((keys || []).map(deptKey))].filter(k => isCurrentDept(k) && k !== deptKey(own));
 const CATS = ['استراتيجي', 'مالي', 'تحسين الإجراءات', 'التحول الرقمي والأتمتة', 'إطلاق منتج أو خدمة', 'شراكات واتفاقيات', 'الامتثال والحوكمة', 'تطوير رأس المال البشري', 'أخرى'];
 const MONTHS = [{ m: 10, n: 'أكتوبر', d: 31 }, { m: 11, n: 'نوفمبر', d: 30 }, { m: 12, n: 'ديسمبر', d: 31 }];
-const deptName = k => (DEPTS.find(d => d.k === deptKey(k)) || {}).n || k || '';
+const deptName = k => (DEPTS.find(d => d.k === deptKey(k)) || {}).n || 'سجل سابق';
 const deptIdx = k => Math.max(0, DEPTS.findIndex(d => d.k === deptKey(k)));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function fmtDate(iso) {
@@ -456,7 +456,8 @@ function render() {
 const EMPTY_ID = 'quarter-empty';
 function acceptRecords(records) {
   // Keep legacy link keys for writes. Group the two departments only in the admin view.
-  records = records.map(x => ({...x, dept:S.mode === 'admin' ? deptKey(x.dept) : x.dept, partners:partnerKeys(x.partners,x.dept)}));
+  if(S.mode === 'admin') records = records.filter(x => isCurrentDept(x.dept));
+  records = records.map(x => ({...x, deptName:deptName(x.dept), dept:S.mode === 'admin' ? deptKey(x.dept) : x.dept, partners:partnerKeys(x.partners,x.dept)}));
   records=records.map(x=>x.noAchievements?{...x,id:EMPTY_ID}:x._path?.startsWith('hasadQ4_inbox/')?{...x,title:x.desc.length>75?x.desc.slice(0,72)+'…':x.desc,impact:'',partners:[],category:''}:x);
   S.items = records.filter(x => x.id !== EMPTY_ID);
   S.empty = new Set(records.filter(x => x.id === EMPTY_ID && !S.items.some(y => y.dept === x.dept)).map(x => x.dept));
@@ -988,7 +989,12 @@ function mailText(d, l, remind) {
 function mailHref(d, l, remind) { const m = mailText(d, l, remind); return 'mailto:?subject=' + encodeURIComponent(m.s) + '&body=' + encodeURIComponent(m.b.replace(/\n/g, '\r\n')); }
 function renderLinks(){
   app().innerHTML='<div class="view">'+hero('الروابط السابقة','لاستكمال المسودات السابقة فقط. للمشاركات الجديدة استخدموا الرابط الموحّد من لوحة المتابعة.')+errBox()+
-    '<section class="card">'+S.links.map(l=>'<div class="link-row"><span class="dn">'+esc(deptName(l.dept))+'</span><a class="btn sm" target="_blank" rel="noopener" href="'+esc(deptLink(l.id))+'">فتح الرابط السابق</a></div>').join('')+'</section></div>';
+    '<section class="card">'+activeDepts.map(d=>{
+      const links=S.links.filter(l=>deptKey(l.dept)===d.k);
+      if(!links.length)return '';
+      return '<div class="link-row"><span class="dn">'+esc(d.n)+'</span>'+links.map((l,i)=>
+        '<a class="btn sm" target="_blank" rel="noopener" href="'+esc(deptLink(l.id))+'">فتح الرابط السابق'+(links.length>1?' '+(i+1):'')+'</a>').join('')+'</div>';
+    }).join('')+'</section></div>';
 }
 function downloadCsv() {
   const sel = document.getElementById('exp-dept');
