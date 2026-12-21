@@ -19,7 +19,11 @@ const DUE = 30;   // يوم من المباشرة: بعدها يطلع تنبي�
 window.BEN = {
   start(db) { BASE.start(db); this.stopO(); O.db = db;
     COLS.forEach(c => O.unsub.push(db.collection(c).onSnapshot(
-      s => { D[c] = s.docs.map(d => ({ ...d.data(), id: d.id })); O.err[c] = ''; schedule(); },
+      s => { D[c] = s.docs.map(d => {
+        const row = { ...d.data(), id: d.id };
+        if (c === 'onb_hires') row.dept = PROC.deptName(row.dept);
+        return row;
+      }); O.err[c] = ''; schedule(); },
       e => { O.err[c] = (e && e.code) || 'error'; schedule(); }))); },
   stopO() { O.unsub.forEach(f => { try { f(); } catch (e) {} }); O.unsub = []; COLS.forEach(c => { D[c] = []; }); },
   stop() { BASE.stop(); this.stopO(); },
@@ -114,7 +118,7 @@ function hireForm(h, fromEmp) {
   const f = (k, l, type = 'text', full) => `<label class="bn-f ${full ? 'full' : ''}"><span>${l}</span><input class="inp" id="hf_${k}" type="${type}" value="${esc(v[k] || '')}" ${k === 'email' ? 'dir="ltr"' : ''}></label>`;
   openModal(isNew ? 'موظف جديد' : 'تعديل بيانات الموظف', `<div class="bn-form">
       ${emps.length && isNew ? `<label class="bn-f full"><span>من قائمة الموظفين (اختياري)</span><select class="inp" id="hf_emp"><option value="">اختيار موظف لتعبئة بياناته</option>${emps.map(e => `<option value="${esc(e.id)}" ${e.id === v.empId ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label>` : ''}
-      ${f('name', 'الاسم *', 'text', 1)}${f('email', 'البريد الإلكتروني')}${f('startDate', 'تاريخ المباشرة', 'date')}${f('dept', 'الإدارة')}${f('title', 'المسمى الوظيفي')}</div>`,
+      ${f('name', 'الاسم *', 'text', 1)}${f('email', 'البريد الإلكتروني')}${f('startDate', 'تاريخ المباشرة', 'date')}<label class="bn-f"><span>الإدارة</span><select class="inp" id="hf_dept"><option value="">اختيار الإدارة</option>${PROC.deptOptions([v.dept, ...emps.map(e=>e.dept)]).map(d=>`<option value="${esc(d)}" ${d===PROC.deptName(v.dept)?'selected':''}>${esc(d)}</option>`).join('')}</select></label>${f('title', 'المسمى الوظيفي')}</div>`,
     `${isNew ? '' : '<button class="btn danger" id="hf_del">حذف</button>'}<button class="btn" data-close>إلغاء</button><button class="btn pri" id="hf_save">حفظ</button>`,
     m => {
       const pick = $('#hf_emp', m);
@@ -124,7 +128,7 @@ function hireForm(h, fromEmp) {
         const g = k => $('#hf_' + k, m).value.trim();
         if (!g('name')) { toast('إدخال اسم الموظف', 'bad'); return; }
         const id = h ? h.id : X.newId('onb');
-        const doc = { ...(h || {}), id, name: g('name'), email: g('email').toLowerCase(), dept: g('dept'), title: g('title'), startDate: g('startDate'), empId: (pick && pick.value) || v.empId || '',
+        const doc = { ...(h || {}), id, name: g('name'), email: g('email').toLowerCase(), dept: PROC.deptName(g('dept')), title: g('title'), startDate: g('startDate'), empId: (pick && pick.value) || v.empId || '',
           token: (h && h.token) || C.rid(18), updatedAt: nowISO(), updatedBy: S.uid, ...(h ? {} : { createdAt: nowISO(), createdBy: S.uid }) };
         $('#hf_save', m).disabled = true;
         if (await write(() => saveHire(doc), isNew ? 'انضاف الموظف' : 'انحفظ')) { closeModal(); if (isNew) setTimeout(() => hireDlg(doc), 150); }
@@ -193,7 +197,7 @@ function importDlg() {
       $('#oiGo', m).onclick = async () => {
         $('#oiGo', m).disabled = true;
         const ok = await write(async () => { const b = O.db.batch();
-          data.hires.forEach(h => { const d = { ...h, updatedAt: nowISO(), updatedBy: S.uid }; b.set(O.db.collection('onb_hires').doc(h.id), d); b.set(O.db.collection('onb_public').doc(h.token), pubOf(d)); });
+          data.hires.forEach(h => { const d = { ...h, dept: PROC.deptName(h.dept), updatedAt: nowISO(), updatedBy: S.uid }; b.set(O.db.collection('onb_hires').doc(h.id), d); b.set(O.db.collection('onb_public').doc(h.token), pubOf(d)); });
           data.responses.forEach(r => b.set(O.db.collection('onb_responses').doc(r.hireId), r)); await b.commit(); },
           `انتقل ${data.hires.length} موظف و${data.responses.length} رد`);
         if (ok) closeModal(); else $('#oiGo', m).disabled = false;
