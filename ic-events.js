@@ -40,7 +40,7 @@ function form(rec) {
     fields: [{ k: 'name', l: 'اسم الفعالية', req: 1 }, { k: 'nameEn', l: 'الاسم بالإنجليزية' }, { k: 'date', l: 'تاريخ التنفيذ', t: 'date', req: 1 }, { k: 'hijri', l: 'التاريخ الهجري' },
       { k: 'type', l: 'النوع', t: 'select', o: [...new Set([...EV_TYPES, v.type].filter(Boolean))].map(t => [t, t]) }, { k: 'priority', l: 'الأولوية', t: 'select', o: PRIOS.map(p => [p, p]) },
       { k: 'status', l: 'الحالة', t: 'select', o: Object.entries(EV_ST).filter(([k]) => k !== 'closed' || v.status === 'closed') }, { k: 'owner', l: 'المسؤول عن التنفيذ' },
-      { k: 'audience', l: 'الفئة المستهدفة', t: 'list', o: () => ['جميع الموظفين', 'الموظفون الجدد', 'الإدارة التنفيذية', ...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))] },
+      { k: 'audience', l: 'الفئة المستهدفة', t: 'list', o: () => ['جميع الموظفين', 'الموظفون الجدد', ...PROC.deptOptions(D.ic_employees.map(e => e.dept))] },
       { k: 'targetCount', l: 'عدد المستهدفين', t: 'number' }, { k: 'attendees', l: 'عدد الحضور', t: 'number', hint: 'يُسجّل بعد التنفيذ' }, { k: 'apologies', l: 'عدد الاعتذارات', t: 'number' },
       { k: 'planBudget', l: 'الميزانية المخططة', t: 'number', hint: 'المرجع لاحتساب الالتزام بالتكلفة' }, { k: 'estCost', l: 'التكلفة التقديرية', t: 'number' },
       { k: 'needsProc', l: 'تتطلب مشتريات؟', t: 'select', o: [['', 'لم يحدد'], ['yes', 'نعم'], ['no', 'لا']], hint: '«نعم» يفعّل تنبيه «فعالية بدون طلب شراء» قبلها بأسبوعين' },
