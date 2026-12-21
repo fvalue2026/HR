@@ -12,10 +12,7 @@ const { S, PAGES, $, $$, esc, head, ico, openModal, closeModal, toast, onAct } =
 
 /* تعريب الأسماء (والإنجليزي يبقى تحت كمرجع للملف) */
 const AR = {
-  'Executive Management': 'الإدارة التنفيذية', 'Investment Banking': 'المصرفية الاستثمارية', 'Assets': 'إدارة الأصول',
-  'Operations & IT': 'العمليات وتقنية المعلومات', 'HR & Administration': 'الموارد البشرية والإدارية', 'Business Development & CRM': 'تطوير الأعمال وعلاقات العملاء',
-  'Compliance & AML': 'الالتزام ومكافحة غسل الأموال', 'Finance': 'المالية', 'Custody': 'الحفظ',
-  'BD': 'تطوير الأعمال وعلاقات العملاء', 'BDM': 'تطوير الأعمال وعلاقات العملاء', 'Business Development': 'تطوير الأعمال وعلاقات العملاء', 'Business Development Manager': 'تطوير الأعمال وعلاقات العملاء', 'BD & CRM': 'تطوير الأعمال وعلاقات العملاء',
+  ...Object.fromEntries(PROC.DEPT_LIST),
   'Compensation & Payroll': 'التعويضات والرواتب', 'Government Expenses': 'المصروفات الحكومية', 'Employee Benefits': 'مزايا الموظفين',
   'Systems & Technology': 'الأنظمة والتقنية', 'Internal Communication': 'التواصل الداخلي', 'Electricity & Phone Bills': 'الكهرباء والاتصالات',
   'Petty Cash & Miscellaneous': 'العهدة والمتنوعات', 'End of Service': 'مكافأة نهاية الخدمة', 'Salaries & Bonus': 'الرواتب والمكافآت',
@@ -60,9 +57,7 @@ function parseWB(wb) {
   const titleRow = sheets.flatMap(s => s.rows.slice(0, 6)).find(r => /department cost|تكاليف الادارات|تصنيف الميزانيه|budget/i.test(norm((r || []).join(' '))));
   const title = txt((titleRow || sheets[0].rows[0] || []).find(v => txt(v))) || 'Department Cost Report';
   const year = ((title + ' ' + allText).match(/20\d\d/) || [String(new Date().getFullYear())])[0];
-  const DEPTS = ['Executive Management','Investment Banking','Assets','Operations & IT','HR & Administration','Business Development & CRM','BD','BDM','B.D.M.','Business Development','Business Development Manager','Compliance & AML','Finance','Custody',
-    'الإدارة التنفيذية','المصرفية الاستثمارية','إدارة الأصول','العمليات وتقنية المعلومات','الموارد البشرية والإدارية','تطوير الأعمال وعلاقات العملاء','الالتزام ومكافحة غسل الأموال','المالية','الحفظ'];
-  const isDept = v => DEPTS.some(d => norm(d) === norm(v));
+  const isDept = v => !!PROC.deptKey(v);
 
   /* بناء التصنيفات والبنود من صف رؤوس التصنيفات وصف البنود (قد يكونا صفًا واحدًا) */
   function buildCats(catRow, itemRow, firstCol, lastCol) {
