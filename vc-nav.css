@@ -9,7 +9,7 @@
   --nv-ink:light-dark(#EEE8FC,#E6DEFA); --nv-mut:light-dark(#BBA9E6,#9C8BC9); --nv-hover:rgba(255,255,255,.08);
   --nv-page:var(--vc-bg); --nv-r:24px;
 }
-@media (min-width:901px){.app{grid-template-columns:282px minmax(0,1fr)!important}}
+@media (width > 1200px){.app{grid-template-columns:282px minmax(0,1fr)!important}}
 .side{background:var(--nv-bg)!important;border:0!important;margin:14px 14px 14px 0;height:calc(100vh - 28px)!important;top:14px!important;
   border-radius:30px 0 0 30px;color:var(--nv-ink);overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none}
 /* شريط التمرير مخفي عشان «اللسان» يلصق بالصفحة (التمرير بالعجلة واللمس شغال) */
@@ -53,7 +53,7 @@
 .side .foot [style*="--ink"]{color:#fff!important}
 .side .foot small{color:var(--nv-mut)!important}
 }
-@media screen and (max-width:900px){
+@media screen and (max-width:1200px){
   .side{margin:0;height:100vh!important;top:0!important;border-radius:26px 0 0 26px!important}
   [dir=rtl] .side{border-radius:0 0 0 0!important;border-top-left-radius:26px!important;border-bottom-left-radius:26px!important}
   .brandbox{border-radius:0 0 0 0}
@@ -118,16 +118,60 @@
 #sideScrim{position:fixed;inset:0;background:rgba(20,12,44,.45);opacity:0;pointer-events:none;transition:opacity .3s ease;z-index:39}
 #sideScrim.on{opacity:1;pointer-events:auto}
 }
-@media screen and (min-width:901px){
+@media screen and (width > 1200px){
   body.nav-hidden .app{grid-template-columns:0 minmax(0,1fr)!important}
   body.nav-hidden .side{transform:translateX(112%);opacity:0;margin-inline:0;pointer-events:none;visibility:hidden;transition:transform .38s cubic-bezier(.22,.9,.28,1),opacity .3s ease,margin .38s ease,visibility 0s .38s}
   #sideScrim{display:none}
 }
-@media screen and (max-width:900px){
+@media screen and (max-width:1200px){
   .side{transition:transform .34s cubic-bezier(.22,.9,.28,1)!important}
 }
 @media (prefers-reduced-motion: reduce){
   .app,.side,.nav a,.nav-ind,#sideScrim{transition:none!important}
   .nav .sub:not([hidden]),.main.page-enter{animation:none!important}
   .nav-ind{display:none!important}
+}
+
+/* Dashboard pages share the available content width, including when the drawer is closed. */
+@media screen {
+  .app > .side + div { min-width:0 }
+  .app .top:not(header .top) { flex-wrap:wrap }
+  .app .top #topT { flex:1 0 auto;max-width:100% }
+  .app .top #gq { min-width:0 }
+  #main :is(.g2,.g4,.g4f,.g6,.g12,.g21,.k2,.k3,.k4,.hc-row,.rp-wrap,.ik-charts,.form,.dform) > * { min-width:0 }
+  #main :is(div.tw,.tools,.inp,.rp-paper), .app .top { max-width:100% }
+  #main div.tw { overflow-x:auto }
+  #main div.tw table :is(th,td).n { white-space:nowrap }
+  #main :is(.tools,.df,.form) :is(input,select,textarea) { min-width:0;max-width:100% }
+}
+@media screen and (max-width:1500px) {
+  body.has-word .main { padding-left:clamp(12px,3vw,32px)!important }
+  body.has-word .vc-word { display:none }
+  #main #agf { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #agf :is(.span2,.span3) { grid-column:1/-1 }
+  #agf .df:last-child { flex-wrap:wrap }
+}
+@media screen and (max-width:1350px) {
+  #main :is(.ev-stats,.ik-tiles,.fl-kpis,.en-tiles,.sp-fix-grid) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  #main .ej-tiles { grid-template-columns:repeat(3,minmax(0,1fr))!important }
+  #main .rp-wrap { grid-template-columns:minmax(0,1fr) }
+  #main .rp-ed { position:static }
+  #main :is(.k3,.hc-row) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #main :is(.k3,.hc-row) > :last-child:nth-child(odd) { grid-column:1/-1 }
+  #main :is(.g21,.g12) { grid-template-columns:minmax(0,1fr) }
+}
+@media screen and (max-width:900px) {
+  .app .top:not(header .top) #gq { flex:1 1 100%;order:9;max-width:none }
+  #main :is(.k2,.k3,.g2) { grid-template-columns:minmax(0,1fr) }
+}
+@media screen and (max-width:700px) {
+  #main :is(.ev-stats,.ik-tiles,.fl-kpis,.en-tiles,.sp-fix-grid,.hm-r1,.ev-year) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #main .ej-tiles { grid-template-columns:repeat(2,minmax(0,1fr))!important }
+  #main .hc-row { grid-template-columns:minmax(0,1fr) }
+  #main .tools > :is(input,select) { flex:1 1 165px }
+}
+@media screen and (max-width:480px) {
+  #main :is(#agf,.g4f,.g4,.k4,.hp-k4) { grid-template-columns:minmax(0,1fr) }
+  #main :is(.ar-list,.kp-grid,.ev-cards,.al-rules) { grid-template-columns:minmax(0,1fr) }
+  #main #agf > * { grid-column:1/-1 }
 }
