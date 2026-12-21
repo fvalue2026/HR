@@ -165,7 +165,7 @@ function dbErr(e) {
   if (c === 'unavailable') return 'انقطع الاتصال. التحقق من الإنترنت وإعادة المحاولة.';
   return 'تعذّر الحفظ. الالتحقق من الاتصال وإعادة المحاولة.';
 }
-/* توحيد اسم إدارة الموارد البشرية (رأس المال البشري، الموارد البشريه، HR...) */
+/* مرجع الإدارات المشترك مع المشتريات والتقارير */
 const normDeptHR = d => PROC.recordDeptName(d);
 const fixDept = r => { if (r && typeof r.dept === 'string' && r.dept) r.dept = normDeptHR(r.dept); return r; };
 async function save(col, rec, label) {
@@ -306,7 +306,7 @@ function M() {
     /* ربط يدوي سابق بلا موظف لا يحجب الاسم المستخرج من وصف العهدة */
     e.empId = a.empId || (empMatchName(a.empName) || {}).id || (empMatchName(e.empName) || {}).id || e.empId || '';
     if (a.empName && (empMatchName(a.empName) || !e.empName)) e.empName = (empMatchName(a.empName) || {}).name || a.empName;
-    e.dept = a.dept || ''; e.linked = true;
+    e.dept = normDeptHR(a.dept); e.linked = true;
   }
   memo.links = lk;
   /* الإقفال المالي والتصنيف التاريخي (ic_archive بنوع spmeta): ما يغيّر المبالغ ولا التواريخ، يحدد حالة المتابعة فقط */
@@ -1317,7 +1317,7 @@ footer{display:flex;justify-content:space-between;gap:12px;border-top:1px solid 
 </style></head><body>
 ${window.EXEC_REPORT?.preview?.('تقرير الإدارة · '+d.label,!!d.exec)||'<div class="pb"><button onclick="print()">طباعة أو حفظ PDF</button></div>'}
 ${d.exec && window.EXEC_REPORT ? EXEC_REPORT.page(d.exec) : ''}<div class="report-details">
-<header class="hd"><div><h1>تقرير الإدارة — ${esc(d.label)}</h1><div class="mut">قيمة المالية · الموارد البشرية والمشتريات · تاريخ الإصدار ${esc(dateAr(today()))}</div></div><img src="${LOGO}" alt="قيمة المالية"></header>
+<header class="hd"><div><h1>تقرير الإدارة — ${esc(d.label)}</h1><div class="mut">قيمة المالية · الموارد البشرية · تاريخ الإصدار ${esc(dateAr(today()))}</div></div><img src="${LOGO}" alt="قيمة المالية"></header>
 <h2>الملخص</h2><div class="boxes">
 ${box('طلبات الشراء', d.prMonth.length, `بانتظار الاعتماد ${d.prStatus.new || 0}`)}
 ${box('أوامر الشراء', d.poMonth.length, `قيمتها ${money(d.committed)} ريال`)}
@@ -1650,7 +1650,7 @@ function icReqForm(rec) {
       { k: 'amount', l: 'المبلغ (ريال)', t: 'number', req: 1 },
       { k: 'status', l: 'الحالة', t: 'select', o: Object.entries(IC_ST) },
       { k: 'beneficiary', l: 'المستفيد' },
-      { k: 'dept', l: 'الإدارة', t: 'list', o: () => [...new Set([...D.ic_employees.map(e => e.dept), ...D.ic_requests.map(r => r.dept)].filter(Boolean))].sort() },
+      { k: 'dept', l: 'الإدارة', t: 'select', o: x => [['','اختيار الإدارة'], ...PROC.deptOptions([x.dept]).map(d=>[d,d])] },
       { k: 'vendor', l: 'المورد', t: 'list', o: () => D.vendors.map(x => x.name) },
       { k: 'eventId', l: 'الفعالية المرتبطة', t: 'select', o: () => eventOpts(0) },
       { k: 'procId', l: 'طلب الشراء المرتبط', t: 'select', o: () => prOpts(0), hint: x => x.procId ? 'يُحتسب مرة واحدة: طلب الشراء المرتبط لن يُضاف مرة أخرى للإنفاق.' : '' },
@@ -1717,7 +1717,7 @@ function empForm(rec) {
   const v = isNew ? { id: newId('emp'), empNo: '', name: '', dept: '', title: '', email: '', joinDate: '', birthDate: '', status: 'active', note: '', ...rec } : rec;
   openForm({
     title: isNew ? 'موظف جديد' : 'بيانات الموظف', value: v, readonly: !can('ic'), note: isNew ? '' : empEntNote(v),
-    fields: [{ k: 'name', l: 'الاسم', req: 1, full: 1 }, { k: 'empNo', l: 'الرقم الوظيفي' }, { k: 'dept', l: 'الإدارة', t: 'list', o: () => [...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))] },
+    fields: [{ k: 'name', l: 'الاسم', req: 1, full: 1 }, { k: 'empNo', l: 'الرقم الوظيفي' }, { k: 'dept', l: 'الإدارة', t: 'select', o: x => [['','اختيار الإدارة'], ...PROC.deptOptions([x.dept]).map(d=>[d,d])] },
       { k: 'title', l: 'المسمى الوظيفي' }, { k: 'email', l: 'البريد' }, { k: 'joinDate', l: 'تاريخ الانضمام', t: 'date' }, { k: 'birthDate', l: 'تاريخ الميلاد', t: 'date' },
       { k: 'status', l: 'الحالة', t: 'select', o: [['active', 'على رأس العمل'], ['left', 'غادر']] },
       { k: 'leaveDate', l: 'تاريخ انتهاء العلاقة الوظيفية', t: 'date', show: x => x.status === 'left', hint: 'توقف الاستحقاقات بعده ويبقى سجله السابق' }, { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
@@ -2043,7 +2043,7 @@ function linkForm(src, id) {
       src === 'cust'
         ? { k: 'empName', l: 'اسم الموظف (اختياري)', t: 'text' }
         : { k: 'empId', l: 'الموظف', t: 'select', o: () => empOpts(), hint: x => { const m = empById(x.empId); return m ? [m.dept, m.empNo ? 'الرقم ' + m.empNo : ''].filter(Boolean).join(' · ') : 'اختياري: يظهر الصرف عند الموظف وفي استحقاقاته.'; } },
-      { k: 'dept', l: 'الإدارة', t: 'list', o: () => [...new Set(D.ic_employees.map(m => m.dept).filter(Boolean))].sort() },
+      { k: 'dept', l: 'الإدارة', t: 'select', o: x => [['','اختيار الإدارة'], ...PROC.deptOptions([x.dept]).map(d=>[d,d])] },
       { k: 'eventId', l: 'الفعالية', t: 'select', o: () => eventOpts(0) },
       { k: 'note', l: 'ملاحظات', t: 'textarea', full: 1 }],
     onChange: (x, k) => { if (k === 'empId' && x.empId) { const m = empById(x.empId); if (m && m.dept) return { dept: m.dept }; } },
@@ -2178,9 +2178,9 @@ function empEntNote(e) {
   return `<b>استحقاقات ${y}</b><ul style="margin:6px 0 0;padding-inline-start:18px">${list.map(a => `<li>${esc(ENT_K[a.kind])} · <span class="num">${esc(a.date)}</span> · ${entPaid(a, y) ? `<span class="num">${fmt(entActual(a, y))}</span> ريال` : '—'} · ${entStChip(a, y)}</li>`).join('')}</ul>${spHtml}`;
 }
 function empListHtml() {
-    const pg = 'ic-employees', q = F(pg, 'q'), dp = F(pg, 'dp'), st = F(pg, 'st', 'active'), t = today();
+    const pg = 'ic-employees', q = F(pg, 'q'), dp = normDeptHR(F(pg, 'dp')), st = F(pg, 'st', 'active'), t = today();
     const rows = D.ic_employees.filter(e => (!dp || e.dept === dp) && (!st || (e.status || 'active') === st) && match(q, e.name, e.empNo, e.dept, e.title)).sort((a, b) => num(a.empNo) - num(b.empNo));
-    const depts = [...new Set(D.ic_employees.map(e => e.dept).filter(Boolean))].sort();
+    const depts = PROC.deptOptions(D.ic_employees.map(e => e.dept));
     const nextBd = e => { const bd = e.birthDate ? e.birthDate.slice(5) : e.birthday; if (!bd) return ''; let d = `${yOf(t)}-${bd}`; if (d < t) d = `${yOf(t) + 1}-${bd}`; return daysBetween(t, d); };
     return `<p class="hint" style="margin:0 0 10px">${rows.length} موظف · الميلاد والانضمام ومناسبات الخدمة. النقر على الموظف لعرض بياناته واستحقاقاته.</p>
       <div class="filters">${search(pg, 'بحث بالاسم أو الرقم')}${sel(pg, 'dp', depts.map(d => [d, d]), 'كل الإدارات')}${sel(pg, 'st', [['active', 'على رأس العمل'], ['left', 'غادر']], 'كل الحالات')}</div>
@@ -2610,7 +2610,7 @@ async function importEmployeesXlsx(file) {
     const name = String(r[kName]).trim(), no = kNo ? r[kNo] : '';
     const ex = D.ic_employees.find(e => (no !== '' && String(e.empNo) === String(no)) || e.name === name);
     const b = kBirth ? dt(r[kBirth]) : '';
-    return { ...(ex || { id: newId('emp'), status: 'active' }), name, empNo: no !== '' ? num(no) || no : ex?.empNo ?? '', dept: kDept ? String(r[kDept]).trim() : ex?.dept || '', title: kTitle ? String(r[kTitle]).trim() : ex?.title || '',
+    return { ...(ex || { id: newId('emp'), status: 'active' }), name, empNo: no !== '' ? num(no) || no : ex?.empNo ?? '', dept: normDeptHR(kDept ? r[kDept] : ex?.dept), title: kTitle ? String(r[kTitle]).trim() : ex?.title || '',
       email: kMail ? String(r[kMail]).trim() : ex?.email || '', joinDate: kJoin ? dt(r[kJoin]) || ex?.joinDate || '' : ex?.joinDate || '', birthDate: b || ex?.birthDate || '', birthday: (b || ex?.birthDate || '').slice(5) || ex?.birthday || '', src: 'Excel' };
   });
   await runImport({ cols: { ic_employees: out } }, 'merge', 'موظفون من Excel: ' + file.name);
