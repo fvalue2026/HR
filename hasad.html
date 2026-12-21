@@ -274,17 +274,17 @@ button.ach-card:hover{border-color:var(--accent)}
 /*HASAD-JS-START*/
 'use strict';
 const DEPTS = [
-  { k: 'hr', n: 'الموارد البشرية' },
-  { k: 'finance', n: 'المالية' },
+  { k: 'hr', n: 'إدارة الموارد البشرية' },
+  { k: 'finance', n: 'الإدارة المالية' },
+  { k: 'safekeeping', n: 'إدارة الحفظ' },
+  { k: 'ib', n: 'إدارة الاستثمارات المصرفية' },
+  { k: 'ops', n: 'إدارة العمليات وتقنية المعلومات' },
+  { k: 'compliance', n: 'إدارة المطابقة والالتزام' },
   { k: 'assets', n: 'إدارة الأصول' },
-  { k: 'ib', n: 'المصرفية الاستثمارية' },
-  { k: 'bd', n: 'تطوير الأعمال' },
-  { k: 'safekeeping', n: 'الحفظ' },
-  { k: 'ops', n: 'العمليات وتقنية المعلومات' },
-  { k: 'compliance', n: 'الالتزام ومكافحة غسل الأموال' },
+  { k: 'bd', n: 'إدارة تطوير الأعمال وخدمة العملاء' },
 ];
 const activeDepts = DEPTS;
-const deptKey = k => ['ops','it','العمليات','تقنية المعلومات','العمليات وتقنية المعلومات'].includes(String(k||'').trim().toLowerCase()) ? 'ops' : k;
+const deptKey = k => ['ops','it','العمليات','تقنية المعلومات','العمليات وتقنية المعلومات','إدارة العمليات وتقنية المعلومات'].includes(String(k||'').trim().toLowerCase()) ? 'ops' : k;
 const isCurrentDept = k => DEPTS.some(d => d.k === deptKey(k));
 const partnerKeys = (keys, own) => [...new Set((keys || []).map(deptKey))].filter(k => isCurrentDept(k) && k !== deptKey(own));
 const CATS = ['استراتيجي', 'مالي', 'تحسين الإجراءات', 'التحول الرقمي والأتمتة', 'إطلاق منتج أو خدمة', 'شراكات واتفاقيات', 'الامتثال والحوكمة', 'تطوير رأس المال البشري', 'أخرى'];
