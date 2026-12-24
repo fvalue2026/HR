@@ -996,14 +996,88 @@ function renderLinks(){
         '<a class="btn sm" target="_blank" rel="noopener" href="'+esc(deptLink(l.id))+'">فتح الرابط السابق'+(links.length>1?' '+(i+1):'')+'</a>').join('')+'</div>';
     }).join('')+'</section></div>';
 }
-function downloadCsv() {
-  const sel = document.getElementById('exp-dept');
-  const items = sel && sel.value !== 'all' ? S.items.filter(x => x.dept === sel.value) : S.items;
-  const blob = new Blob(['\uFEFF' + csvText(items)], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'hasad-q4-2026.csv'; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast('نُزّل ملف Excel (' + items.length + ' إنجاز)');
+async function loadReportLibrary() {
+  if(window.ExcelJS) return window.ExcelJS;
+  await new Promise((resolve,reject)=>{
+    const js=document.createElement('script');
+    js.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    js.crossOrigin='anonymous';
+    js.integrity='sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz';
+    js.onload=resolve; js.onerror=reject; document.head.append(js);
+  });
+  return window.ExcelJS;
+}
+function makeQuarterBook(lib,scope,items,empty){
+  const book=new lib.Workbook();
+  book.creator='قيمة المالية';
+  const depts=activeDepts.filter(d=>scope==='all'||d.k===scope);
+  const entries=depts.flatMap(d=>items.filter(x=>deptKey(x.dept)===d.k)
+    .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))));
+  const statuses=depts.map(d=>{
+    const count=entries.filter(x=>deptKey(x.dept)===d.k).length;
+    return [d.n,count,count?'تم تسجيل الإنجازات':empty.has(d.k)?'لا توجد إنجازات لهذا الربع':'بانتظار الرد'];
+  });
+  const replies=statuses.filter(r=>r[2]!=='بانتظار الرد').length;
+  const subtitle=(scope==='all'?'جميع الإدارات':deptName(scope))+'    |    عدد الإنجازات '+entries.length+'    |    الاستجابة '+replies+' من '+depts.length;
+  const solid=argb=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+argb}});
+  function table(name,widths,labels,rows){
+    const ws=book.addWorksheet(name,{views:[{rightToLeft:true,state:'frozen',ySplit:3}],pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:3'}});
+    ws.columns=widths.map(width=>({width}));
+    function style(c,bg,fg,size,bold,align){
+      c.font={name:'Arial',size,bold,color:{argb:'FF'+fg}};
+      c.fill=solid(bg);
+      c.alignment={horizontal:align,vertical:'middle',wrapText:true,readingOrder:'rtl',indent:align==='right'?1:0};
+    }
+    ['قيمة المالية     |     '+name+'     •     الربع الرابع 2026',subtitle].forEach((v,i)=>{
+      ws.mergeCells(i+1,1,i+1,widths.length);
+      const c=ws.getCell(i+1,1);c.value=v;ws.getRow(i+1).height=i?30:42;
+      style(c,i?'EEE7FA':'462083',i?'472977':'FFFFFF',i?11:16,true,'right');
+    });
+    const head=ws.addRow(labels);head.height=32;
+    head.eachCell(c=>style(c,'7043A8','FFFFFF',11,true,'center'));
+    rows.forEach((values,i)=>{
+      const row=ws.addRow(values);
+      const lines=values.map((v,k)=>typeof v==='string'?v.split(/\r?\n/).reduce((n,s)=>n+Math.max(1,Math.ceil(s.length/(widths[k]*.77))),0):1);
+      row.height=Math.min(409,Math.max(35,12+19*Math.max(...lines)));
+      row.eachCell((c,j)=>{
+        const v=c.value;
+        style(c,i%2?'F4F0FB':'FFFFFF','2B2042',11,false,typeof v==='string'?'right':'center');
+        if(v instanceof Date)c.numFmt='dd/mm/yyyy';
+        if(name==='متابعة الإدارات'&&j===3){
+          const colors=values[1]?['E3F5EF','176345']:v==='بانتظار الرد'?['FFF1D7','825107']:['EEE7FA','55308D'];
+          style(c,...colors,11,true,'center');
+        }
+      });
+    });
+    if(rows.length)ws.autoFilter={from:{row:3,column:1},to:{row:3+rows.length,column:labels.length}};
+    else{ws.mergeCells(4,1,4,widths.length);const c=ws.getCell(4,1);c.value='لا توجد إنجازات مسجلة ضمن النطاق المحدد';style(c,'F4F0FB','462083',12,false,'center');ws.getRow(4).height=36}
+  }
+  const previous=[];
+  const detail=entries.map((x,i)=>{
+    const date=new Date(x.date+'T00:00:00Z');
+    const legacy=!x._path?.startsWith('hasadQ4_inbox/');
+    if(legacy)previous.push([i+1,deptName(x.dept),x.title||'',x.impact||'',x.category||'',x.highlight?'نعم':'لا',x.numbers||'',(x.partners||[]).map(deptName).join('، '),x.docLink||'',x.file?.name||'']);
+    return [i+1,deptName(x.dept),x.desc||x.title||'',Number.isNaN(date.getTime())?String(x.date||''):date];
+  });
+  table('إنجازات الإدارات',[9,40,87,22],['م','الإدارة','الإنجاز','تاريخ الإنجاز'],detail);
+  table('متابعة الإدارات',[50,23,40],['الإدارة','عدد الإنجازات','حالة الرد'],statuses);
+  if(previous.length)table('تفاصيل السجلات السابقة',[9,36,46,48,30,18,32,36,38,32],['م','الإدارة','العنوان','الأثر','التصنيف','الأبرز','بالأرقام','الإدارات المشاركة','رابط المستند','اسم المرفق'],previous);
+  return book;
+}
+async function downloadQuarterBook(){
+  const btn=document.getElementById('csv'),scope=document.getElementById('exp-dept').value;
+  if(!S.loaded||S.itemErr)return toast('تعذّر تحميل البيانات كاملة، أعيدوا المحاولة.');
+  btn.disabled=true;btn.textContent='جارٍ تجهيز التقرير…';
+  try {
+    const lib=await loadReportLibrary();
+    const book=makeQuarterBook(lib,scope,S.items,S.empty);
+    const blob=new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='إنجازات الربع الرابع 2026 - '+(scope==='all'?'جميع الإدارات':deptName(scope))+'.xlsx';
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    toast('تم تجهيز تقرير Excel');
+  }catch(e){console.error(e);toast('تعذر تجهيز التقرير. تحققوا من الاتصال وأعيدوا المحاولة.')}
+  finally{btn.disabled=false;btn.textContent='تصدير Excel'}
 }
 function renderReport() {
   if (!S.loaded) { app().innerHTML = '<div class="view">' + hero('تقرير الحصاد') + waitHtml() + '</div>'; return; }
@@ -1033,7 +1107,7 @@ function renderReport() {
     (S.items.length ? '' : '<div class="empty">لا توجد إنجازات مسجّلة بعد، فالتقرير فارغ حتى تصل أول تسجيلات.</div>') + '</div>';
   const exp = document.getElementById('exp-dept'); exp.value = S.exp; exp.onchange = () => { S.exp = exp.value; };
   document.getElementById('print').onclick = () => window.print();
-  document.getElementById('csv').onclick = downloadCsv;
+  document.getElementById('csv').onclick = downloadQuarterBook;
   document.getElementById('copy-sum').onclick = async () => {
     try { await navigator.clipboard.writeText(summaryText(S.items)); toast('نُسخ الملخص'); }
     catch (e) { prompt('نسخ الملخص:', summaryText(S.items)); }
